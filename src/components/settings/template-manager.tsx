@@ -458,14 +458,33 @@ export function TemplateManager() {
   const headerNeedsMedia =
     form.header_format !== 'none' && form.header_format !== 'text';
 
-  async function handleHeaderImageFile(file: File) {
-    if (!['image/jpeg', 'image/png'].includes(file.type)) {
-      toast.error(t('toastInvalidImage'));
+  async function handleHeaderMediaFile(file: File) {
+    const isImage = form.header_format === 'image';
+    const isVideo = form.header_format === 'video';
+    const isDocument = form.header_format === 'document';
+
+    if (isImage && !['image/jpeg', 'image/png'].includes(file.type)) {
+      toast.error(t('toastInvalidImage') || 'Invalid image format (must be JPEG/PNG)');
       return;
     }
-    if (file.size > MEDIA_MAX_BYTES_BY_KIND.image) {
+    if (isVideo && !['video/mp4', 'video/3gpp'].includes(file.type)) {
+      toast.error('Invalid video format (must be MP4 or 3GPP)');
+      return;
+    }
+    if (isDocument && file.type !== 'application/pdf') {
+      toast.error('Invalid document format (must be PDF)');
+      return;
+    }
+
+    const maxSize = isImage
+      ? MEDIA_MAX_BYTES_BY_KIND.image
+      : isVideo
+        ? MEDIA_MAX_BYTES_BY_KIND.video
+        : MEDIA_MAX_BYTES_BY_KIND.document;
+
+    if (file.size > maxSize) {
       toast.error(
-        t('toastImageTooLarge', { size: (file.size / 1024 / 1024).toFixed(1) }),
+        t('toastImageTooLarge', { size: (file.size / 1024 / 1024).toFixed(1) }) || `File too large. Max size is ${(maxSize / 1024 / 1024).toFixed(1)}MB`,
       );
       return;
     }
@@ -853,16 +872,22 @@ export function TemplateManager() {
 
               {headerNeedsMedia && (
                 <div className="space-y-2 mt-2">
-                  {form.header_format === 'image' && (
+                  {['image', 'video', 'document'].includes(form.header_format) && (
                     <div className="flex items-center gap-2">
                       <input
                         ref={headerFileRef}
                         type="file"
-                        accept="image/jpeg,image/png"
+                        accept={
+                          form.header_format === 'image'
+                            ? 'image/jpeg,image/png'
+                            : form.header_format === 'video'
+                              ? 'video/mp4,video/3gpp'
+                              : 'application/pdf'
+                        }
                         className="hidden"
                         onChange={(e) => {
                           const f = e.target.files?.[0];
-                          if (f) void handleHeaderImageFile(f);
+                          if (f) void handleHeaderMediaFile(f);
                           e.target.value = '';
                         }}
                       />
@@ -878,10 +903,18 @@ export function TemplateManager() {
                         ) : (
                           <Upload className="h-3.5 w-3.5" />
                         )}
-                        {t('uploadImage')}
+                        {form.header_format === 'image'
+                          ? t('uploadImage')
+                          : form.header_format === 'video'
+                            ? 'Upload Video'
+                            : 'Upload Document'}
                       </Button>
                       <span className="text-[11px] text-muted-foreground">
-                        {t('uploadHint')}
+                        {form.header_format === 'image'
+                          ? t('uploadHint')
+                          : form.header_format === 'video'
+                            ? 'Max 16MB'
+                            : 'Max 100MB'}
                       </span>
                     </div>
                   )}
