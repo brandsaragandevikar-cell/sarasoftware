@@ -27,6 +27,7 @@ import { useTranslations } from "next-intl";
 export interface TemplateSendValues {
   body: string[];
   headerText?: string;
+  headerMediaUrl?: string;
   buttonParams?: Record<number, string>;
 }
 
@@ -52,12 +53,14 @@ interface UrlButtonSlot {
 
 /**
  * Templates may need values for: body variables, a text-header
- * variable, and per-URL-button suffixes. Collect them all so the
+ * variable, media header URL, and per-URL-button suffixes. Collect them all so the
  * send-message path doesn't 400 on missing parameters.
  */
 function collectVariableSlots(template: MessageTemplate): {
   bodyVars: number[];
   headerVarCount: number;
+  isMediaHeader: boolean;
+  headerType: string | null;
   urlButtonSlots: UrlButtonSlot[];
 } {
   const bodyVars = extractVariableIndices(template.body_text);
@@ -65,13 +68,22 @@ function collectVariableSlots(template: MessageTemplate): {
     template.header_type === "text" && template.header_content
       ? extractVariableIndices(template.header_content).length
       : 0;
+  const isMediaHeader = ["image", "video", "document"].includes(
+    template.header_type ?? ""
+  );
   const urlButtonSlots: UrlButtonSlot[] = [];
   (template.buttons ?? []).forEach((b, i) => {
     if (b.type === "URL" && extractVariableIndices(b.url).length > 0) {
       urlButtonSlots.push({ index: i, text: b.text, url: b.url });
     }
   });
-  return { bodyVars, headerVarCount, urlButtonSlots };
+  return {
+    bodyVars,
+    headerVarCount,
+    isMediaHeader,
+    headerType: template.header_type ?? null,
+    urlButtonSlots,
+  };
 }
 
 export function TemplatePicker({
@@ -86,6 +98,7 @@ export function TemplatePicker({
   const [selected, setSelected] = useState<MessageTemplate | null>(null);
   const [params, setParams] = useState<string[]>([]);
   const [headerText, setHeaderText] = useState<string>("");
+  const [headerMediaUrl, setHeaderMediaUrl] = useState<string>("");
   const [buttonParams, setButtonParams] = useState<Record<number, string>>({});
 
   useEffect(() => {
@@ -136,6 +149,7 @@ export function TemplatePicker({
     setSelected(null);
     setParams([]);
     setHeaderText("");
+    setHeaderMediaUrl("");
     setButtonParams({});
   }
 
@@ -146,18 +160,24 @@ export function TemplatePicker({
 
   function pickTemplate(template: MessageTemplate) {
     const slots = collectVariableSlots(template);
+    const mediaUrlMissing = slots.isMediaHeader && !template.header_media_url;
     const noInputsNeeded =
       slots.bodyVars.length === 0 &&
       slots.headerVarCount === 0 &&
-      slots.urlButtonSlots.length === 0;
+      slots.urlButtonSlots.length === 0 &&
+      !mediaUrlMissing;
     if (noInputsNeeded) {
-      onSelect(template, { body: [] });
+      onSelect(template, {
+        body: [],
+        headerMediaUrl: template.header_media_url ?? undefined,
+      });
       handleOpenChange(false);
       return;
     }
     setSelected(template);
     setParams(new Array(slots.bodyVars.length).fill(""));
     setHeaderText("");
+    setHeaderMediaUrl(template.header_media_url ?? "");
     setButtonParams({});
   }
 
@@ -165,6 +185,7 @@ export function TemplatePicker({
     if (!selected) return;
     const values: TemplateSendValues = { body: params };
     if (headerText.trim()) values.headerText = headerText.trim();
+    if (headerMediaUrl.trim()) values.headerMediaUrl = headerMediaUrl.trim();
     if (Object.keys(buttonParams).length > 0) {
       values.buttonParams = Object.fromEntries(
         Object.entries(buttonParams).map(([k, v]) => [Number(k), v.trim()]),
@@ -183,6 +204,7 @@ export function TemplatePicker({
     !!slots &&
     slots.bodyVars.every((_, i) => (params[i] ?? "").trim().length > 0) &&
     (slots.headerVarCount === 0 || headerText.trim().length > 0) &&
+    (!slots.isMediaHeader || headerMediaUrl.trim().length > 0) &&
     slots.urlButtonSlots.every(
       (s) => (buttonParams[s.index] ?? "").trim().length > 0,
     );
@@ -272,6 +294,24 @@ export function TemplatePicker({
                   placeholder={t("headerValuePlaceholder")}
                   className="border-border bg-muted text-foreground placeholder:text-muted-foreground"
                 />
+              </div>
+            )}
+            {slots && slots.isMediaHeader && (
+              <div className="space-y-1">
+                <Label className="text-xs text-popover-foreground capitalize">
+                  {`Header ${slots.headerType ?? "Media"} URL`}
+                </Label>
+                <Input
+                  value={headerMediaUrl}
+                  onChange={(e) => setHeaderMediaUrl(e.target.value)}
+                  placeholder={`https://example.com/file.${slots.headerType === "video" ? "mp4" : slots.headerType === "image" ? "jpg" : "pdf"}`}
+                  className="border-border bg-muted text-foreground placeholder:text-muted-foreground"
+                />
+                {!selected.header_media_url && (
+                  <p className="text-[10px] text-amber-500">
+                    This template requires a media URL because no default URL is saved on the template.
+                  </p>
+                )}
               </div>
             )}
             {slots?.bodyVars.map((v, i) => (

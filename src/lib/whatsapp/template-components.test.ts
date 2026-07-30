@@ -15,6 +15,7 @@ describe('buildMetaTemplatePayload', () => {
     expect(payload).toEqual({
       name: 'order_confirmation',
       category: 'UTILITY',
+      allow_category_change: true,
       language: 'en_US',
       components: [
         { type: 'BODY', text: 'Your order is on its way.' },

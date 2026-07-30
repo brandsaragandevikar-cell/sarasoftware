@@ -312,21 +312,36 @@ export async function sendMessageToConversation(
   // guards against a malformed local row crashing the send-builder.
   let templateRow: MessageTemplate | null = null;
   if (messageType === 'template' && templateName) {
-    const { data } = await db
+    let query = db
       .from('message_templates')
       .select('*')
       .eq('account_id', accountId)
-      .eq('name', templateName)
-      .eq('language', templateLanguage || 'en_US')
-      .maybeSingle();
-    if (data && !isMessageTemplate(data)) {
+      .eq('name', templateName);
+
+    const targetLanguage = templateLanguage || 'en_US';
+    const { data } = await query.eq('language', targetLanguage).maybeSingle();
+
+    let matchedRow = data;
+    if (!matchedRow) {
+      // Fallback: look up by template name alone if exact language row isn't found
+      const { data: fallback } = await db
+        .from('message_templates')
+        .select('*')
+        .eq('account_id', accountId)
+        .eq('name', templateName)
+        .limit(1)
+        .maybeSingle();
+      matchedRow = fallback;
+    }
+
+    if (matchedRow && !isMessageTemplate(matchedRow)) {
       throw new SendMessageError(
         'template_malformed',
         'Template row is malformed locally — run "Sync from Meta" in Settings to repair it.',
         500
       );
     }
-    templateRow = data ?? null;
+    templateRow = matchedRow ?? null;
   }
 
   const attempt = async (phone: string): Promise<string> => {
