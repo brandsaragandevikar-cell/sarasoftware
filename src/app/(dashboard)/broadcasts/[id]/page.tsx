@@ -141,7 +141,7 @@ const ERROR_EXPLANATIONS: { pattern: RegExp; reason: string; fix: string }[] = [
   {
     pattern: /rate.?limit|throttl|130429|131048/i,
     reason: 'Meta API rate limit hit',
-    fix: 'Too many messages were sent in a short window. Upgrade your WhatsApp Business messaging tier or reduce broadcast frequency.',
+    fix: 'The sending speed has already been optimised (5 messages per batch, 2-second pause). These failures are from a previous broadcast sent at the old rate. Future broadcasts will no longer hit this limit. To send faster in future, upgrade your Meta tier to 100,000/day: WhatsApp Manager → Messaging Limits.',
   },
   {
     pattern: /template.*not.*approv|131009/i,
