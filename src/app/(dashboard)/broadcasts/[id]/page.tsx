@@ -112,6 +112,222 @@ function FunnelChart({ steps }: { steps: FunnelStep[] }) {
   );
 }
 
+/**
+ * Maps common Meta API error codes / message fragments to a plain-English
+ * explanation so the user understands WHY messages failed without needing
+ * to look up Meta developer docs.
+ */
+const ERROR_EXPLANATIONS: { pattern: RegExp; reason: string; fix: string }[] = [
+  {
+    pattern: /131026|not registered|not a whatsapp/i,
+    reason: 'Phone not on WhatsApp',
+    fix: 'These numbers are not registered WhatsApp accounts. Remove them from future broadcasts.',
+  },
+  {
+    pattern: /131047|re-engagement/i,
+    reason: 'Outside 24-hour messaging window',
+    fix: 'The contact has not messaged you in the last 24 hours. Template messages should still work — re-check your template approval status.',
+  },
+  {
+    pattern: /131030|not in allowed list/i,
+    reason: 'Number not in sandbox allowlist',
+    fix: 'Your WhatsApp account is in sandbox/test mode. Only numbers explicitly added in Meta Business Manager can receive messages. Add the numbers or upgrade to production.',
+  },
+  {
+    pattern: /invalid phone|Invalid phone/i,
+    reason: 'Invalid phone number format',
+    fix: "The number didn't pass E.164 validation. Ensure all numbers include the country code (e.g. +919876543210) with no leading 0.",
+  },
+  {
+    pattern: /rate.?limit|throttl|130429|131048/i,
+    reason: 'Meta API rate limit hit',
+    fix: 'Too many messages were sent in a short window. Upgrade your WhatsApp Business messaging tier or reduce broadcast frequency.',
+  },
+  {
+    pattern: /template.*not.*approv|131009/i,
+    reason: 'Template not approved',
+    fix: 'The message template was not approved by Meta at send time. Check template status in Meta Business Manager → Message Templates.',
+  },
+  {
+    pattern: /spam|130472/i,
+    reason: 'Message flagged as spam',
+    fix: 'Meta detected the message as potential spam. Review your template content and ensure it complies with WhatsApp Business Policy.',
+  },
+  {
+    pattern: /access.?token|401|auth/i,
+    reason: 'Authentication error',
+    fix: 'Your WhatsApp access token may have expired. Go to Settings → WhatsApp and refresh the token.',
+  },
+];
+
+function explainError(msg: string): { reason: string; fix: string } | null {
+  for (const entry of ERROR_EXPLANATIONS) {
+    if (entry.pattern.test(msg)) {
+      return { reason: entry.reason, fix: entry.fix };
+    }
+  }
+  return null;
+}
+
+interface FailureGroup {
+  errorMessage: string;
+  explanation: { reason: string; fix: string } | null;
+  count: number;
+  phones: string[];
+}
+
+/**
+ * Groups failed recipients by error message, enriches each group with
+ * a plain-English explanation, and renders a collapsible analysis panel.
+ */
+function FailureAnalysis({
+  recipients,
+  onFilterFailed,
+}: {
+  recipients: BroadcastRecipient[];
+  onFilterFailed: () => void;
+}) {
+  const failed = recipients.filter((r) => r.status === 'failed');
+  const [expanded, setExpanded] = useState<Set<string>>(new Set());
+
+  if (failed.length === 0) return null;
+
+  // Group by error message
+  const groupMap = new Map<string, FailureGroup>();
+  for (const r of failed) {
+    const key = r.error_message ?? 'Unknown error';
+    const existing = groupMap.get(key);
+    if (existing) {
+      existing.count++;
+      if (r.contact?.phone) existing.phones.push(r.contact.phone);
+    } else {
+      groupMap.set(key, {
+        errorMessage: key,
+        explanation: explainError(key),
+        count: 1,
+        phones: r.contact?.phone ? [r.contact.phone] : [],
+      });
+    }
+  }
+
+  const groups = [...groupMap.values()].sort((a, b) => b.count - a.count);
+
+  function toggle(key: string) {
+    setExpanded((prev) => {
+      const next = new Set(prev);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      return next;
+    });
+  }
+
+  return (
+    <div className="rounded-xl border border-red-500/20 bg-red-500/5 p-4 space-y-4">
+      {/* Header */}
+      <div className="flex items-center justify-between gap-3 flex-wrap">
+        <div className="flex items-center gap-2">
+          <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-red-500/10">
+            <AlertCircle className="h-4 w-4 text-red-400" />
+          </div>
+          <div>
+            <p className="text-sm font-semibold text-foreground">
+              Failed Message Analysis
+            </p>
+            <p className="text-xs text-muted-foreground">
+              {failed.length} message{failed.length !== 1 ? 's' : ''} failed &mdash; {groups.length} distinct reason{groups.length !== 1 ? 's' : ''}
+            </p>
+          </div>
+        </div>
+        <button
+          onClick={onFilterFailed}
+          className="inline-flex items-center gap-1.5 rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-1.5 text-xs font-medium text-red-400 transition-colors hover:bg-red-500/20"
+        >
+          <Filter className="h-3 w-3" />
+          View failed recipients
+        </button>
+      </div>
+
+      {/* Groups */}
+      <div className="space-y-2">
+        {groups.map((group) => {
+          const isOpen = expanded.has(group.errorMessage);
+          const pct = Math.round((group.count / failed.length) * 100);
+          return (
+            <div
+              key={group.errorMessage}
+              className="rounded-lg border border-border bg-card overflow-hidden"
+            >
+              {/* Group header — clickable to expand phone list */}
+              <button
+                onClick={() => toggle(group.errorMessage)}
+                className="flex w-full items-start gap-3 px-4 py-3 text-left hover:bg-muted/40 transition-colors"
+                aria-expanded={isOpen}
+              >
+                {/* Count badge */}
+                <span className="mt-0.5 inline-flex h-5 min-w-[2rem] shrink-0 items-center justify-center rounded-full bg-red-500/15 px-1.5 text-[11px] font-semibold text-red-400">
+                  {group.count}
+                </span>
+
+                <div className="flex-1 min-w-0">
+                  {/* Human-readable reason */}
+                  <p className="text-sm font-medium text-foreground">
+                    {group.explanation?.reason ?? 'Unknown error'}
+                  </p>
+                  {/* Raw error */}
+                  <p className="mt-0.5 text-xs text-muted-foreground truncate">
+                    {group.errorMessage}
+                  </p>
+                  {/* Fix suggestion */}
+                  {group.explanation?.fix && (
+                    <p className="mt-1 text-xs text-amber-400/90">
+                      💡 {group.explanation.fix}
+                    </p>
+                  )}
+                </div>
+
+                <div className="flex shrink-0 flex-col items-end gap-1">
+                  <span className="text-xs text-muted-foreground">{pct}%</span>
+                  {/* Mini bar */}
+                  <div className="h-1.5 w-20 rounded-full bg-muted">
+                    <div
+                      className="h-1.5 rounded-full bg-red-500/60"
+                      style={{ width: `${pct}%` }}
+                    />
+                  </div>
+                  <ChevronDown
+                    className={`h-3.5 w-3.5 text-muted-foreground transition-transform duration-200 ${
+                      isOpen ? 'rotate-180' : ''
+                    }`}
+                  />
+                </div>
+              </button>
+
+              {/* Expandable phone list */}
+              {isOpen && group.phones.length > 0 && (
+                <div className="border-t border-border bg-muted/20 px-4 py-3">
+                  <p className="mb-2 text-xs font-medium text-muted-foreground">
+                    Affected numbers ({group.phones.length})
+                  </p>
+                  <div className="flex flex-wrap gap-1.5">
+                    {group.phones.map((phone) => (
+                      <span
+                        key={phone}
+                        className="inline-flex items-center rounded-md border border-border bg-card px-2 py-0.5 font-mono text-[11px] text-muted-foreground"
+                      >
+                        {phone}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
 const RECIPIENT_STATUSES: readonly RecipientStatus[] = [
   'pending',
   'sent',
@@ -396,6 +612,14 @@ export default function BroadcastDetailPage() {
 
       <FunnelChart steps={funnelSteps} />
 
+      {/* Failed Message Analysis — only shown when there are failures */}
+      {broadcast.failed_count > 0 && (
+        <FailureAnalysis
+          recipients={recipients}
+          onFilterFailed={() => setStatusFilter('failed')}
+        />
+      )}
+
       {/* Recipients Table */}
       <div className="rounded-xl border border-border bg-card">
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-4 py-3">
@@ -514,8 +738,17 @@ export default function BroadcastDetailPage() {
                           ? new Date(recipient.read_at).toLocaleString()
                           : '-'}
                       </TableCell>
-                      <TableCell className="max-w-xs truncate text-xs text-red-400">
-                        {recipient.error_message ?? '-'}
+                      <TableCell
+                        className="max-w-xs text-xs text-red-400"
+                        title={recipient.error_message ?? ''}
+                      >
+                        {recipient.error_message ? (
+                          <span className="block truncate" title={recipient.error_message}>
+                            {recipient.error_message}
+                          </span>
+                        ) : (
+                          '-'
+                        )}
                       </TableCell>
                     </TableRow>
                   );
