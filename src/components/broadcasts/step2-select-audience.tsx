@@ -15,6 +15,7 @@ import {
   X,
 } from 'lucide-react';
 import { useTranslations } from 'next-intl';
+import { CsvUploadPanel } from '@/components/broadcasts/csv-upload-panel';
 
 type AudienceType = 'all' | 'tags' | 'custom_field' | 'csv';
 type CustomFieldOperator = 'is' | 'is_not' | 'contains';
@@ -389,6 +390,15 @@ export function Step2SelectAudience({
             </div>
           )}
         </div>
+      )}
+
+      {audience.type === 'csv' && (
+        <CsvUploadPanel
+          contacts={audience.csvContacts ?? []}
+          onContactsParsed={(parsed) =>
+            onUpdate({ ...audience, csvContacts: parsed })
+          }
+        />
       )}
 
       {/* Exclude list — applies regardless of audience type */}
