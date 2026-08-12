@@ -738,18 +738,35 @@ export default function BroadcastDetailPage() {
                           ? new Date(recipient.read_at).toLocaleString()
                           : '-'}
                       </TableCell>
-                      <TableCell
-                        className="max-w-xs text-xs text-red-400"
-                        title={recipient.error_message ?? ''}
-                      >
-                        {recipient.error_message ? (
-                          <span className="block truncate" title={recipient.error_message}>
-                            {recipient.error_message}
-                          </span>
-                        ) : (
-                          '-'
+                      <TableCell className="max-w-[260px] text-xs">
+                        {recipient.error_message ? (() => {
+                          const explanation = explainError(recipient.error_message);
+                          return (
+                            <div className="space-y-0.5">
+                              {/* Human-readable reason */}
+                              <p className="font-medium text-red-400">
+                                {explanation?.reason ?? 'Send failed'}
+                              </p>
+                              {/* Fix hint */}
+                              {explanation?.fix && (
+                                <p className="text-[10px] leading-snug text-amber-400/80">
+                                  💡 {explanation.fix}
+                                </p>
+                              )}
+                              {/* Raw Meta error — always shown for debugging */}
+                              <p
+                                className="truncate text-[10px] text-muted-foreground"
+                                title={recipient.error_message}
+                              >
+                                {recipient.error_message}
+                              </p>
+                            </div>
+                          );
+                        })() : (
+                          <span className="text-muted-foreground">—</span>
                         )}
                       </TableCell>
+
                     </TableRow>
                   );
                 })}
