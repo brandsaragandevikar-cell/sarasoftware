@@ -55,21 +55,16 @@ interface UseBroadcastSendingReturn {
 }
 
 /**
- * Meta rate-limit buffer — tuned for Tier 2 (10,000 conversations/day).
+ * Meta rate-limit buffer — tuned for Tier 2/3 (10,000+ conversations/day).
  *
- * Previous values (10 per batch, 1 s pause → ~10 msg/sec) were hitting
- * Meta's per-second burst throttle (error 130429) on larger broadcasts.
- *
- * New values: 5 per batch + 2 s pause → ~2.5 msg/sec. This is well
- * within Tier 2 limits and eliminates the rate-limit failures. Once
- * the account is upgraded to Tier 3 (100,000/day) these can safely be
- * increased back to 10 + 1 s.
+ * Current values: 10 per batch + 2 s pause → ~5 msg/sec. This is well
+ * within Meta limits, prevents rate-limit failures, and optimizes broadcast speed.
  */
-const SEND_BATCH_SIZE = 5;
+const SEND_BATCH_SIZE = 10;
 const SEND_BATCH_DELAY_MS = 2000;
 
-/** `broadcast_recipients` inserts are independent of the send rate. */
-const INSERT_BATCH_SIZE = 200;
+/** `broadcast_recipients` inserts are independent of the send rate (up to 500 per DB chunk). */
+const INSERT_BATCH_SIZE = 500;
 
 
 function sleep(ms: number) {
