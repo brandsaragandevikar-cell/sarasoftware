@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import { useAuth } from '@/hooks/use-auth';
+import { normalizeKey } from '@/lib/contacts/dedupe';
 import { Contact, MessageTemplate } from '@/types';
 
 export type CustomFieldOperator = 'is' | 'is_not' | 'contains';
@@ -347,7 +348,16 @@ export function useBroadcastSending(): UseBroadcastSendingReturn {
 
       // ── Step 1: Resolve audience contacts ─────────────────────────
       setProgress(5);
-      const contacts = await resolveAudience(payload.audience);
+      const rawContacts = await resolveAudience(payload.audience);
+
+      // De-duplicate contacts by normalized phone number to guarantee NO duplicate messages are sent to the same phone
+      const seenPhones = new Set<string>();
+      const contacts = rawContacts.filter((c) => {
+        const key = normalizeKey(c.phone);
+        if (!key || seenPhones.has(key)) return false;
+        seenPhones.add(key);
+        return true;
+      });
 
       if (contacts.length === 0) {
         throw new Error('No contacts found for this audience.');

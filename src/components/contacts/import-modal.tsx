@@ -226,31 +226,43 @@ export function ImportModal({
       const { unique, duplicates: inFileDupes } = dedupeByPhone(parsedRows);
       skipped += inFileDupes;
 
-      // 2) Skip numbers already in this account. One read of the
-      //    generated `phone_normalized` column (migration 022) → Set.
+      // 2) Skip creating duplicate numbers already in this account, but keep their IDs so CSV tags apply to existing contacts.
       const { data: existingRows } = await supabase
         .from('contacts')
-        .select('phone_normalized')
+        .select('id, phone_normalized')
         .eq('account_id', accountId);
-      const existing = new Set(
-        (existingRows ?? [])
-          .map(
-            (r) => (r as { phone_normalized: string | null }).phone_normalized
-          )
-          .filter((p): p is string => !!p)
-      );
 
-      const toInsert = unique.filter((row) => {
-        if (existing.has(normalizeKey(row.phone))) {
-          skipped++;
-          return false;
+      const existingMap = new Map<string, string>();
+      for (const r of existingRows ?? []) {
+        if (r.phone_normalized) {
+          existingMap.set(r.phone_normalized, r.id);
         }
-        return true;
-      });
+      }
+
+      const tagAssignments: ContactTagAssignment[] = [];
+      const toInsert: ParsedContactRow[] = [];
+
+      for (const row of unique) {
+        const normKey = normalizeKey(row.phone);
+        const existingId = existingMap.get(normKey);
+        if (existingId) {
+          skipped++;
+          if (row.tagNames.length > 0) {
+            tagAssignments.push({
+              contactId: existingId,
+              tagNames: row.tagNames,
+            });
+          }
+        } else {
+          toInsert.push(row);
+        }
+      }
 
       // 3) Resolve tag names → ids (admin+ may auto-create missing tags).
-      //    Skip the round-trip when the import carries no tag names.
-      const allTagNames = toInsert.flatMap((row) => row.tagNames);
+      const allTagNames = [
+        ...toInsert.flatMap((row) => row.tagNames),
+        ...tagAssignments.flatMap((row) => row.tagNames),
+      ];
       let tagIdByKey = new Map<string, string>();
       let skippedNames: string[] = [];
       if (allTagNames.length > 0) {
@@ -261,8 +273,6 @@ export function ImportModal({
           canCreateTags: canEditSettings,
         }));
       }
-
-      const tagAssignments: ContactTagAssignment[] = [];
 
       // 4) Batch insert the genuinely-new rows in chunks of 50. The DB
       //    unique index is the backstop: a 23505 (race, or a format
@@ -581,7 +591,10 @@ export function ImportModal({
                   </div>
                 )}
                 {result.skipped > 0 && (
-                  <div className="flex items-center gap-1.5 text-sm text-amber-400">
+                  <div
+                    className="flex items-center gap-1.5 text-sm text-amber-400 cursor-help"
+                    title="Skipped rows already exist in your CRM database or are duplicates within the CSV file."
+                  >
                     <AlertTriangle className="size-4 shrink-0" />
                     {t('resultSkipped', { count: result.skipped })}
                   </div>
