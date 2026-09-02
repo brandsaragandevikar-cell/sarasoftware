@@ -312,7 +312,7 @@ export async function sendMessageToConversation(
   // guards against a malformed local row crashing the send-builder.
   let templateRow: MessageTemplate | null = null;
   if (messageType === 'template' && templateName) {
-    let query = db
+    const query = db
       .from('message_templates')
       .select('*')
       .eq('account_id', accountId)
