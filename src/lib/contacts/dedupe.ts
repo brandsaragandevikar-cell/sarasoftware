@@ -71,7 +71,10 @@ export function isExactMatch(existing: ExistingContact, phone: string): boolean 
  */
 export function isUniqueViolation(error: unknown): boolean {
   if (!error || typeof error !== "object") return false;
-  return (error as { code?: string }).code === "23505";
+  const err = error as { code?: string; message?: string };
+  if (err.code === "23505") return true;
+  if (err.message && err.message.includes("duplicate key value violates unique constraint")) return true;
+  return false;
 }
 
 /**
