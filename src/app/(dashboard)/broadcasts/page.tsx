@@ -13,7 +13,7 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
-import { Radio, Plus, Loader2 } from 'lucide-react';
+import { Radio, Plus, Loader2, Download } from 'lucide-react';
 import { useCan } from '@/hooks/use-can';
 import { GatedButton } from '@/components/ui/gated-button';
 import { getBroadcastStatus } from '@/lib/broadcast-status';
@@ -150,6 +150,49 @@ export default function BroadcastsPage() {
     );
   }
 
+  const exportToCsv = () => {
+    if (!broadcasts.length) return;
+
+    const headers = [
+      t('table.name'),
+      t('table.template'),
+      t('table.recipients'),
+      t('table.delivery'),
+      t('table.read'),
+      t('table.status'),
+      t('table.date')
+    ];
+
+    const rows = broadcasts.map((b) => [
+      b.name,
+      b.template_name,
+      b.total_recipients?.toString() || '0',
+      b.delivered_count?.toString() || '0',
+      b.read_count?.toString() || '0',
+      b.status,
+      new Date(b.created_at).toLocaleDateString()
+    ]);
+
+    const csvContent =
+      [headers, ...rows]
+        .map((e) => e.map((item) => `"${(item || '').replace(/"/g, '""')}"`).join(','))
+        .join('\n');
+
+    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.setAttribute('href', url);
+    link.setAttribute('download', `broadcasts_${new Date().toISOString().split('T')[0]}.csv`);
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+  };
+
+  const totalBroadcasts = broadcasts.length;
+  const totalRecipients = broadcasts.reduce((sum, b) => sum + (b.total_recipients || 0), 0);
+  const totalDelivered = broadcasts.reduce((sum, b) => sum + (b.delivered_count || 0), 0);
+  const totalRead = broadcasts.reduce((sum, b) => sum + (b.read_count || 0), 0);
+
   return (
     <div className="space-y-6">
       {/* Top indeterminate progress bar: only visible while a broadcast
@@ -187,15 +230,44 @@ export default function BroadcastsPage() {
             {t('subtitle')}
           </p>
         </div>
-        <GatedButton
-          canAct={canCreate}
-          gateReason="create broadcasts"
-          onClick={() => router.push('/broadcasts/new')}
-          className="bg-primary text-primary-foreground hover:bg-primary/90"
-        >
-          <Plus className="h-4 w-4" />
-          {t('newBroadcast')}
-        </GatedButton>
+        <div className="flex gap-2">
+          <Button
+            variant="outline"
+            onClick={exportToCsv}
+            disabled={broadcasts.length === 0}
+          >
+            <Download className="mr-2 h-4 w-4" />
+            {t('exportCsv')}
+          </Button>
+          <GatedButton
+            canAct={canCreate}
+            gateReason="create broadcasts"
+            onClick={() => router.push('/broadcasts/new')}
+            className="bg-primary text-primary-foreground hover:bg-primary/90"
+          >
+            <Plus className="h-4 w-4" />
+            {t('newBroadcast')}
+          </GatedButton>
+        </div>
+      </div>
+
+      <div className="grid gap-4 md:grid-cols-4">
+        <div className="rounded-xl border border-border bg-card p-4">
+          <p className="text-sm text-muted-foreground">{t('totalBroadcasts')}</p>
+          <p className="mt-1 text-2xl font-bold">{totalBroadcasts}</p>
+        </div>
+        <div className="rounded-xl border border-border bg-card p-4">
+          <p className="text-sm text-muted-foreground">{t('totalRecipients')}</p>
+          <p className="mt-1 text-2xl font-bold">{totalRecipients}</p>
+        </div>
+        <div className="rounded-xl border border-border bg-card p-4">
+          <p className="text-sm text-muted-foreground">{t('totalDelivered')}</p>
+          <p className="mt-1 text-2xl font-bold">{totalDelivered}</p>
+        </div>
+        <div className="rounded-xl border border-border bg-card p-4">
+          <p className="text-sm text-muted-foreground">{t('totalRead')}</p>
+          <p className="mt-1 text-2xl font-bold">{totalRead}</p>
+        </div>
       </div>
 
       {broadcasts.length === 0 ? (

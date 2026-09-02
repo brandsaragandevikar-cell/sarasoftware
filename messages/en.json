@@ -594,6 +594,11 @@
       "newBroadcast": "New Broadcast",
       "noBroadcastsYet": "No broadcasts yet",
       "createFirst": "Create your first broadcast to reach your contacts at scale.",
+      "totalBroadcasts": "Total Broadcasts",
+      "totalRecipients": "Total Recipients",
+      "totalDelivered": "Total Delivered",
+      "totalRead": "Total Read",
+      "exportCsv": "Export CSV",
       "table": {
         "name": "Name",
         "template": "Template",
