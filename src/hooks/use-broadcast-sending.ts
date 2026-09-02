@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import { useAuth } from '@/hooks/use-auth';
-import { normalizeKey } from '@/lib/contacts/dedupe';
+import { normalizeKey, isUniqueViolation } from '@/lib/contacts/dedupe';
 import { Contact, MessageTemplate } from '@/types';
 
 export type CustomFieldOperator = 'is' | 'is_not' | 'contains';
@@ -247,17 +247,29 @@ export function useBroadcastSending(): UseBroadcastSendingReturn {
       }
     }
 
-    // Single round-trip lookup of existing contacts in the account.
-    const { data: existing, error: lookupErr } = await supabase
-      .from('contacts')
-      .select('*')
-      .eq('account_id', accountId);
-    if (lookupErr) {
-      throw new Error(`Failed to look up CSV contacts: ${lookupErr.message}`);
+    // Look up existing contacts in the account that match the CSV.
+    const allNormKeys = Array.from(uniqueByPhone.keys());
+    const existing: Contact[] = [];
+    const LOOKUP_CHUNK = 200;
+
+    for (let i = 0; i < allNormKeys.length; i += LOOKUP_CHUNK) {
+      const chunkKeys = allNormKeys.slice(i, i + LOOKUP_CHUNK);
+      const { data, error: lookupErr } = await supabase
+        .from('contacts')
+        .select('*')
+        .eq('account_id', accountId)
+        .in('phone_normalized', chunkKeys);
+
+      if (lookupErr) {
+        throw new Error(`Failed to look up CSV contacts: ${lookupErr.message}`);
+      }
+      if (data) {
+        existing.push(...(data as Contact[]));
+      }
     }
 
     const byPhone = new Map<string, Contact>();
-    for (const c of (existing ?? []) as Contact[]) {
+    for (const c of existing) {
       const norm = normalizeKey(c.phone);
       if (norm) byPhone.set(norm, c);
     }
@@ -279,12 +291,43 @@ export function useBroadcastSending(): UseBroadcastSendingReturn {
         .from('contacts')
         .insert(chunk)
         .select();
+
       if (insertErr) {
-        throw new Error(`Failed to create CSV contacts: ${insertErr.message}`);
-      }
-      for (const c of (inserted ?? []) as Contact[]) {
-        const norm = normalizeKey(c.phone);
-        if (norm) byPhone.set(norm, c);
+        // Fallback: try individual inserts to handle race conditions
+        for (const row of chunk) {
+          const { data: singleData, error: singleErr } = await supabase
+            .from('contacts')
+            .insert(row)
+            .select()
+            .single();
+
+          if (singleErr) {
+            if (isUniqueViolation(singleErr)) {
+              // Contact was inserted by another process concurrently.
+              // Fetch it so it's included in the broadcast.
+              const { data: raceData } = await supabase
+                .from('contacts')
+                .select('*')
+                .eq('account_id', accountId)
+                .eq('phone_normalized', normalizeKey(row.phone))
+                .single();
+              if (raceData) {
+                const norm = normalizeKey(raceData.phone);
+                if (norm) byPhone.set(norm, raceData as Contact);
+              }
+            } else {
+              throw new Error(`Failed to create CSV contacts: ${singleErr.message}`);
+            }
+          } else if (singleData) {
+            const norm = normalizeKey(singleData.phone);
+            if (norm) byPhone.set(norm, singleData as Contact);
+          }
+        }
+      } else {
+        for (const c of (inserted ?? []) as Contact[]) {
+          const norm = normalizeKey(c.phone);
+          if (norm) byPhone.set(norm, c);
+        }
       }
     }
 
