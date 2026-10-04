@@ -1,0 +1,23 @@
+@import "tailwindcss";
+
+@theme {
+  --color-sara-gold: #D4AF37;
+  --color-sara-dark: #121212;
+  --color-sara-panel: #1e1e1e;
+  --color-sara-text: #e0e0e0;
+}
+
+@layer base {
+  html, body {
+    @apply bg-sara-dark text-sara-text antialiased;
+    margin: 0;
+    padding: 0;
+    height: 100%;
+    overflow: hidden;
+  }
+
+  #root {
+    height: 100%;
+    overflow: hidden;
+  }
+}
