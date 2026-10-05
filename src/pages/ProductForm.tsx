@@ -99,10 +99,8 @@ export default function ProductForm() {
 
     // Derive single FK values from the multi-select arrays (backend contract unchanged)
     const payload = { ...formData };
-    payload.category_id = selectedCategoryIds[0] ?? '';
-    payload.collection_id = selectedCollectionIds[0] ?? '';
-    if (!payload.category_id) delete payload.category_id;
-    if (!payload.collection_id) delete payload.collection_id;
+    payload.category_id = selectedCategoryIds.length > 0 ? selectedCategoryIds[0] : null;
+    payload.collection_id = selectedCollectionIds.length > 0 ? selectedCollectionIds[0] : null;
 
     // Convert weight fields to numbers, remove if empty
     if (payload.gross_weight !== '' && payload.gross_weight !== null) {
