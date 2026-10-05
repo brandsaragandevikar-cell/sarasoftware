@@ -30,6 +30,7 @@ interface DataTableProps<TData extends object> {
   data: TData[];
   columns: ColumnDef<TData, any>[];
   onDeleteSelected?: (selectedIds: string[]) => void;
+  onBulkEditSelected?: (selectedIds: string[]) => void;
   getRowId?: (row: TData) => string;
   tableName?: string;
   meta?: any;
@@ -40,6 +41,7 @@ export function DataTable<TData extends object>({
   data,
   columns,
   onDeleteSelected,
+  onBulkEditSelected,
   getRowId,
   tableName = 'Data',
   meta,
@@ -143,6 +145,19 @@ export function DataTable<TData extends object>({
             >
               <Trash2 className="w-4 h-4" />
               <span>Delete ({selectedRows.length})</span>
+            </button>
+          )}
+
+          {selectedRows.length > 0 && onBulkEditSelected && (
+            <button
+              onClick={() => {
+                onBulkEditSelected(selectedRows.map(row => row.id));
+                setRowSelection({});
+              }}
+              className="flex items-center space-x-2 px-3 py-2 bg-indigo-600/20 text-indigo-400 hover:bg-indigo-600/30 border border-indigo-500/20 rounded-lg text-sm font-medium transition-colors"
+            >
+              <Settings2 className="w-4 h-4" />
+              <span>Edit ({selectedRows.length})</span>
             </button>
           )}
 

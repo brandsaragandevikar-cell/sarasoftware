@@ -26,6 +26,14 @@ export default function Products() {
   const [selectedCategory, setSelectedCategory] = useState<string>('All');
   const [showFeaturedOnly, setShowFeaturedOnly] = useState<boolean>(false);
 
+  // Bulk Edit State
+  const [bulkEditIds, setBulkEditIds] = useState<string[]>([]);
+  const [isBulkEditModalOpen, setIsBulkEditModalOpen] = useState(false);
+  const [bulkEditCategory, setBulkEditCategory] = useState<string>('');
+  const [bulkEditCollection, setBulkEditCollection] = useState<string>('');
+  const [allCategories, setAllCategories] = useState<{id: string, name: string}[]>([]);
+  const [allCollections, setAllCollections] = useState<{id: string, name: string}[]>([]);
+
   const fetchProducts = async () => {
     setLoading(true);
     try {
@@ -53,9 +61,26 @@ export default function Products() {
     }
   };
 
+  const fetchTaxonomy = async () => {
+    if (!token) return;
+    try {
+      const [catRes, colRes] = await Promise.all([
+        fetch('http://localhost:3000/api/admin/categories', { headers: { 'Authorization': `Bearer ${token}` } }),
+        fetch('http://localhost:3000/api/collections')
+      ]);
+      const catData = await catRes.json();
+      const colData = await colRes.json();
+      setAllCategories(catData.data || catData);
+      setAllCollections(colData.data || colData);
+    } catch (err) {
+      console.error(err);
+    }
+  };
+
   useEffect(() => {
     fetchProducts();
-  }, []);
+    fetchTaxonomy();
+  }, [token]);
 
   const handleDelete = async (id: string) => {
     if (!token) return alert('No auth token found.');
@@ -91,6 +116,43 @@ export default function Products() {
       fetchProducts();
     } catch (err: any) {
       alert("Failed to delete some products");
+      setLoading(false);
+    }
+  };
+
+  const openBulkEdit = (ids: string[]) => {
+    setBulkEditIds(ids);
+    setBulkEditCategory('');
+    setBulkEditCollection('');
+    setIsBulkEditModalOpen(true);
+  };
+
+  const handleBulkEditSubmit = async () => {
+    if (!token) return;
+    setLoading(true);
+    setIsBulkEditModalOpen(false);
+
+    const payload: any = { productIds: bulkEditIds };
+    if (bulkEditCategory === 'CLEAR') payload.category_id = null;
+    else if (bulkEditCategory !== '') payload.category_id = bulkEditCategory;
+    
+    if (bulkEditCollection === 'CLEAR') payload.collection_id = null;
+    else if (bulkEditCollection !== '') payload.collection_id = bulkEditCollection;
+
+    try {
+      const res = await fetch(`http://localhost:3000/api/admin/products/bulk-update`, {
+        method: 'PATCH',
+        headers: { 'Authorization': `Bearer ${token}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+      if (!res.ok) throw new Error('Bulk update failed');
+      
+      setBulkEditIds([]);
+      setBulkEditCategory('');
+      setBulkEditCollection('');
+      fetchProducts();
+    } catch (err: any) {
+      alert(err.message);
       setLoading(false);
     }
   };
@@ -250,6 +312,7 @@ export default function Products() {
           columns={columns} 
           tableName="Products"
           onDeleteSelected={handleBulkDelete}
+          onBulkEditSelected={openBulkEdit}
           toolbarActions={
             <div className="flex items-center space-x-4">
               <button
@@ -273,6 +336,54 @@ export default function Products() {
             </div>
           }
         />
+      )}
+
+      {isBulkEditModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm">
+          <div className="bg-[#141414] border border-white/10 p-6 rounded-2xl w-full max-w-md shadow-2xl">
+            <h3 className="text-xl font-bold text-white mb-4">Bulk Edit Products ({bulkEditIds.length})</h3>
+            <div className="space-y-4">
+              <div>
+                <label className="block text-sm font-medium text-gray-400 mb-1">Update Category</label>
+                <select 
+                  value={bulkEditCategory} 
+                  onChange={e => setBulkEditCategory(e.target.value)}
+                  className="w-full bg-[#0a0a0a] border border-white/10 rounded-lg px-3 py-2 text-white"
+                >
+                  <option value="">-- No Change --</option>
+                  <option value="CLEAR">-- Clear Category --</option>
+                  {allCategories.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
+                </select>
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-gray-400 mb-1">Update Collection</label>
+                <select 
+                  value={bulkEditCollection} 
+                  onChange={e => setBulkEditCollection(e.target.value)}
+                  className="w-full bg-[#0a0a0a] border border-white/10 rounded-lg px-3 py-2 text-white"
+                >
+                  <option value="">-- No Change --</option>
+                  <option value="CLEAR">-- Clear Collection --</option>
+                  {allCollections.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
+                </select>
+              </div>
+            </div>
+            <div className="mt-6 flex justify-end space-x-3">
+              <button 
+                onClick={() => setIsBulkEditModalOpen(false)}
+                className="px-4 py-2 text-gray-400 hover:text-white"
+              >
+                Cancel
+              </button>
+              <button 
+                onClick={handleBulkEditSubmit}
+                className="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg font-medium"
+              >
+                Apply Changes
+              </button>
+            </div>
+          </div>
+        </div>
       )}
     </div>
   );
