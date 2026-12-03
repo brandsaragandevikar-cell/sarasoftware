@@ -1,0 +1,922 @@
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import {
+  AlertTriangle,
+  Barcode,
+  CheckCircle2,
+  Loader2,
+  Printer,
+  Send,
+  ShieldCheck,
+} from 'lucide-react';
+import { useAuthStore } from '../store/authStore';
+import { useSyncedBranches } from '../store/branchStore';
+import { getRolePermissionSpec } from '../config/rolePermissions';
+import { apiRequest } from '../utils/api';
+
+interface PieceRow {
+  id: string;
+  pieceCode: string;
+  barcode?: string | null;
+  labelPrintCount: number;
+  purchaseInwardId: string;
+  purchaseInwardLineId: string;
+  purchaseVoucherNumber?: string;
+  itemName: string;
+  material?: string;
+  purity: string;
+  grossWeightGm: number;
+  netGoldWeightGm: number;
+  stoneWeightGm: number;
+  diamondWeightCt?: number;
+  actualGrossWeightGm?: number | null;
+  actualNetWeightGm?: number | null;
+  actualStoneWeightGm?: number | null;
+  makingChargePct?: number | null;
+  makingChargeFixed?: number | null;
+  stoneCharge?: number | null;
+  productId?: string | null;
+  isCatalogReady?: boolean;
+  currentStatus: string;
+  isBlockedForDispatch: boolean;
+  blockReason?: string | null;
+  product?: {
+    id: string;
+    sku: string;
+    name: string;
+    status: string;
+    category?: { id: string; name: string } | null;
+    collection?: { id: string; name: string } | null;
+    images?: Array<{ image_url: string }>;
+  } | null;
+  livePrice?: number | null;
+  priceBreakup?: {
+    rate_per_gm: number;
+    metal_value: number;
+    making_charge: number;
+    stone_charge: number;
+    gst_rate: number;
+    gst_amount: number;
+    line_total: number;
+  } | null;
+}
+
+interface PricingRateOption {
+  material: string;
+  purity: string;
+  ratePerBaseUnit: number;
+}
+
+interface PricingConfigSummary {
+  rates: PricingRateOption[];
+  billingConfig: {
+    default_gst_rate: number;
+    default_making_charge_pct: number;
+  };
+}
+
+interface PurchaseInwardSummary {
+  id: string;
+  voucherNumber: string;
+  status: string;
+  supplier: { name: string };
+  totalPieces: number;
+  remainingInPurchaseCount: number;
+  pieces: PieceRow[];
+}
+
+interface CounterOption {
+  id: string;
+  branch_id: string;
+  code: string;
+  name: string;
+}
+
+interface OutwardRow {
+  id: string;
+  voucher_number: string;
+  status: string;
+  total_pieces: number;
+  total_net_weight_gm: number;
+  posted_at?: string;
+  to_branch: { id: string; code: string; name: string };
+  to_counter: { id: string; code: string; name: string };
+  items: Array<{ barcode_snapshot: string; piece: { item_name: string; purity: string } }>;
+}
+
+export default function BarcodeDept() {
+  const { token, user } = useAuthStore();
+  const perms = getRolePermissionSpec(user?.role);
+  const { branches } = useSyncedBranches();
+
+  const [activeTab, setActiveTab] = useState<'INWARD' | 'TAGGING' | 'OUTWARD'>('INWARD');
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+
+  const [purchases, setPurchases] = useState<PurchaseInwardSummary[]>([]);
+  const [selectedPurchaseId, setSelectedPurchaseId] = useState('');
+  const [selectedInwardPieceIds, setSelectedInwardPieceIds] = useState<string[]>([]);
+
+  const [barcodePieces, setBarcodePieces] = useState<PieceRow[]>([]);
+  const [counters, setCounters] = useState<CounterOption[]>([]);
+  const [outwards, setOutwards] = useState<OutwardRow[]>([]);
+
+  const [tagTarget, setTagTarget] = useState<PieceRow | null>(null);
+  const [pricingConfig, setPricingConfig] = useState<PricingConfigSummary>({
+    rates: [],
+    billingConfig: { default_gst_rate: 3, default_making_charge_pct: 12 },
+  });
+  const [tagForm, setTagForm] = useState({
+    actual_gross_weight_gm: 0,
+    actual_net_weight_gm: 0,
+    actual_stone_weight_gm: 0,
+    actual_diamond_weight_ct: 0,
+    making_charge_pct: 12,
+    making_charge_fixed: 0,
+    stone_charge: 0,
+    huid: '',
+    mismatch_reason: '',
+  });
+
+  const [destBranchId, setDestBranchId] = useState('');
+  const [destCounterId, setDestCounterId] = useState('');
+  const [selectedOutwardIds, setSelectedOutwardIds] = useState<string[]>([]);
+
+  const loadAll = useCallback(async () => {
+    setLoading(true);
+    try {
+      const [pRes, bpRes, ctrRes, outRes, pricingRes] = await Promise.all([
+        apiRequest<{ data: PurchaseInwardSummary[] }>('/purchase-inwards?status=POSTED', token).catch(() => ({
+          data: [],
+        })),
+        apiRequest<{ data: PieceRow[] }>('/barcode-dept/pieces', token).catch(() => ({ data: [] })),
+        apiRequest<{ data: CounterOption[] }>('/masters/counters?activeOnly=true', token).catch(() => ({
+          data: [],
+        })),
+        apiRequest<{ data: OutwardRow[] }>('/barcode-dept/outwards', token).catch(() => ({ data: [] })),
+        apiRequest<{ data?: PricingConfigSummary } & PricingConfigSummary>('/pricing/config', token).catch(() => null),
+      ]);
+
+      const purchaseList = (pRes.data || []).filter((p) => p.remainingInPurchaseCount > 0);
+      setPurchases(purchaseList);
+      if (purchaseList.length > 0 && !selectedPurchaseId) {
+        setSelectedPurchaseId(purchaseList[0].id);
+      }
+
+      const resolvedPricing = pricingRes?.data ?? pricingRes;
+      if (resolvedPricing?.rates) {
+        setPricingConfig(resolvedPricing);
+      }
+
+      setBarcodePieces(bpRes.data || []);
+      setCounters(ctrRes.data || []);
+      setOutwards(outRes.data || []);
+    } finally {
+      setLoading(false);
+    }
+  }, [token, selectedPurchaseId]);
+
+  useEffect(() => {
+    void loadAll();
+  }, [loadAll]);
+
+  const selectedPurchaseDetail = useMemo(
+    () => purchases.find((p) => p.id === selectedPurchaseId) || null,
+    [purchases, selectedPurchaseId],
+  );
+
+  const [pendingPurchasePieces, setPendingPurchasePieces] = useState<PieceRow[]>([]);
+  useEffect(() => {
+    if (!selectedPurchaseId) {
+      setPendingPurchasePieces([]);
+      return;
+    }
+    apiRequest<{ data: PurchaseInwardSummary }>(`/purchase-inwards/${selectedPurchaseId}`, token)
+      .then((res) => {
+        const remaining = (res.data.pieces || []).filter((p) => p.currentStatus === 'MAIN_PURCHASE');
+        setPendingPurchasePieces(remaining);
+        setSelectedInwardPieceIds(remaining.map((p) => p.id));
+      })
+      .catch(() => setPendingPurchasePieces([]));
+  }, [selectedPurchaseId, token]);
+
+  const effectiveDestBranchId =
+    destBranchId || branches.find((b) => b.code !== 'GLD')?.id || branches[0]?.id || '';
+  const availableCounters = useMemo(
+    () => counters.filter((c) => c.branch_id === effectiveDestBranchId),
+    [counters, effectiveDestBranchId],
+  );
+  const effectiveDestCounterId =
+    availableCounters.some((c) => c.id === destCounterId)
+      ? destCounterId
+      : availableCounters[0]?.id || '';
+
+  const dispatchablePieces = useMemo(
+    () =>
+      barcodePieces.filter(
+        (p) =>
+          p.currentStatus === 'MAIN_BARCODE' &&
+          Boolean(p.barcode) &&
+          !p.isBlockedForDispatch &&
+          Boolean(p.isCatalogReady),
+      ),
+    [barcodePieces],
+  );
+
+  const awaitingCatalogPieces = useMemo(
+    () =>
+      barcodePieces.filter(
+        (p) =>
+          p.currentStatus === 'MAIN_BARCODE' &&
+          Boolean(p.barcode) &&
+          !p.isBlockedForDispatch &&
+          !p.isCatalogReady,
+      ),
+    [barcodePieces],
+  );
+
+  const modalEstimatedPrice = useMemo(() => {
+    if (!tagTarget) return null;
+    const mat = (tagTarget.material || 'GOLD').toUpperCase();
+    const pur = (tagTarget.purity || '22K').toUpperCase();
+    const matchedRate =
+      pricingConfig.rates.find((r) => r.material === mat && r.purity === pur)?.ratePerBaseUnit ??
+      (mat === 'GOLD' && pur === '22K' ? 7100 : 0);
+    const diamondRate =
+      pricingConfig.rates.find((r) => r.material === 'DIAMOND')?.ratePerBaseUnit ?? 0;
+
+    const metalValue = Math.round(tagForm.actual_net_weight_gm * matchedRate);
+    const makingCharge = Math.round(
+      (metalValue * tagForm.making_charge_pct) / 100 + tagForm.making_charge_fixed,
+    );
+    const diamondValue =
+      mat !== 'DIAMOND' ? Math.round(tagForm.actual_diamond_weight_ct * diamondRate) : 0;
+    const stoneAndDiamond = Math.round(tagForm.stone_charge + diamondValue);
+    const subtotal = metalValue + makingCharge + stoneAndDiamond;
+    const gstRate = pricingConfig.billingConfig.default_gst_rate ?? 3;
+    const gst = Math.round((subtotal * gstRate) / 100);
+    return {
+      matchedRate,
+      metalValue,
+      makingCharge,
+      stoneAndDiamond,
+      gstRate,
+      gst,
+      total: subtotal + gst,
+    };
+  }, [tagTarget, tagForm, pricingConfig]);
+
+  const handlePostBarcodeInward = async () => {
+    if (!selectedPurchaseId || selectedInwardPieceIds.length === 0) {
+      alert('Select at least one piece to accept into MAIN Barcode.');
+      return;
+    }
+    setSaving(true);
+    try {
+      const selected = pendingPurchasePieces.filter((p) => selectedInwardPieceIds.includes(p.id));
+      const res = await apiRequest<{ message: string }>('/barcode-dept/inwards', token, {
+        method: 'POST',
+        body: JSON.stringify({
+          purchase_inward_id: selectedPurchaseId,
+          post_now: true,
+          request_key: `binw-${Date.now()}`,
+          items: selected.map((p) => ({
+            piece_id: p.id,
+            received_gross_weight_gm: p.grossWeightGm,
+            received_net_weight_gm: p.netGoldWeightGm,
+            received_stone_weight_gm: p.stoneWeightGm,
+          })),
+        }),
+      });
+      alert(res.message);
+      await loadAll();
+    } catch (err) {
+      alert(err instanceof Error ? err.message : 'Barcode Inward failed');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleTagSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!tagTarget) return;
+    setSaving(true);
+    try {
+      const res = await apiRequest<{ message: string }>(`/barcode-dept/pieces/${tagTarget.id}/tag`, token, {
+        method: 'POST',
+        body: JSON.stringify({
+          actual_gross_weight_gm: tagForm.actual_gross_weight_gm,
+          actual_net_weight_gm: tagForm.actual_net_weight_gm,
+          actual_stone_weight_gm: tagForm.actual_stone_weight_gm,
+          actual_diamond_weight_ct: tagForm.actual_diamond_weight_ct,
+          making_charge_pct: tagForm.making_charge_pct,
+          making_charge_fixed: tagForm.making_charge_fixed,
+          stone_charge: tagForm.stone_charge,
+          huid: tagForm.huid || undefined,
+          mismatch_reason: tagForm.mismatch_reason || undefined,
+        }),
+      });
+      alert(res.message);
+      setTagTarget(null);
+      await loadAll();
+    } catch (err) {
+      alert(err instanceof Error ? err.message : 'Tagging failed');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleReprint = async (pieceId: string) => {
+    try {
+      const res = await apiRequest<{ message: string; data: { barcode: string; labelPrintCount: number } }>(
+        `/barcode-dept/pieces/${pieceId}/reprint`,
+        token,
+        { method: 'POST' },
+      );
+      alert(res.message);
+      await loadAll();
+    } catch (err) {
+      alert(err instanceof Error ? err.message : 'Reprint failed');
+    }
+  };
+
+  const handleSupervisorWeightFix = async (piece: PieceRow) => {
+    const netStr = prompt('Verified Net Gold Weight (gm):', String(piece.actualNetWeightGm ?? piece.netGoldWeightGm));
+    if (netStr === null) return;
+    const grossStr = prompt('Verified Gross Weight (gm):', String(piece.actualGrossWeightGm ?? piece.grossWeightGm));
+    if (grossStr === null) return;
+    const reason = prompt('Mandatory audit reason for weight correction:');
+    if (!reason?.trim()) return;
+
+    try {
+      const res = await apiRequest<{ message: string }>(
+        `/barcode-dept/pieces/${piece.id}/correct-weight`,
+        token,
+        {
+          method: 'POST',
+          body: JSON.stringify({
+            corrected_gross_weight_gm: parseFloat(grossStr),
+            corrected_net_weight_gm: parseFloat(netStr),
+            reason: reason.trim(),
+          }),
+        },
+      );
+      alert(res.message);
+      await loadAll();
+    } catch (err) {
+      alert(err instanceof Error ? err.message : 'Weight correction failed');
+    }
+  };
+
+  const handlePostOutward = async () => {
+    if (!effectiveDestBranchId || !effectiveDestCounterId || selectedOutwardIds.length === 0) {
+      alert('Select destination branch, selling counter, and at least one tagged piece.');
+      return;
+    }
+    setSaving(true);
+    try {
+      const res = await apiRequest<{ message: string }>('/barcode-dept/outwards', token, {
+        method: 'POST',
+        body: JSON.stringify({
+          to_branch_id: effectiveDestBranchId,
+          to_counter_id: effectiveDestCounterId,
+          piece_ids: selectedOutwardIds,
+          post_now: true,
+          request_key: `bout-${Date.now()}`,
+        }),
+      });
+      alert(res.message);
+      setSelectedOutwardIds([]);
+      await loadAll();
+    } catch (err) {
+      alert(err instanceof Error ? err.message : 'Dispatch failed');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <div className="max-w-7xl mx-auto pb-8 space-y-6">
+      <div>
+        <h2 className="text-[20px] font-semibold text-white tracking-tight">
+          Barcode Department (MAIN Gold Section)
+        </h2>
+        <p className="text-sm text-gray-400 mt-1">
+          Accept pieces from Purchase Inward, tag unique barcodes, handle weight audits, and dispatch to Branch Selling Counters.
+        </p>
+      </div>
+
+      <div className="flex flex-wrap gap-2">
+        {[
+          { id: 'INWARD' as const, label: `1. Barcode Inward (${purchases.length} pending)` },
+          { id: 'TAGGING' as const, label: `2. Tagging & Labels (${barcodePieces.length})` },
+          { id: 'OUTWARD' as const, label: `3. Barcode Outward (${dispatchablePieces.length} ready)` },
+        ].map((tab) => (
+          <button
+            key={tab.id}
+            type="button"
+            onClick={() => setActiveTab(tab.id)}
+            className={`px-4 py-2.5 rounded-xl text-sm font-semibold border transition ${
+              activeTab === tab.id
+                ? 'bg-yellow-500 text-black border-yellow-500'
+                : 'bg-[#141414] text-gray-300 border-white/10 hover:border-white/25'
+            }`}
+          >
+            {tab.label}
+          </button>
+        ))}
+      </div>
+
+      {loading ? (
+        <div className="flex justify-center py-20">
+          <Loader2 className="w-8 h-8 text-yellow-500 animate-spin" />
+        </div>
+      ) : activeTab === 'INWARD' ? (
+        <div className="bg-[#141414] border border-white/10 rounded-2xl p-6 space-y-5">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-end">
+            <div>
+              <label className="block text-xs font-bold uppercase text-gray-400 mb-1">
+                Select Posted Purchase Inward
+              </label>
+              <select
+                value={selectedPurchaseId}
+                onChange={(e) => setSelectedPurchaseId(e.target.value)}
+                className="w-full bg-[#0a0a0a] border border-white/10 rounded-xl px-4 py-2.5 text-sm text-white"
+              >
+                {purchases.length === 0 && <option value="">All purchase pieces received</option>}
+                {purchases.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.voucherNumber} • {p.supplier.name} ({p.remainingInPurchaseCount} remaining)
+                  </option>
+                ))}
+              </select>
+            </div>
+            {selectedPurchaseDetail && (
+              <div className="text-xs text-gray-400 bg-[#0a0a0a] border border-white/5 rounded-xl px-4 py-2.5">
+                Total: <span className="text-white font-bold">{selectedPurchaseDetail.totalPieces}</span> • Remaining in Purchase:{' '}
+                <span className="text-amber-300 font-bold">{selectedPurchaseDetail.remainingInPurchaseCount}</span>
+              </div>
+            )}
+          </div>
+
+          {pendingPurchasePieces.length > 0 && (
+            <>
+              <div className="space-y-2 max-h-80 overflow-y-auto">
+                {pendingPurchasePieces.map((p) => {
+                  const checked = selectedInwardPieceIds.includes(p.id);
+                  return (
+                    <label
+                      key={p.id}
+                      className={`flex items-center justify-between p-3 rounded-xl border cursor-pointer text-sm ${
+                        checked
+                          ? 'bg-yellow-500/10 border-yellow-500/40 text-white'
+                          : 'bg-[#0a0a0a] border-white/10 text-gray-400'
+                      }`}
+                    >
+                      <div className="flex items-center gap-3">
+                        <input
+                          type="checkbox"
+                          checked={checked}
+                          onChange={() =>
+                            setSelectedInwardPieceIds((prev) =>
+                              prev.includes(p.id) ? prev.filter((id) => id !== p.id) : [...prev, p.id],
+                            )
+                          }
+                          className="accent-yellow-500"
+                        />
+                        <div>
+                          <span className="font-mono font-bold text-yellow-400">{p.pieceCode}</span>
+                          <span className="ml-2 text-white">{p.itemName}</span>
+                          <span className="ml-2 text-xs text-gray-400">({p.purity})</span>
+                        </div>
+                      </div>
+                      <span className="text-xs font-mono">
+                        Gross {p.grossWeightGm}g / Net {p.netGoldWeightGm}g
+                      </span>
+                    </label>
+                  );
+                })}
+              </div>
+              <div className="flex justify-end">
+                <button
+                  type="button"
+                  disabled={saving}
+                  onClick={handlePostBarcodeInward}
+                  className="px-5 py-2.5 bg-yellow-500 hover:bg-yellow-400 text-black font-bold rounded-xl text-sm inline-flex items-center gap-2"
+                >
+                  <CheckCircle2 className="w-4 h-4" />
+                  <span>
+                    {saving ? 'Posting...' : `Accept ${selectedInwardPieceIds.length} Piece(s) into MAIN Barcode`}
+                  </span>
+                </button>
+              </div>
+            </>
+          )}
+        </div>
+      ) : activeTab === 'TAGGING' ? (
+        <div className="bg-[#141414] border border-white/10 rounded-2xl overflow-hidden">
+          <table className="w-full text-left text-sm">
+            <thead className="bg-[#1a1a1a] text-xs uppercase text-gray-400">
+              <tr>
+                <th className="px-4 py-3">Piece ID / Barcode</th>
+                <th className="px-4 py-3">Item & Purity</th>
+                <th className="px-4 py-3">Expected vs Actual (gm)</th>
+                <th className="px-4 py-3">Live Price & Catalog</th>
+                <th className="px-4 py-3">Status</th>
+                <th className="px-4 py-3 text-right">Actions</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-white/5">
+              {barcodePieces.map((p) => (
+                <tr key={p.id} className="hover:bg-white/[0.02]">
+                  <td className="px-4 py-3">
+                    <div className="font-mono font-bold text-yellow-400">{p.pieceCode}</div>
+                    <div className="font-mono text-xs text-cyan-300">
+                      {p.barcode ? `${p.barcode} (Prints: ${p.labelPrintCount})` : 'Untagged'}
+                    </div>
+                  </td>
+                  <td className="px-4 py-3">
+                    <div className="text-white font-semibold">{p.itemName}</div>
+                    <div className="text-xs text-gray-400">
+                      {p.material || 'GOLD'} {p.purity} • {p.purchaseVoucherNumber}
+                    </div>
+                  </td>
+                  <td className="px-4 py-3 text-xs font-mono text-gray-300">
+                    <div>Exp: G {p.grossWeightGm}g / N {p.netGoldWeightGm}g</div>
+                    <div>
+                      Act: G {p.actualGrossWeightGm ?? p.grossWeightGm}g / N {p.actualNetWeightGm ?? p.netGoldWeightGm}g
+                    </div>
+                  </td>
+                  <td className="px-4 py-3 text-xs">
+                    {p.livePrice ? (
+                      <div className="font-bold text-yellow-400">₹{p.livePrice.toLocaleString('en-IN')}</div>
+                    ) : (
+                      <div className="text-gray-500">—</div>
+                    )}
+                    {p.barcode ? (
+                      p.isCatalogReady ? (
+                        <span className="inline-block mt-1 px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 font-medium">
+                          Catalog Ready {p.product?.category?.name ? `• ${p.product.category.name}` : ''}
+                        </span>
+                      ) : (
+                        <span className="inline-block mt-1 px-2 py-0.5 rounded bg-amber-500/15 text-amber-300 border border-amber-500/30 font-medium">
+                          Awaiting Product Mgr
+                        </span>
+                      )
+                    ) : (
+                      <span className="text-[11px] text-gray-500">Draft after tag</span>
+                    )}
+                  </td>
+                  <td className="px-4 py-3">
+                    {p.isBlockedForDispatch ? (
+                      <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold bg-rose-500/15 text-rose-300 border border-rose-500/30">
+                        <AlertTriangle className="w-3.5 h-3.5" /> Blocked
+                      </span>
+                    ) : (
+                      <span className="px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
+                        {p.currentStatus}
+                      </span>
+                    )}
+                  </td>
+                  <td className="px-4 py-3 text-right space-x-2">
+                    {p.currentStatus === 'MAIN_BARCODE' && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setTagTarget(p);
+                          setTagForm({
+                            actual_gross_weight_gm: p.actualGrossWeightGm ?? p.grossWeightGm,
+                            actual_net_weight_gm: p.actualNetWeightGm ?? p.netGoldWeightGm,
+                            actual_stone_weight_gm: p.actualStoneWeightGm ?? p.stoneWeightGm,
+                            actual_diamond_weight_ct: p.diamondWeightCt ?? 0,
+                            making_charge_pct:
+                              p.makingChargePct ?? pricingConfig.billingConfig.default_making_charge_pct ?? 12,
+                            making_charge_fixed: p.makingChargeFixed ?? 0,
+                            stone_charge: p.stoneCharge ?? 0,
+                            huid: '',
+                            mismatch_reason: '',
+                          });
+                        }}
+                        className="px-2.5 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-xs font-semibold inline-flex items-center gap-1"
+                      >
+                        <Barcode className="w-3.5 h-3.5" /> {p.barcode ? 'Verify' : 'Tag'}
+                      </button>
+                    )}
+                    {p.barcode && (
+                      <button
+                        type="button"
+                        onClick={() => handleReprint(p.id)}
+                        className="px-2.5 py-1.5 bg-white/10 hover:bg-white/15 text-gray-200 rounded-lg text-xs inline-flex items-center gap-1"
+                      >
+                        <Printer className="w-3.5 h-3.5" /> Reprint
+                      </button>
+                    )}
+                    {p.isBlockedForDispatch && perms.canActAsSupervisor && (
+                      <button
+                        type="button"
+                        onClick={() => handleSupervisorWeightFix(p)}
+                        className="px-2.5 py-1.5 bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 rounded-lg text-xs font-semibold inline-flex items-center gap-1"
+                      >
+                        <ShieldCheck className="w-3.5 h-3.5" /> Fix Weight
+                      </button>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      ) : (
+        <div className="space-y-6">
+          <div className="bg-[#141414] border border-white/10 rounded-2xl p-6 space-y-4">
+            <h3 className="text-sm font-bold uppercase text-yellow-400">
+              Dispatch Tagged Pieces to Branch Selling Counter
+            </h3>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <select
+                value={effectiveDestBranchId}
+                onChange={(e) => setDestBranchId(e.target.value)}
+                className="bg-[#0a0a0a] border border-white/10 rounded-xl px-4 py-2.5 text-sm text-white"
+              >
+                {branches.map((b) => (
+                  <option key={b.id} value={b.id}>
+                    {b.name} ({b.code})
+                  </option>
+                ))}
+              </select>
+              <select
+                value={effectiveDestCounterId}
+                onChange={(e) => setDestCounterId(e.target.value)}
+                className="bg-[#0a0a0a] border border-white/10 rounded-xl px-4 py-2.5 text-sm text-white"
+              >
+                {availableCounters.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.name} ({c.code})
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="space-y-2 max-h-64 overflow-y-auto">
+              {dispatchablePieces.map((p) => {
+                const checked = selectedOutwardIds.includes(p.id);
+                return (
+                  <label
+                    key={p.id}
+                    className={`flex items-center justify-between p-3 rounded-xl border cursor-pointer text-sm ${
+                      checked
+                        ? 'bg-yellow-500/10 border-yellow-500/40 text-white'
+                        : 'bg-[#0a0a0a] border-white/10 text-gray-300'
+                    }`}
+                  >
+                    <div className="flex items-center gap-3">
+                      <input
+                        type="checkbox"
+                        checked={checked}
+                        onChange={() =>
+                          setSelectedOutwardIds((prev) =>
+                            prev.includes(p.id) ? prev.filter((id) => id !== p.id) : [...prev, p.id],
+                          )
+                        }
+                        className="accent-yellow-500"
+                      />
+                      <span className="font-mono font-bold text-cyan-300">{p.barcode}</span>
+                      <span>{p.itemName}</span>
+                    </div>
+                    <span className="font-mono text-xs">Net {p.actualNetWeightGm ?? p.netGoldWeightGm}g</span>
+                  </label>
+                );
+              })}
+              {dispatchablePieces.length === 0 && (
+                <p className="text-sm text-gray-500 py-4 text-center">
+                  No catalog-ready pieces yet. Tag pieces in Tab 2, then Product Manager publishes Category/Collection/Images before outward dispatch.
+                </p>
+              )}
+            </div>
+
+            {awaitingCatalogPieces.length > 0 && (
+              <div className="bg-amber-500/10 border border-amber-500/25 rounded-xl p-4 space-y-2">
+                <div className="text-xs font-bold uppercase tracking-wider text-amber-300">
+                  Awaiting Product Manager Enrichment ({awaitingCatalogPieces.length})
+                </div>
+                <p className="text-xs text-gray-300">
+                  These tagged pieces are priced and linked to draft catalog items, and will unlock for outward once Product Manager assigns Categories, Collections, Images, Recommendations &amp; publishes them.
+                </p>
+                <div className="flex flex-wrap gap-2 pt-1">
+                  {awaitingCatalogPieces.map((p) => (
+                    <span
+                      key={p.id}
+                      className="px-2.5 py-1 rounded-lg bg-[#0a0a0a] border border-amber-500/30 text-xs font-mono text-amber-200"
+                    >
+                      {p.barcode} • {p.itemName} ({p.livePrice ? `₹${p.livePrice.toLocaleString('en-IN')}` : 'Priced'})
+                    </span>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            <div className="flex justify-end">
+              <button
+                type="button"
+                disabled={saving || selectedOutwardIds.length === 0}
+                onClick={handlePostOutward}
+                className="px-5 py-2.5 bg-yellow-500 hover:bg-yellow-400 disabled:opacity-40 text-black font-bold rounded-xl text-sm inline-flex items-center gap-2"
+              >
+                <Send className="w-4 h-4" />
+                <span>Post Barcode Outward ({selectedOutwardIds.length})</span>
+              </button>
+            </div>
+          </div>
+
+          <div className="bg-[#141414] border border-white/10 rounded-2xl overflow-hidden">
+            <div className="px-5 py-3 border-b border-white/5 text-xs font-bold uppercase text-gray-400">
+              Recent Barcode Outwards
+            </div>
+            <table className="w-full text-left text-sm">
+              <thead className="bg-[#1a1a1a] text-xs uppercase text-gray-400">
+                <tr>
+                  <th className="px-4 py-3">Voucher #</th>
+                  <th className="px-4 py-3">Destination Branch & Counter</th>
+                  <th className="px-4 py-3">Pieces / Net Wt</th>
+                  <th className="px-4 py-3">Barcodes</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-white/5">
+                {outwards.map((o) => (
+                  <tr key={o.id}>
+                    <td className="px-4 py-3 font-mono font-bold text-yellow-400">{o.voucher_number}</td>
+                    <td className="px-4 py-3 text-white">
+                      {o.to_branch.name} ({o.to_branch.code}) • {o.to_counter.code}
+                    </td>
+                    <td className="px-4 py-3 text-gray-300">
+                      {o.total_pieces} pcs • {o.total_net_weight_gm}g
+                    </td>
+                    <td className="px-4 py-3 font-mono text-xs text-cyan-300">
+                      {o.items.map((i) => i.barcode_snapshot).join(', ')}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
+      {/* Tagging Modal */}
+      {tagTarget && (
+        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+          <form
+            onSubmit={handleTagSubmit}
+            className="bg-[#141414] border border-white/10 rounded-2xl w-full max-w-lg max-h-[90vh] overflow-y-auto p-6 space-y-4"
+          >
+            <div>
+              <h3 className="text-lg font-bold text-white">
+                Tag &amp; Verify Physical Weight ({tagTarget.pieceCode})
+              </h3>
+              <p className="text-xs text-gray-400 mt-0.5">
+                {tagTarget.itemName} • {tagTarget.material || 'GOLD'} {tagTarget.purity} — Pricing Engine will create/update the draft Product automatically.
+              </p>
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="block text-xs text-gray-400 mb-1">Actual Gross (gm)</label>
+                <input
+                  type="number"
+                  step="0.001"
+                  required
+                  value={tagForm.actual_gross_weight_gm}
+                  onChange={(e) =>
+                    setTagForm({ ...tagForm, actual_gross_weight_gm: parseFloat(e.target.value) || 0 })
+                  }
+                  className="w-full bg-[#0a0a0a] border border-white/10 rounded-lg px-3 py-2 text-sm text-white"
+                />
+              </div>
+              <div>
+                <label className="block text-xs text-gray-400 mb-1">Actual Net Gold (gm)</label>
+                <input
+                  type="number"
+                  step="0.001"
+                  required
+                  value={tagForm.actual_net_weight_gm}
+                  onChange={(e) =>
+                    setTagForm({ ...tagForm, actual_net_weight_gm: parseFloat(e.target.value) || 0 })
+                  }
+                  className="w-full bg-[#0a0a0a] border border-white/10 rounded-lg px-3 py-2 text-sm text-white"
+                />
+              </div>
+              <div>
+                <label className="block text-xs text-gray-400 mb-1">Actual Stone (gm)</label>
+                <input
+                  type="number"
+                  step="0.001"
+                  min="0"
+                  value={tagForm.actual_stone_weight_gm}
+                  onChange={(e) =>
+                    setTagForm({ ...tagForm, actual_stone_weight_gm: parseFloat(e.target.value) || 0 })
+                  }
+                  className="w-full bg-[#0a0a0a] border border-white/10 rounded-lg px-3 py-2 text-sm text-white"
+                />
+              </div>
+              <div>
+                <label className="block text-xs text-gray-400 mb-1">Diamond (ct)</label>
+                <input
+                  type="number"
+                  step="0.001"
+                  min="0"
+                  value={tagForm.actual_diamond_weight_ct}
+                  onChange={(e) =>
+                    setTagForm({ ...tagForm, actual_diamond_weight_ct: parseFloat(e.target.value) || 0 })
+                  }
+                  className="w-full bg-[#0a0a0a] border border-white/10 rounded-lg px-3 py-2 text-sm text-white"
+                />
+              </div>
+              <div>
+                <label className="block text-xs text-gray-400 mb-1">Making Charge (%)</label>
+                <input
+                  type="number"
+                  step="0.1"
+                  min="0"
+                  value={tagForm.making_charge_pct}
+                  onChange={(e) =>
+                    setTagForm({ ...tagForm, making_charge_pct: parseFloat(e.target.value) || 0 })
+                  }
+                  className="w-full bg-[#0a0a0a] border border-white/10 rounded-lg px-3 py-2 text-sm text-white"
+                />
+              </div>
+              <div>
+                <label className="block text-xs text-gray-400 mb-1">Stone / Extra Charge (₹)</label>
+                <input
+                  type="number"
+                  step="1"
+                  min="0"
+                  value={tagForm.stone_charge}
+                  onChange={(e) =>
+                    setTagForm({ ...tagForm, stone_charge: parseFloat(e.target.value) || 0 })
+                  }
+                  className="w-full bg-[#0a0a0a] border border-white/10 rounded-lg px-3 py-2 text-sm text-white"
+                />
+              </div>
+            </div>
+
+            {modalEstimatedPrice && (
+              <div className="bg-[#0a0a0a] border border-yellow-500/25 rounded-xl p-3 space-y-2 text-xs">
+                <div className="flex justify-between items-center text-yellow-400 font-bold uppercase tracking-wider">
+                  <span>Live Pricing Engine Preview</span>
+                  <span>Rate ₹{modalEstimatedPrice.matchedRate.toLocaleString('en-IN')}/g</span>
+                </div>
+                <div className="grid grid-cols-4 gap-2">
+                  <div>
+                    <span className="text-gray-500 block">Metal</span>
+                    <span className="text-white font-semibold">₹{modalEstimatedPrice.metalValue.toLocaleString('en-IN')}</span>
+                  </div>
+                  <div>
+                    <span className="text-gray-500 block">Making</span>
+                    <span className="text-white font-semibold">₹{modalEstimatedPrice.makingCharge.toLocaleString('en-IN')}</span>
+                  </div>
+                  <div>
+                    <span className="text-gray-500 block">Stone/Dia</span>
+                    <span className="text-white font-semibold">₹{modalEstimatedPrice.stoneAndDiamond.toLocaleString('en-IN')}</span>
+                  </div>
+                  <div>
+                    <span className="text-gray-500 block">Total ({modalEstimatedPrice.gstRate}% GST)</span>
+                    <span className="text-yellow-400 font-bold">₹{modalEstimatedPrice.total.toLocaleString('en-IN')}</span>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            <input
+              type="text"
+              placeholder="HUID (if stamped)"
+              value={tagForm.huid}
+              onChange={(e) => setTagForm({ ...tagForm, huid: e.target.value.toUpperCase() })}
+              className="w-full bg-[#0a0a0a] border border-white/10 rounded-lg px-3 py-2 text-sm text-white font-mono"
+            />
+            <input
+              type="text"
+              placeholder="Weight mismatch note (if difference > 0.02g)"
+              value={tagForm.mismatch_reason}
+              onChange={(e) => setTagForm({ ...tagForm, mismatch_reason: e.target.value })}
+              className="w-full bg-[#0a0a0a] border border-white/10 rounded-lg px-3 py-2 text-sm text-white"
+            />
+            <div className="flex justify-end gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => setTagTarget(null)}
+                className="px-4 py-2 text-sm text-gray-400"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={saving}
+                className="px-4 py-2 bg-yellow-500 text-black font-bold rounded-xl text-sm"
+              >
+                {saving ? 'Tagging & Pricing...' : 'Generate Barcode, Price & Save Draft'}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+    </div>
+  );
+}
