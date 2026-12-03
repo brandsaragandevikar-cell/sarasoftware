@@ -1,0 +1,1479 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  SUPER_ADMIN
+  ADMIN
+  SUPERVISOR
+  MANAGER
+  PURCHASE_OPERATOR
+  BARCODE_OPERATOR
+  SALES_EXECUTIVE
+  CASHIER
+  PRODUCT_MANAGER
+  PRICE_MANAGER
+  VIEWER
+  CUSTOMER
+}
+
+enum DepartmentType {
+  PURCHASE
+  BARCODE
+  SELLING_COUNTER
+  BILLING
+  AUDIT
+}
+
+enum VoucherStatus {
+  DRAFT
+  POSTED
+  PARTIALLY_RECEIVED
+  COMPLETED
+  REVERSED
+  CANCELLED
+}
+
+enum PieceStatus {
+  MAIN_PURCHASE
+  MAIN_BARCODE
+  IN_TRANSIT
+  COUNTER_AVAILABLE
+  PENDING_BILLING
+  DISCREPANCY_HOLD
+  SOLD
+}
+
+enum DiscrepancyType {
+  NONE
+  WEIGHT_MISMATCH
+  MISSING
+  DAMAGED
+}
+
+enum CounterInwardItemStatus {
+  PENDING
+  ACCEPTED
+  MISSING
+  DAMAGED
+  WEIGHT_MISMATCH
+}
+
+enum CounterOutwardStatus {
+  DRAFT
+  HANDED_OVER
+  PARTIALLY_BILLED
+  RETURN_REQUESTED
+  PARTIALLY_RETURNED
+  RETURNED
+  BILLED
+  CANCELLED
+}
+
+enum CounterOutwardItemStatus {
+  AWAITING_CASHIER_RECEIPT
+  WITH_CASHIER
+  BILLED
+  RETURN_REQUESTED
+  RETURNED
+}
+
+enum WhatsAppDeliveryStatus {
+  QUEUED
+  SENT
+  DELIVERED
+  FAILED
+}
+
+enum RoundingMode {
+  NEAREST_RUPEE
+  ROUND_UP
+  ROUND_DOWN
+  NONE
+}
+
+enum DocumentSeriesType {
+  PURCHASE_INWARD
+  BARCODE_INWARD
+  BARCODE_OUTWARD
+  COUNTER_INWARD
+  COUNTER_OUTWARD
+  SALES_INVOICE
+  INVOICE_REVERSAL
+}
+
+enum RestockDecision {
+  PENDING_INSPECTION
+  RESTOCK_TO_COUNTER
+  HOLD_DISCREPANCY
+  SCRAP_OR_WRITE_OFF
+}
+
+enum Status {
+  ACTIVE
+  INACTIVE
+  DRAFT
+}
+
+enum ImportStatus {
+  PROCESSING
+  COMPLETED
+  COMPLETED_WITH_ERRORS
+  FAILED
+}
+
+enum ComponentType {
+  METAL
+  DIAMOND
+  STONE
+  MAKING
+  OTHER
+}
+
+enum SchemeOpeningSource {
+  SALES_EXECUTIVE
+  SELF_ENROLLMENT
+}
+
+enum SchemeStatus {
+  PAYMENT_PENDING
+  ACTIVE
+  COMPLETED
+  MATURED
+  CLOSED
+  CANCELLATION_REQUESTED
+  CANCELLED
+}
+
+enum PaymentMode {
+  CASH
+  UPI
+  CARD
+  BANK_TRANSFER
+  NET_BANKING
+  RAZORPAY
+  OTHER
+}
+
+enum PaymentStatus {
+  SUCCESSFUL
+  PENDING
+  FAILED
+  REVERSED
+  REFUNDED
+}
+
+enum AssignmentStatus {
+  ACTIVE
+  SCHEDULED
+  ENDED
+}
+
+enum RegistrationSource {
+  SELF_APP
+  STAFF_ASSISTED
+  ADMIN_PANEL
+}
+
+enum MaritalStatus {
+  MARRIED
+  UNMARRIED
+}
+
+enum SpecialPermissionType {
+  SPECIAL_DAY_BILLING
+}
+
+enum DeletionRequestStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+enum InvoiceStatus {
+  PENDING
+  PAID
+  PARTIALLY_PAID
+  CANCELLED
+  REFUNDED
+}
+
+model User {
+  id            String   @id @default(uuid())
+  name          String
+  email         String?  @unique
+  mobile        String   @unique
+  password_hash String
+  role          Role     @default(VIEWER)
+  employee_code String?  @unique
+  status        Status   @default(ACTIVE)
+  created_at    DateTime @default(now())
+  updated_at    DateTime @updatedAt
+
+  metalRatesCreated   MetalRate[]     @relation("RatesCreatedBy")
+  priceHistoryChanged PriceHistory[]  @relation("HistoryChangedBy")
+  importsUploaded     ProductImport[] @relation("ImportsUploadedBy")
+
+  schemesOpened       Scheme[]        @relation("SchemeOpenedBy")
+  paymentsRecorded    SchemePayment[] @relation("PaymentRecordedBy")
+  branchAssignments   EmployeeBranch[] @relation("UserBranchAssignments")
+  assignmentsGiven    EmployeeBranch[] @relation("AssignedByAdmin")
+  transfersInitiated  EmployeeBranchTransferHistory[] @relation("TransferredByAdmin")
+  transferHistory     EmployeeBranchTransferHistory[] @relation("UserTransferHistory")
+  auditLogs           AuditLog[]      @relation("UserAuditLogs")
+  customersCreated        Customer[]                      @relation("CustomerCreatedBy")
+  invoicesSold            JewelleryInvoice[]              @relation("InvoiceSalesExecutive")
+  invoicesBilled          JewelleryInvoice[]              @relation("InvoiceCashier")
+  invoicePaymentsRecorded InvoicePayment[]                @relation("InvoicePaymentRecordedBy")
+  purchaseInwardsCreated  PurchaseInwardVoucher[]         @relation("PurchaseInwardCreatedBy")
+  purchaseInwardsPosted   PurchaseInwardVoucher[]         @relation("PurchaseInwardPostedBy")
+  piecesTagged            JewelleryPiece[]                @relation("PieceTaggedBy")
+  piecesWeightCorrected   JewelleryPiece[]                @relation("PieceWeightCorrectedBy")
+  piecesCatalogReady      JewelleryPiece[]                @relation("PieceCatalogReadyBy")
+  piecesCustody           JewelleryPiece[]                @relation("PieceCustodian")
+  barcodeInwardsCreated   BarcodeInwardVoucher[]          @relation("BarcodeInwardCreatedBy")
+  barcodeInwardsPosted    BarcodeInwardVoucher[]          @relation("BarcodeInwardPostedBy")
+  barcodeOutwardsCreated  BarcodeOutwardVoucher[]         @relation("BarcodeOutwardCreatedBy")
+  barcodeOutwardsPosted   BarcodeOutwardVoucher[]         @relation("BarcodeOutwardPostedBy")
+  counterInwardsCreated   SellingCounterInwardVoucher[]   @relation("CounterInwardCreatedBy")
+  counterInwardsPosted    SellingCounterInwardVoucher[]   @relation("CounterInwardPostedBy")
+  counterInwardItemsScan  SellingCounterInwardItem[]      @relation("CounterInwardScannedBy")
+  counterInwardItemsRes   SellingCounterInwardItem[]      @relation("CounterInwardResolvedBy")
+  counterOutwardsExec     SellingCounterOutwardVoucher[]  @relation("CounterOutwardSalesExec")
+  counterOutwardsCashier  SellingCounterOutwardVoucher[]  @relation("CounterOutwardAssignedCashier")
+  counterOutwardsRetReq   SellingCounterOutwardVoucher[]  @relation("CounterOutwardReturnReqBy")
+  counterOutwardsRetConf  SellingCounterOutwardVoucher[]  @relation("CounterOutwardReturnConfBy")
+  counterOutwardItemsRecv SellingCounterOutwardItem[]     @relation("CounterOutwardItemCashierRecv")
+  counterOutwardItemsReq  SellingCounterOutwardItem[]     @relation("CounterOutwardItemReturnReq")
+  counterOutwardItemsConf SellingCounterOutwardItem[]     @relation("CounterOutwardItemReturnConf")
+  stockLedgerEntries      StockLedgerEntry[]              @relation("StockLedgerPerformedBy")
+  invoiceReversalsApp     InvoiceReversal[]               @relation("InvoiceReversalApprovedBy")
+  invoiceReversalsInsp    InvoiceReversal[]               @relation("InvoiceReversalInspectedBy")
+  whatsappDeliveriesReq   WhatsAppDeliveryAttempt[]       @relation("WhatsAppRequestedBy")
+  billingConfigsUpdated   BillingConfig[]                 @relation("BillingConfigUpdatedBy")
+  temporaryPermissions    EmployeeTemporaryPermission[]   @relation("EmployeePermissions")
+  permissionsEnabled      EmployeeTemporaryPermission[]   @relation("PermissionEnabledBy")
+  permissionsDisabled     EmployeeTemporaryPermission[]   @relation("PermissionDisabledBy")
+  deletionRequestsCreated CustomerDeletionRequest[]       @relation("CustomerDeletionRequestedBy")
+  deletionRequestsReviewed CustomerDeletionRequest[]      @relation("CustomerDeletionReviewedBy")
+  invoicesPrepared        JewelleryInvoice[]              @relation("InvoicePreparedBy")
+  invoicesDiscountApplied JewelleryInvoice[]              @relation("InvoiceDiscountAppliedBy")
+  invoicesCancelled       JewelleryInvoice[]              @relation("InvoiceCancelledBy")
+}
+
+model Category {
+  id          String    @id @default(uuid())
+  name        String
+  slug        String    @unique
+  description String?
+  image_url   String?
+  status      Status    @default(ACTIVE)
+  sort_order  Int       @default(0)
+  created_at  DateTime  @default(now())
+  updated_at  DateTime  @updatedAt
+  products    Product[]
+  recommendation_rule CategoryRecommendationRule?
+  recommendation_targets CategoryRecommendationTarget[]
+  purchaseInwardLines PurchaseInwardLine[]
+  jewelleryPieces     JewelleryPiece[]
+}
+
+model Collection {
+  id          String    @id @default(uuid())
+  name        String
+  slug        String    @unique
+  description String?
+  image_url   String?
+  status      Status    @default(ACTIVE)
+  sort_order  Int       @default(0)
+  created_at  DateTime  @default(now())
+  updated_at  DateTime  @updatedAt
+  products    Product[]
+}
+
+model Product {
+  id                String   @id @default(uuid())
+  sku               String   @unique
+  name              String
+  slug              String   @unique
+  description       String?
+  short_description String?
+  category_id       String?
+  collection_id     String?
+  status            Status   @default(ACTIVE)
+  is_featured       Boolean  @default(false)
+  gross_weight      Float?
+  net_weight        Float?
+  is_deleted        Boolean  @default(false)
+  metadata          Json?
+  created_at        DateTime @default(now())
+  updated_at        DateTime @updatedAt
+
+  category   Category?          @relation(fields: [category_id], references: [id])
+  collection Collection?        @relation(fields: [collection_id], references: [id])
+  components ProductComponent[]
+  images     ProductImage[]
+  branches            ProductBranch[]
+  invoiceItems        JewelleryInvoiceItem[]
+  purchaseInwardLines PurchaseInwardLine[]
+  jewelleryPieces     JewelleryPiece[]
+  recommendations     ProductRecommendation[] @relation("ProductRecommendationsFrom")
+  recommendedBy       ProductRecommendation[] @relation("ProductRecommendationsTo")
+}
+
+model ProductRecommendation {
+  id                     String   @id @default(uuid())
+  product_id             String
+  recommended_product_id String
+  sort_order             Int      @default(0)
+  created_at             DateTime @default(now())
+
+  product             Product @relation("ProductRecommendationsFrom", fields: [product_id], references: [id], onDelete: Cascade)
+  recommended_product Product @relation("ProductRecommendationsTo", fields: [recommended_product_id], references: [id], onDelete: Cascade)
+
+  @@unique([product_id, recommended_product_id])
+  @@index([product_id])
+  @@index([recommended_product_id])
+}
+
+model ProductComponent {
+  id                String        @id @default(uuid())
+  product_id        String
+  component_type    ComponentType
+  material          String? // GOLD, SILVER, PLATINUM, DIAMOND
+  purity            String? // 24K, 22K, 18K, 92.5
+  weight            Float?
+  weight_unit       String? // GM, CT
+  rate_source       String? // GOLD_22K, DIAMOND
+  fixed_charge      Float?        @default(0)
+  percentage_charge Float?        @default(0)
+  metadata          Json?
+  created_at        DateTime      @default(now())
+  updated_at        DateTime      @updatedAt
+
+  product Product @relation(fields: [product_id], references: [id], onDelete: Cascade)
+}
+
+model MetalRate {
+  id             String    @id @default(uuid())
+  material       String
+  purity         String
+  rate           Float
+  unit           String
+  currency       String    @default("INR")
+  effective_from DateTime  @default(now())
+  effective_to   DateTime?
+  is_active      Boolean   @default(true)
+  created_by     String
+  created_at     DateTime  @default(now())
+
+  creator User           @relation("RatesCreatedBy", fields: [created_by], references: [id])
+  history PriceHistory[]
+}
+
+model PriceHistory {
+  id             String   @id @default(uuid())
+  rate_id        String
+  old_rate       Float
+  new_rate       Float
+  reason         String?
+  effective_from DateTime @default(now())
+  changed_by     String
+  created_at     DateTime @default(now())
+
+  rate    MetalRate @relation(fields: [rate_id], references: [id])
+  changer User      @relation("HistoryChangedBy", fields: [changed_by], references: [id])
+}
+
+model ProductImage {
+  id            String   @id @default(uuid())
+  product_id    String
+  image_url     String
+  thumbnail_url String?
+  alt_text      String?
+  sort_order    Int      @default(0)
+  is_primary    Boolean  @default(false)
+  created_at    DateTime @default(now())
+
+  product Product @relation(fields: [product_id], references: [id], onDelete: Cascade)
+}
+
+model Branch {
+  id          String   @id @default(uuid())
+  code        String   @unique @default("MAIN")
+  name        String
+  address     String?
+  city        String?
+  phone       String?
+  is_main_hub Boolean  @default(false)
+  status      Status   @default(ACTIVE)
+  created_at  DateTime @default(now())
+  updated_at  DateTime @updatedAt
+
+  products                ProductBranch[]
+  employeeAssignments     EmployeeBranch[]
+  schemes                 Scheme[]
+  payments                SchemePayment[]
+  transfersFrom           EmployeeBranchTransferHistory[] @relation("TransfersFromBranch")
+  transfersTo             EmployeeBranchTransferHistory[] @relation("TransfersToBranch")
+  preferredCustomers      Customer[]                      @relation("CustomerPreferredBranch")
+  invoices                JewelleryInvoice[]
+  invoicePayments         InvoicePayment[]
+  departments             Department[]
+  sellingCounters         SellingCounter[]
+  documentSeries          DocumentSeries[]
+  billingConfig           BillingConfig?
+  purchaseInwards         PurchaseInwardVoucher[]
+  barcodeInwards          BarcodeInwardVoucher[]
+  barcodeOutwardsFrom     BarcodeOutwardVoucher[]         @relation("BarcodeOutwardFromBranch")
+  barcodeOutwardsTo       BarcodeOutwardVoucher[]         @relation("BarcodeOutwardToBranch")
+  counterInwards          SellingCounterInwardVoucher[]
+  counterOutwards         SellingCounterOutwardVoucher[]
+  piecesCurrent           JewelleryPiece[]
+  stockLedgerFrom         StockLedgerEntry[]              @relation("StockLedgerFromBranch")
+  stockLedgerTo           StockLedgerEntry[]              @relation("StockLedgerToBranch")
+  invoiceReversals        InvoiceReversal[]
+}
+
+model ProductBranch {
+  product_id          String
+  branch_id           String
+  availability_status Status @default(ACTIVE)
+  stock_quantity      Int    @default(0)
+
+  product Product @relation(fields: [product_id], references: [id], onDelete: Cascade)
+  branch  Branch  @relation(fields: [branch_id], references: [id])
+
+  @@id([product_id, branch_id])
+}
+
+model ProductImport {
+  id            String       @id @default(uuid())
+  file_name     String
+  file_type     String // CSV, XML
+  total_records Int          @default(0)
+  success_count Int          @default(0)
+  warning_count Int          @default(0)
+  error_count   Int          @default(0)
+  uploaded_by   String
+  started_at    DateTime     @default(now())
+  completed_at  DateTime?
+  status        ImportStatus @default(PROCESSING)
+
+  uploader User @relation("ImportsUploadedBy", fields: [uploaded_by], references: [id])
+}
+
+model CategoryRecommendationRule {
+  id              String   @id @default(uuid())
+  category_id     String   @unique
+  category        Category @relation(fields: [category_id], references: [id], onDelete: Cascade)
+  is_enabled      Boolean  @default(true)
+  max_products    Int      @default(8)
+  created_at      DateTime @default(now())
+  updated_at      DateTime @updatedAt
+
+  targets CategoryRecommendationTarget[]
+}
+
+model CategoryRecommendationTarget {
+  id                 String                     @id @default(uuid())
+  rule_id            String
+  rule               CategoryRecommendationRule @relation(fields: [rule_id], references: [id], onDelete: Cascade)
+  target_category_id String
+  target_category    Category                   @relation(fields: [target_category_id], references: [id], onDelete: Cascade)
+  sort_order         Int                        @default(0)
+
+  @@unique([rule_id, target_category_id])
+}
+
+model Customer {
+  id                     String             @id @default(uuid())
+  phone                  String             @unique
+  full_name              String?
+  email                  String?
+  city                   String?
+  address                String?
+  pincode                String?
+  date_of_birth          DateTime?
+  marital_status         MaritalStatus?
+  anniversary_date       DateTime?
+  pan_number             String?
+  has_gst                Boolean            @default(false)
+  gst_number             String?
+  registration_completed Boolean            @default(false)
+  pin_hash               String?            // bcrypt hashed 4-digit MPIN
+  is_phone_verified      Boolean            @default(false)
+  biometric_enabled      Boolean            @default(false)
+  membership_tier        String             @default("SARA Privilege Member")
+  registration_source    RegistrationSource @default(SELF_APP)
+  preferred_branch_id    String?
+  preferred_branch       Branch?            @relation("CustomerPreferredBranch", fields: [preferred_branch_id], references: [id])
+  created_by_employee_id String?
+  created_by_employee    User?              @relation("CustomerCreatedBy", fields: [created_by_employee_id], references: [id])
+  status                 Status             @default(ACTIVE)
+  created_at             DateTime           @default(now())
+  updated_at             DateTime           @updatedAt
+
+  otps                   CustomerOtp[]
+  schemes                Scheme[]
+  payments               SchemePayment[]
+  invoices               JewelleryInvoice[]
+  invoicePayments        InvoicePayment[]
+  counterOutwards        SellingCounterOutwardVoucher[]
+  whatsappDeliveries     WhatsAppDeliveryAttempt[]
+  deletionRequests       CustomerDeletionRequest[]
+
+  @@index([preferred_branch_id])
+  @@index([created_by_employee_id])
+}
+
+model CustomerOtp {
+  id          String   @id @default(uuid())
+  customer_id String
+  customer    Customer @relation(fields: [customer_id], references: [id], onDelete: Cascade)
+  otp_hash    String
+  expires_at  DateTime
+  is_used     Boolean  @default(false)
+  attempts    Int      @default(0)
+  created_at  DateTime @default(now())
+}
+
+model SchemeType {
+  id                         String   @id @default(uuid())
+  code                       String   @unique
+  name                       String
+  description                String?
+  duration_months            Int      @default(10)
+  min_installment            Float    @default(1000)
+  max_installment            Float    @default(20000)
+  installment_step           Float    @default(1000)
+  maturity_bonus_percentage  Float    @default(80)
+  metal_purity               String   @default("22K")
+  due_day_start              Int      @default(1)
+  due_day_end                Int      @default(10)
+  grace_day_end              Int      @default(15)
+  terms_version              String   @default("v1.0")
+  terms_text                 String?
+  cancellation_policy        String?
+  status                     Status   @default(ACTIVE)
+  created_at                 DateTime @default(now())
+  updated_at                 DateTime @updatedAt
+
+  schemes                    Scheme[]
+}
+
+model Scheme {
+  id                           String              @id @default(uuid())
+  scheme_number                String              @unique
+  customer_id                  String
+  customer                     Customer            @relation(fields: [customer_id], references: [id])
+  branch_id                    String
+  branch                       Branch              @relation(fields: [branch_id], references: [id])
+  scheme_type_id               String
+  scheme_type                  SchemeType          @relation(fields: [scheme_type_id], references: [id])
+  monthly_installment          Float
+  is_amount_locked             Boolean             @default(false)
+  total_installments_paid      Int                 @default(0)
+  total_amount_paid            Float               @default(0)
+  total_gold_weight_gm         Float               @default(0)
+  opening_source               SchemeOpeningSource
+  opened_by_employee_id        String?
+  opened_by_employee           User?               @relation("SchemeOpenedBy", fields: [opened_by_employee_id], references: [id])
+  opened_by_role               String?
+  status                       SchemeStatus        @default(ACTIVE)
+  terms_accepted_at            DateTime?
+  terms_version                String?
+  start_date                   DateTime?
+  next_due_date                DateTime?
+  completed_at                 DateTime?
+  maturity_date                DateTime?
+  matured_at                   DateTime?
+  bonus_credited_at            DateTime?
+  bonus_credited_amount        Float?
+  cancellation_requested_at    DateTime?
+  cancellation_acknowledged_at DateTime?
+  cancellation_reason          String?
+  cancelled_at                 DateTime?
+  refund_eligible_amount       Float?
+  created_at                   DateTime            @default(now())
+  updated_at                   DateTime            @updatedAt
+
+  payments                     SchemePayment[]
+  paymentAttempts              SchemePaymentAttempt[]
+  redeemedInvoices             JewelleryInvoice[]
+
+  @@index([customer_id])
+  @@index([branch_id])
+  @@index([opened_by_employee_id])
+  @@index([status])
+}
+
+model SchemePayment {
+  id                      String        @id @default(uuid())
+  receipt_number          String        @unique
+  scheme_id               String
+  scheme                  Scheme        @relation(fields: [scheme_id], references: [id])
+  customer_id             String
+  customer                Customer      @relation(fields: [customer_id], references: [id])
+  branch_id               String
+  branch                  Branch        @relation(fields: [branch_id], references: [id])
+  installment_number      Int
+  amount                  Float
+  gold_rate_per_gm        Float
+  gold_weight_credited_gm Float
+  payment_mode            PaymentMode
+  transaction_reference   String?
+  gateway_order_id        String?
+  gateway_payment_id      String?       @unique
+  payment_status          PaymentStatus @default(SUCCESSFUL)
+  recorded_by_employee_id String?
+  recorded_by_employee    User?         @relation("PaymentRecordedBy", fields: [recorded_by_employee_id], references: [id])
+  paid_at                 DateTime      @default(now())
+  remarks                 String?
+  created_at              DateTime      @default(now())
+
+  @@index([scheme_id])
+  @@index([customer_id])
+  @@index([branch_id])
+  @@index([recorded_by_employee_id])
+  @@index([paid_at])
+  @@unique([scheme_id, installment_number, payment_status])
+}
+
+model SchemePaymentAttempt {
+  id                 String        @id @default(uuid())
+  scheme_id          String
+  scheme             Scheme        @relation(fields: [scheme_id], references: [id])
+  customer_id        String
+  installment_number Int
+  amount             Float
+  payment_mode       PaymentMode   @default(RAZORPAY)
+  gateway_order_id   String        @unique
+  gateway_payment_id String?
+  gateway_signature  String?
+  status             PaymentStatus @default(PENDING)
+  failure_reason     String?
+  created_at         DateTime      @default(now())
+  updated_at         DateTime      @updatedAt
+
+  @@index([scheme_id])
+  @@index([customer_id])
+  @@index([status])
+}
+
+model EmployeeBranch {
+  id                   String           @id @default(uuid())
+  employee_id          String
+  employee             User             @relation("UserBranchAssignments", fields: [employee_id], references: [id])
+  branch_id            String
+  branch               Branch           @relation(fields: [branch_id], references: [id])
+  department_id        String?
+  department           Department?      @relation(fields: [department_id], references: [id])
+  selling_counter_id   String?
+  selling_counter      SellingCounter?  @relation(fields: [selling_counter_id], references: [id])
+  role                 Role
+  is_primary           Boolean          @default(true)
+  effective_from       DateTime         @default(now())
+  effective_to         DateTime?
+  status               AssignmentStatus @default(ACTIVE)
+  assigned_by_admin_id String
+  assigned_by_admin    User             @relation("AssignedByAdmin", fields: [assigned_by_admin_id], references: [id])
+  created_at           DateTime         @default(now())
+  updated_at           DateTime         @updatedAt
+
+  @@index([employee_id])
+  @@index([branch_id])
+  @@index([department_id])
+  @@index([selling_counter_id])
+  @@index([status])
+}
+
+model EmployeeBranchTransferHistory {
+  id                     String   @id @default(uuid())
+  employee_id            String
+  employee               User     @relation("UserTransferHistory", fields: [employee_id], references: [id])
+  from_branch_id         String
+  from_branch            Branch   @relation("TransfersFromBranch", fields: [from_branch_id], references: [id])
+  to_branch_id           String
+  to_branch              Branch   @relation("TransfersToBranch", fields: [to_branch_id], references: [id])
+  role_at_transfer       Role
+  effective_at           DateTime
+  reason                 String?
+  transferred_by_admin_id String
+  transferred_by_admin   User     @relation("TransferredByAdmin", fields: [transferred_by_admin_id], references: [id])
+  created_at             DateTime @default(now())
+
+  @@index([employee_id])
+  @@index([from_branch_id])
+  @@index([to_branch_id])
+}
+
+model AuditLog {
+  id          String   @id @default(uuid())
+  user_id     String?
+  user        User?    @relation("UserAuditLogs", fields: [user_id], references: [id])
+  action      String
+  record_type String
+  record_id   String
+  old_values  Json?
+  new_values  Json?
+  reason      String?
+  created_at  DateTime @default(now())
+
+  @@index([record_type, record_id])
+  @@index([user_id])
+}
+
+model JewelleryInvoice {
+  id                         String                       @id @default(uuid())
+  invoice_number             String                       @unique
+  customer_id                String
+  customer                   Customer                     @relation(fields: [customer_id], references: [id])
+  branch_id                  String
+  branch                     Branch                       @relation(fields: [branch_id], references: [id])
+  selling_counter_id         String?
+  selling_counter            SellingCounter?              @relation(fields: [selling_counter_id], references: [id])
+  selling_counter_outward_id String?
+  selling_counter_outward    SellingCounterOutwardVoucher? @relation("InvoiceCounterOutward", fields: [selling_counter_outward_id], references: [id])
+  sales_executive_id         String?
+  sales_executive            User?                        @relation("InvoiceSalesExecutive", fields: [sales_executive_id], references: [id])
+  prepared_by_id             String?
+  prepared_by                User?                        @relation("InvoicePreparedBy", fields: [prepared_by_id], references: [id])
+  prepared_at                DateTime?
+  cashier_id                 String?
+  cashier                    User?                        @relation("InvoiceCashier", fields: [cashier_id], references: [id])
+  discount_applied_by_id     String?
+  discount_applied_by        User?                        @relation("InvoiceDiscountAppliedBy", fields: [discount_applied_by_id], references: [id])
+  discount_applied_at        DateTime?
+  cancelled_by_id            String?
+  cancelled_by               User?                        @relation("InvoiceCancelledBy", fields: [cancelled_by_id], references: [id])
+  cancelled_at               DateTime?
+  cancel_reason              String?
+  subtotal                   Float
+  making_charges_total       Float                        @default(0)
+  stone_charges_total        Float                        @default(0)
+  discount_amount            Float                        @default(0)
+  gst_amount                 Float                        @default(0)
+  rounding_amount            Float                        @default(0)
+  scheme_id                  String?
+  scheme                     Scheme?                      @relation(fields: [scheme_id], references: [id])
+  scheme_redeemed_amount     Float                        @default(0)
+  total_amount               Float
+  amount_paid                Float                        @default(0)
+  balance_due                Float                        @default(0)
+  total_gold_weight_gm       Float                        @default(0)
+  status                     InvoiceStatus                @default(PAID)
+  is_finalized               Boolean                      @default(true)
+  finalized_at               DateTime?                    @default(now())
+  request_key                String?                      @unique
+  print_count                Int                          @default(0)
+  last_printed_at            DateTime?
+  remarks                    String?
+  purchased_at               DateTime                     @default(now())
+  created_at                 DateTime                     @default(now())
+  updated_at                 DateTime                     @updatedAt
+
+  items                      JewelleryInvoiceItem[]
+  payments                   InvoicePayment[]
+  reversals                  InvoiceReversal[]
+  whatsappDeliveries         WhatsAppDeliveryAttempt[]
+
+  @@index([customer_id])
+  @@index([branch_id])
+  @@index([selling_counter_outward_id])
+  @@index([sales_executive_id])
+  @@index([prepared_by_id])
+  @@index([cashier_id])
+  @@index([status])
+  @@index([purchased_at])
+}
+
+model JewelleryInvoiceItem {
+  id                         String           @id @default(uuid())
+  invoice_id                 String
+  invoice                    JewelleryInvoice @relation(fields: [invoice_id], references: [id], onDelete: Cascade)
+  product_id                 String?
+  product                    Product?         @relation(fields: [product_id], references: [id])
+  piece_id                   String?
+  piece                      JewelleryPiece?  @relation(fields: [piece_id], references: [id])
+  barcode                    String?
+  purchase_inward_line_id    String?
+  selling_counter_outward_id String?
+  sku                        String?
+  item_name                  String
+  category_name              String?
+  material                   String           @default("GOLD")
+  purity                     String           @default("22K")
+  quantity                   Int              @default(1)
+  gross_weight_gm            Float            @default(0)
+  net_weight_gm              Float            @default(0)
+  stone_weight_gm            Float            @default(0)
+  diamond_weight_ct          Float            @default(0)
+  rate_per_gm                Float            @default(0)
+  metal_value                Float            @default(0)
+  making_charge              Float            @default(0)
+  stone_charge               Float            @default(0)
+  discount_amount            Float            @default(0)
+  gst_rate                   Float            @default(3)
+  gst_amount                 Float            @default(0)
+  line_total                 Float
+  created_at                 DateTime         @default(now())
+
+  @@index([invoice_id])
+  @@index([product_id])
+  @@index([piece_id])
+  @@index([barcode])
+  @@index([purchase_inward_line_id])
+}
+
+model InvoicePayment {
+  id                      String           @id @default(uuid())
+  receipt_number          String           @unique
+  invoice_id              String
+  invoice                 JewelleryInvoice @relation(fields: [invoice_id], references: [id], onDelete: Cascade)
+  customer_id             String
+  customer                Customer         @relation(fields: [customer_id], references: [id])
+  branch_id               String
+  branch                  Branch           @relation(fields: [branch_id], references: [id])
+  amount                  Float
+  payment_mode            PaymentMode
+  transaction_reference   String?
+  payment_status          PaymentStatus    @default(SUCCESSFUL)
+  recorded_by_employee_id String?
+  recorded_by_employee    User?            @relation("InvoicePaymentRecordedBy", fields: [recorded_by_employee_id], references: [id])
+  paid_at                 DateTime         @default(now())
+  remarks                 String?
+  created_at              DateTime         @default(now())
+
+  @@index([invoice_id])
+  @@index([customer_id])
+  @@index([branch_id])
+  @@index([paid_at])
+}
+
+model Department {
+  id         String         @id @default(uuid())
+  branch_id  String
+  branch     Branch         @relation(fields: [branch_id], references: [id])
+  code       String
+  name       String
+  type       DepartmentType
+  status     Status         @default(ACTIVE)
+  created_at DateTime       @default(now())
+  updated_at DateTime       @updatedAt
+
+  sellingCounters   SellingCounter[]
+  employeeBranches  EmployeeBranch[]
+  purchaseInwards   PurchaseInwardVoucher[]
+  barcodeInwards    BarcodeInwardVoucher[]
+  barcodeOutwards   BarcodeOutwardVoucher[]
+  piecesCurrent     JewelleryPiece[]
+  stockLedgerFrom   StockLedgerEntry[] @relation("StockLedgerFromDept")
+  stockLedgerTo     StockLedgerEntry[] @relation("StockLedgerToDept")
+
+  @@unique([branch_id, code])
+  @@index([branch_id])
+}
+
+model SellingCounter {
+  id            String      @id @default(uuid())
+  branch_id     String
+  branch        Branch      @relation(fields: [branch_id], references: [id])
+  department_id String?
+  department    Department? @relation(fields: [department_id], references: [id])
+  code          String
+  name          String
+  status        Status      @default(ACTIVE)
+  created_at    DateTime    @default(now())
+  updated_at    DateTime    @updatedAt
+
+  employeeBranches  EmployeeBranch[]
+  barcodeOutwardsTo BarcodeOutwardVoucher[]
+  counterInwards    SellingCounterInwardVoucher[]
+  counterOutwards   SellingCounterOutwardVoucher[]
+  invoices          JewelleryInvoice[]
+  piecesCurrent     JewelleryPiece[]
+  stockLedgerFrom   StockLedgerEntry[] @relation("StockLedgerFromCounter")
+  stockLedgerTo     StockLedgerEntry[] @relation("StockLedgerToCounter")
+
+  @@unique([branch_id, code])
+  @@index([branch_id])
+}
+
+model Supplier {
+  id             String   @id @default(uuid())
+  code           String   @unique
+  name           String
+  contact_person String?
+  phone          String?
+  email          String?
+  gstin          String?
+  address        String?
+  city           String?
+  status         Status   @default(ACTIVE)
+  created_at     DateTime @default(now())
+  updated_at     DateTime @updatedAt
+
+  purchaseInwards PurchaseInwardVoucher[]
+}
+
+model PurityMaster {
+  id            String   @id @default(uuid())
+  material      String
+  purity        String
+  fineness_pct  Float    @default(91.6)
+  display_order Int      @default(0)
+  status        Status   @default(ACTIVE)
+  created_at    DateTime @default(now())
+  updated_at    DateTime @updatedAt
+
+  @@unique([material, purity])
+}
+
+model DocumentSeries {
+  id          String             @id @default(uuid())
+  branch_id   String?
+  branch      Branch?            @relation(fields: [branch_id], references: [id])
+  doc_type    DocumentSeriesType
+  prefix      String
+  fiscal_year String             @default("2026-27")
+  next_seq    Int                @default(1)
+  padding     Int                @default(5)
+  status      Status             @default(ACTIVE)
+  created_at  DateTime           @default(now())
+  updated_at  DateTime           @updatedAt
+
+  @@unique([branch_id, doc_type, fiscal_year])
+  @@index([doc_type])
+}
+
+model BillingConfig {
+  id                              String       @id @default(uuid())
+  branch_id                       String?      @unique
+  branch                          Branch?      @relation(fields: [branch_id], references: [id])
+  default_gst_rate                Float        @default(3)
+  rounding_mode                   RoundingMode @default(NEAREST_RUPEE)
+  default_making_charge_pct       Float        @default(12)
+  cashier_max_discount_pct        Float        @default(5)
+  allow_manual_rate_override      Boolean      @default(true)
+  require_customer_phone          Boolean      @default(true)
+  require_supervisor_for_reversal Boolean      @default(true)
+  reversal_window_days            Int          @default(30)
+  whatsapp_enabled                Boolean      @default(true)
+  updated_by_id                   String?
+  updated_by                      User?        @relation("BillingConfigUpdatedBy", fields: [updated_by_id], references: [id])
+  created_at                      DateTime     @default(now())
+  updated_at                      DateTime     @updatedAt
+}
+
+model PurchaseInwardVoucher {
+  id                    String        @id @default(uuid())
+  voucher_number        String        @unique
+  branch_id             String
+  branch                Branch        @relation(fields: [branch_id], references: [id])
+  department_id         String?
+  department            Department?   @relation(fields: [department_id], references: [id])
+  supplier_id           String
+  supplier              Supplier      @relation(fields: [supplier_id], references: [id])
+  supplier_bill_number  String
+  supplier_bill_date    DateTime
+  status                VoucherStatus @default(DRAFT)
+  total_pieces          Int           @default(0)
+  total_gross_weight_gm Float         @default(0)
+  total_net_weight_gm   Float         @default(0)
+  total_stone_weight_gm Float         @default(0)
+  total_purchase_value  Float         @default(0)
+  request_key           String?       @unique
+  remarks               String?
+  correction_reason     String?
+  reversed_voucher_id   String?
+  created_by_id         String
+  created_by            User          @relation("PurchaseInwardCreatedBy", fields: [created_by_id], references: [id])
+  posted_by_id          String?
+  posted_by             User?         @relation("PurchaseInwardPostedBy", fields: [posted_by_id], references: [id])
+  posted_at             DateTime?
+  created_at            DateTime      @default(now())
+  updated_at            DateTime      @updatedAt
+
+  lines          PurchaseInwardLine[]
+  pieces         JewelleryPiece[]
+  barcodeInwards BarcodeInwardVoucher[]
+
+  @@index([branch_id])
+  @@index([supplier_id])
+  @@index([status])
+}
+
+model PurchaseInwardLine {
+  id                 String                @id @default(uuid())
+  purchase_inward_id String
+  purchase_inward    PurchaseInwardVoucher @relation(fields: [purchase_inward_id], references: [id], onDelete: Cascade)
+  line_no            Int
+  product_id         String?
+  product            Product?              @relation(fields: [product_id], references: [id])
+  category_id        String?
+  category           Category?             @relation(fields: [category_id], references: [id])
+  item_name          String
+  design_code        String?
+  material           String                @default("GOLD")
+  purity             String                @default("22K")
+  pieces_count       Int                   @default(1)
+  gross_weight_gm    Float                 @default(0)
+  net_gold_weight_gm Float                 @default(0)
+  stone_weight_gm    Float                 @default(0)
+  diamond_weight_ct  Float                 @default(0)
+  huid               String?
+  purchase_value     Float                 @default(0)
+  created_at         DateTime              @default(now())
+
+  pieces JewelleryPiece[]
+
+  @@index([purchase_inward_id])
+  @@index([product_id])
+}
+
+model JewelleryPiece {
+  id                         String          @id @default(uuid())
+  piece_code                 String          @unique
+  barcode                    String?         @unique
+  barcode_tagged_at          DateTime?
+  barcode_tagged_by_id       String?
+  barcode_tagged_by          User?           @relation("PieceTaggedBy", fields: [barcode_tagged_by_id], references: [id])
+  label_print_count          Int             @default(0)
+  purchase_inward_id         String
+  purchase_inward            PurchaseInwardVoucher @relation(fields: [purchase_inward_id], references: [id])
+  purchase_inward_line_id    String
+  purchase_inward_line       PurchaseInwardLine    @relation(fields: [purchase_inward_line_id], references: [id])
+  product_id                 String?
+  product                    Product?        @relation(fields: [product_id], references: [id])
+  category_id                String?
+  category                   Category?       @relation(fields: [category_id], references: [id])
+  item_name                  String
+  design_code                String?
+  material                   String          @default("GOLD")
+  purity                     String          @default("22K")
+  huid                       String?
+  gross_weight_gm            Float           @default(0)
+  net_gold_weight_gm         Float           @default(0)
+  stone_weight_gm            Float           @default(0)
+  diamond_weight_ct          Float           @default(0)
+  actual_gross_weight_gm     Float?
+  actual_net_weight_gm       Float?
+  actual_stone_weight_gm     Float?
+  purchase_cost              Float           @default(0)
+  current_status             PieceStatus     @default(MAIN_PURCHASE)
+  current_branch_id          String
+  current_branch             Branch          @relation(fields: [current_branch_id], references: [id])
+  current_department_id      String?
+  current_department         Department?     @relation(fields: [current_department_id], references: [id])
+  current_counter_id         String?
+  current_counter            SellingCounter? @relation(fields: [current_counter_id], references: [id])
+  current_custodian_id       String?
+  current_custodian          User?           @relation("PieceCustodian", fields: [current_custodian_id], references: [id])
+  is_blocked_for_dispatch    Boolean         @default(false)
+  is_blocked_for_billing     Boolean         @default(false)
+  is_catalog_ready           Boolean         @default(false)
+  catalog_ready_at           DateTime?
+  catalog_ready_by_id        String?
+  catalog_ready_by           User?           @relation("PieceCatalogReadyBy", fields: [catalog_ready_by_id], references: [id])
+  making_charge_pct          Float?
+  making_charge_fixed        Float?
+  stone_charge               Float?
+  discrepancy_type           DiscrepancyType @default(NONE)
+  block_reason               String?
+  weight_corrected_by_id     String?
+  weight_corrected_by        User?           @relation("PieceWeightCorrectedBy", fields: [weight_corrected_by_id], references: [id])
+  weight_corrected_at        DateTime?
+  weight_correction_reason   String?
+  current_counter_outward_id String?
+  pending_invoice_id         String?
+  sold_invoice_id            String?
+  sold_invoice_item_id       String?
+  created_at                 DateTime        @default(now())
+  updated_at                 DateTime        @updatedAt
+
+  barcodeInwardItems  BarcodeInwardItem[]
+  barcodeOutwardItems BarcodeOutwardItem[]
+  counterInwardItems  SellingCounterInwardItem[]
+  counterOutwardItems SellingCounterOutwardItem[]
+  invoiceItems        JewelleryInvoiceItem[]
+  ledgerEntries       StockLedgerEntry[]
+
+  @@index([purchase_inward_id])
+  @@index([purchase_inward_line_id])
+  @@index([product_id])
+  @@index([is_catalog_ready])
+  @@index([current_status])
+  @@index([current_branch_id])
+  @@index([current_counter_id])
+  @@index([current_counter_outward_id])
+  @@index([pending_invoice_id])
+  @@index([sold_invoice_id])
+}
+
+model BarcodeInwardVoucher {
+  id                    String        @id @default(uuid())
+  voucher_number        String        @unique
+  purchase_inward_id    String
+  purchase_inward       PurchaseInwardVoucher @relation(fields: [purchase_inward_id], references: [id])
+  branch_id             String
+  branch                Branch        @relation(fields: [branch_id], references: [id])
+  department_id         String?
+  department            Department?   @relation(fields: [department_id], references: [id])
+  status                VoucherStatus @default(DRAFT)
+  total_pieces          Int           @default(0)
+  total_gross_weight_gm Float         @default(0)
+  total_net_weight_gm   Float         @default(0)
+  request_key           String?       @unique
+  remarks               String?
+  correction_reason     String?
+  reversed_voucher_id   String?
+  created_by_id         String
+  created_by            User          @relation("BarcodeInwardCreatedBy", fields: [created_by_id], references: [id])
+  posted_by_id          String?
+  posted_by             User?         @relation("BarcodeInwardPostedBy", fields: [posted_by_id], references: [id])
+  posted_at             DateTime?
+  created_at            DateTime      @default(now())
+  updated_at            DateTime      @updatedAt
+
+  items BarcodeInwardItem[]
+
+  @@index([purchase_inward_id])
+  @@index([branch_id])
+  @@index([status])
+}
+
+model BarcodeInwardItem {
+  id                        String               @id @default(uuid())
+  barcode_inward_id         String
+  barcode_inward            BarcodeInwardVoucher @relation(fields: [barcode_inward_id], references: [id], onDelete: Cascade)
+  piece_id                  String
+  piece                     JewelleryPiece       @relation(fields: [piece_id], references: [id])
+  received_gross_weight_gm  Float
+  received_net_weight_gm    Float
+  received_stone_weight_gm  Float                @default(0)
+  has_weight_mismatch       Boolean              @default(false)
+  mismatch_note             String?
+  created_at                DateTime             @default(now())
+
+  @@unique([barcode_inward_id, piece_id])
+  @@index([piece_id])
+}
+
+model BarcodeOutwardVoucher {
+  id                    String         @id @default(uuid())
+  voucher_number        String         @unique
+  from_branch_id        String
+  from_branch           Branch         @relation("BarcodeOutwardFromBranch", fields: [from_branch_id], references: [id])
+  from_department_id    String?
+  from_department       Department?    @relation(fields: [from_department_id], references: [id])
+  to_branch_id          String
+  to_branch             Branch         @relation("BarcodeOutwardToBranch", fields: [to_branch_id], references: [id])
+  to_counter_id         String
+  to_counter            SellingCounter @relation(fields: [to_counter_id], references: [id])
+  status                VoucherStatus  @default(DRAFT)
+  total_pieces          Int            @default(0)
+  total_gross_weight_gm Float          @default(0)
+  total_net_weight_gm   Float          @default(0)
+  request_key           String?        @unique
+  remarks               String?
+  correction_reason     String?
+  reversed_voucher_id   String?
+  created_by_id         String
+  created_by            User           @relation("BarcodeOutwardCreatedBy", fields: [created_by_id], references: [id])
+  posted_by_id          String?
+  posted_by             User?          @relation("BarcodeOutwardPostedBy", fields: [posted_by_id], references: [id])
+  posted_at             DateTime?
+  created_at            DateTime       @default(now())
+  updated_at            DateTime       @updatedAt
+
+  items          BarcodeOutwardItem[]
+  counterInwards SellingCounterInwardVoucher[]
+
+  @@index([from_branch_id])
+  @@index([to_branch_id])
+  @@index([to_counter_id])
+  @@index([status])
+}
+
+model BarcodeOutwardItem {
+  id                 String                @id @default(uuid())
+  barcode_outward_id String
+  barcode_outward    BarcodeOutwardVoucher @relation(fields: [barcode_outward_id], references: [id], onDelete: Cascade)
+  piece_id           String
+  piece              JewelleryPiece        @relation(fields: [piece_id], references: [id])
+  barcode_snapshot   String
+  gross_weight_gm    Float
+  net_gold_weight_gm Float
+  created_at         DateTime              @default(now())
+
+  @@unique([barcode_outward_id, piece_id])
+  @@index([piece_id])
+}
+
+model SellingCounterInwardVoucher {
+  id                 String                @id @default(uuid())
+  voucher_number     String                @unique
+  barcode_outward_id String
+  barcode_outward    BarcodeOutwardVoucher @relation(fields: [barcode_outward_id], references: [id])
+  branch_id          String
+  branch             Branch                @relation(fields: [branch_id], references: [id])
+  counter_id         String
+  counter            SellingCounter        @relation(fields: [counter_id], references: [id])
+  status             VoucherStatus         @default(DRAFT)
+  expected_pieces    Int                   @default(0)
+  accepted_pieces    Int                   @default(0)
+  pending_pieces     Int                   @default(0)
+  discrepancy_pieces Int                   @default(0)
+  request_key        String?               @unique
+  remarks            String?
+  correction_reason  String?
+  created_by_id      String
+  created_by         User                  @relation("CounterInwardCreatedBy", fields: [created_by_id], references: [id])
+  posted_by_id       String?
+  posted_by          User?                 @relation("CounterInwardPostedBy", fields: [posted_by_id], references: [id])
+  posted_at          DateTime?
+  created_at         DateTime              @default(now())
+  updated_at         DateTime              @updatedAt
+
+  items SellingCounterInwardItem[]
+
+  @@index([barcode_outward_id])
+  @@index([branch_id])
+  @@index([counter_id])
+  @@index([status])
+}
+
+model SellingCounterInwardItem {
+  id                       String                      @id @default(uuid())
+  counter_inward_id        String
+  counter_inward           SellingCounterInwardVoucher @relation(fields: [counter_inward_id], references: [id], onDelete: Cascade)
+  piece_id                 String
+  piece                    JewelleryPiece              @relation(fields: [piece_id], references: [id])
+  barcode_snapshot         String
+  receipt_status           CounterInwardItemStatus     @default(PENDING)
+  received_gross_weight_gm Float?
+  received_net_weight_gm   Float?
+  discrepancy_type         DiscrepancyType             @default(NONE)
+  discrepancy_note         String?
+  resolved_by_id           String?
+  resolved_by              User?                       @relation("CounterInwardResolvedBy", fields: [resolved_by_id], references: [id])
+  resolved_at              DateTime?
+  resolution_note          String?
+  scanned_at               DateTime?
+  scanned_by_id            String?
+  scanned_by               User?                       @relation("CounterInwardScannedBy", fields: [scanned_by_id], references: [id])
+  created_at               DateTime                    @default(now())
+
+  @@unique([counter_inward_id, piece_id])
+  @@index([piece_id])
+}
+
+model SellingCounterOutwardVoucher {
+  id                     String               @id @default(uuid())
+  voucher_number         String               @unique
+  branch_id              String
+  branch                 Branch               @relation(fields: [branch_id], references: [id])
+  counter_id             String
+  counter                SellingCounter       @relation(fields: [counter_id], references: [id])
+  sales_executive_id     String
+  sales_executive        User                 @relation("CounterOutwardSalesExec", fields: [sales_executive_id], references: [id])
+  assigned_cashier_id    String?
+  assigned_cashier       User?                @relation("CounterOutwardAssignedCashier", fields: [assigned_cashier_id], references: [id])
+  customer_id            String?
+  customer               Customer?            @relation(fields: [customer_id], references: [id])
+  customer_name          String?
+  customer_phone         String?
+  purpose                String               @default("CASHIER_HANDOVER")
+  immediate_handover     Boolean              @default(true)
+  status                 CounterOutwardStatus @default(HANDED_OVER)
+  total_pieces           Int                  @default(0)
+  total_net_weight_gm    Float                @default(0)
+  request_key            String?              @unique
+  remarks                String?
+  handed_over_at         DateTime             @default(now())
+  return_requested_at    DateTime?
+  return_requested_by_id String?
+  return_requested_by    User?                @relation("CounterOutwardReturnReqBy", fields: [return_requested_by_id], references: [id])
+  return_reason          String?
+  return_confirmed_at    DateTime?
+  return_confirmed_by_id String?
+  return_confirmed_by    User?                @relation("CounterOutwardReturnConfBy", fields: [return_confirmed_by_id], references: [id])
+  billed_invoice_id      String?
+  created_at             DateTime             @default(now())
+  updated_at             DateTime             @updatedAt
+
+  items    SellingCounterOutwardItem[]
+  invoices JewelleryInvoice[]          @relation("InvoiceCounterOutward")
+
+  @@index([branch_id])
+  @@index([counter_id])
+  @@index([sales_executive_id])
+  @@index([status])
+}
+
+model SellingCounterOutwardItem {
+  id                        String                       @id @default(uuid())
+  counter_outward_id        String
+  counter_outward           SellingCounterOutwardVoucher @relation(fields: [counter_outward_id], references: [id], onDelete: Cascade)
+  piece_id                  String
+  piece                     JewelleryPiece               @relation(fields: [piece_id], references: [id])
+  source_counter_inward_id  String?
+  barcode_snapshot          String
+  item_status               CounterOutwardItemStatus     @default(WITH_CASHIER)
+  cashier_receipt_confirmed Boolean                      @default(false)
+  cashier_received_at       DateTime?
+  cashier_received_by_id    String?
+  cashier_received_by       User?                        @relation("CounterOutwardItemCashierRecv", fields: [cashier_received_by_id], references: [id])
+  return_requested_at       DateTime?
+  return_requested_by_id    String?
+  return_requested_by       User?                        @relation("CounterOutwardItemReturnReq", fields: [return_requested_by_id], references: [id])
+  return_reason             String?
+  return_confirmed_at       DateTime?
+  return_confirmed_by_id    String?
+  return_confirmed_by       User?                        @relation("CounterOutwardItemReturnConf", fields: [return_confirmed_by_id], references: [id])
+  return_receipt_number     String?
+  billed_invoice_id         String?
+  billed_invoice_item_id    String?
+  created_at                DateTime                     @default(now())
+
+  @@unique([counter_outward_id, piece_id])
+  @@index([piece_id])
+  @@index([item_status])
+  @@index([billed_invoice_id])
+}
+
+model StockLedgerEntry {
+  id                 String          @id @default(uuid())
+  piece_id           String
+  piece              JewelleryPiece  @relation(fields: [piece_id], references: [id])
+  from_status        PieceStatus?
+  to_status          PieceStatus
+  from_branch_id     String?
+  from_branch        Branch?         @relation("StockLedgerFromBranch", fields: [from_branch_id], references: [id])
+  to_branch_id       String?
+  to_branch          Branch?         @relation("StockLedgerToBranch", fields: [to_branch_id], references: [id])
+  from_department_id String?
+  from_department    Department?     @relation("StockLedgerFromDept", fields: [from_department_id], references: [id])
+  to_department_id   String?
+  to_department      Department?     @relation("StockLedgerToDept", fields: [to_department_id], references: [id])
+  from_counter_id    String?
+  from_counter       SellingCounter? @relation("StockLedgerFromCounter", fields: [from_counter_id], references: [id])
+  to_counter_id      String?
+  to_counter         SellingCounter? @relation("StockLedgerToCounter", fields: [to_counter_id], references: [id])
+  voucher_type       String
+  voucher_id         String
+  voucher_number     String
+  performed_by_id    String
+  performed_by       User            @relation("StockLedgerPerformedBy", fields: [performed_by_id], references: [id])
+  notes              String?
+  created_at         DateTime        @default(now())
+
+  @@index([piece_id])
+  @@index([voucher_type, voucher_id])
+  @@index([to_branch_id])
+  @@index([created_at])
+}
+
+model InvoiceReversal {
+  id               String           @id @default(uuid())
+  reversal_number  String           @unique
+  invoice_id       String
+  invoice          JewelleryInvoice @relation(fields: [invoice_id], references: [id])
+  branch_id        String
+  branch           Branch           @relation(fields: [branch_id], references: [id])
+  reversal_type    String           @default("RETURN")
+  reason           String
+  refund_amount    Float            @default(0)
+  approved_by_id   String
+  approved_by      User             @relation("InvoiceReversalApprovedBy", fields: [approved_by_id], references: [id])
+  restock_decision RestockDecision  @default(PENDING_INSPECTION)
+  inspected_by_id  String?
+  inspected_by     User?            @relation("InvoiceReversalInspectedBy", fields: [inspected_by_id], references: [id])
+  inspected_at     DateTime?
+  inspection_note  String?
+  created_at       DateTime         @default(now())
+  updated_at       DateTime         @updatedAt
+
+  @@index([invoice_id])
+  @@index([branch_id])
+}
+
+model WhatsAppDeliveryAttempt {
+  id                       String                 @id @default(uuid())
+  invoice_id               String
+  invoice                  JewelleryInvoice       @relation(fields: [invoice_id], references: [id], onDelete: Cascade)
+  customer_id              String?
+  customer                 Customer?              @relation(fields: [customer_id], references: [id])
+  recipient_phone          String
+  provider                 String                 @default("SARACRM")
+  status                   WhatsAppDeliveryStatus @default(QUEUED)
+  attempt_number           Int                    @default(1)
+  provider_message_id      String?                @unique
+  provider_conversation_id String?
+  provider_contact_id      String?
+  media_token              String                 @unique
+  failure_reason           String?
+  provider_response        Json?
+  requested_by_id          String?
+  requested_by             User?                  @relation("WhatsAppRequestedBy", fields: [requested_by_id], references: [id])
+  sent_at                  DateTime?
+  delivered_at             DateTime?
+  failed_at                DateTime?
+  created_at               DateTime               @default(now())
+  updated_at               DateTime               @updatedAt
+
+  @@index([invoice_id])
+  @@index([status])
+}
+
+model EmployeeTemporaryPermission {
+  id              String                @id @default(uuid())
+  employee_id     String
+  employee        User                  @relation("EmployeePermissions", fields: [employee_id], references: [id], onDelete: Cascade)
+  permission_type SpecialPermissionType
+  is_enabled      Boolean               @default(false)
+  enabled_by_id   String?
+  enabled_by      User?                 @relation("PermissionEnabledBy", fields: [enabled_by_id], references: [id])
+  enabled_at      DateTime?
+  disabled_by_id  String?
+  disabled_by     User?                 @relation("PermissionDisabledBy", fields: [disabled_by_id], references: [id])
+  disabled_at     DateTime?
+  reason          String?
+  created_at      DateTime              @default(now())
+  updated_at      DateTime              @updatedAt
+
+  @@unique([employee_id, permission_type])
+  @@index([permission_type, is_enabled])
+}
+
+model CustomerDeletionRequest {
+  id              String                @id @default(uuid())
+  customer_id     String?
+  customer        Customer?             @relation(fields: [customer_id], references: [id], onDelete: SetNull)
+  customer_phone  String
+  customer_name   String?
+  requested_by_id String
+  requested_by    User                  @relation("CustomerDeletionRequestedBy", fields: [requested_by_id], references: [id])
+  reason          String
+  status          DeletionRequestStatus @default(PENDING)
+  reviewed_by_id  String?
+  reviewed_by     User?                 @relation("CustomerDeletionReviewedBy", fields: [reviewed_by_id], references: [id])
+  reviewed_at     DateTime?
+  review_note     String?
+  created_at      DateTime              @default(now())
+  updated_at      DateTime              @updatedAt
+
+  @@index([customer_id])
+  @@index([requested_by_id])
+  @@index([status])
+}
+

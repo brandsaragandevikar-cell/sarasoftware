@@ -1,0 +1,56 @@
+# Dependencies
+node_modules/
+.pnp
+.pnp.*
+
+# Environment variables and local secrets (keep example templates)
+.env
+.env.*
+!.env.example
+!.env.local.example
+
+# Build outputs and caches
+dist/
+build/
+out/
+web-build/
+.next/
+.expo/
+.vercel/
+.kotlin/
+coverage/
+*.tsbuildinfo
+next-env.d.ts
+expo-env.d.ts
+.metro-health-check*
+
+# Logs and temporary files
+logs/
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+.tmp/
+*.tmp*
+*.bak
+
+# Supabase CLI local state
+supabase/.temp/
+
+# Certificates, keys, and keystores
+*.pem
+*.key
+*.p8
+*.p12
+*.jks
+*.mobileprovision
+*.orig.*
+
+# OS and IDE noise
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Product uploads under backend/public/uploads/ remain tracked
+!backend/public/uploads/

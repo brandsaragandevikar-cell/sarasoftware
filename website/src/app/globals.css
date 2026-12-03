@@ -1,0 +1,43 @@
+@import "tailwindcss";
+
+@theme {
+  --color-sara-gold: #D4AF37;
+  --color-sara-gold-light: #F3E5AB;
+  --color-sara-gold-dark: #997B20;
+  --color-sara-dark: #0D0B0A;
+  --color-sara-card: #181513;
+  --color-sara-border: #2C2621;
+  --font-sans: 'Inter Variable', 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --font-heading: 'Inter Variable', 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+}
+
+html,
+body {
+  font-family: var(--font-sans);
+  font-size: 14px;
+  line-height: 1.5;
+  background-color: #0D0B0A;
+  color: #EAE5D9;
+}
+
+h1,
+h2 {
+  font-family: var(--font-heading);
+  font-size: 20px;
+  line-height: 1.35;
+}
+
+input,
+button {
+  font-family: var(--font-sans);
+}
+
+.gold-gradient-text {
+  background: linear-gradient(135deg, #FFF1B0 0%, #D4AF37 50%, #AA820A 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+.gold-border-glow {
+  box-shadow: 0 0 25px rgba(212, 175, 55, 0.15);
+}
