@@ -5,11 +5,16 @@
   --color-sara-dark: #121212;
   --color-sara-panel: #1e1e1e;
   --color-sara-text: #e0e0e0;
+  --font-sans: 'Inter Variable', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --font-heading: 'Inter Variable', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
 }
 
 @layer base {
   html, body {
     @apply bg-sara-dark text-sara-text antialiased;
+    font-family: var(--font-sans);
+    font-size: 14px;
+    line-height: 1.5;
     margin: 0;
     padding: 0;
     height: 100%;
@@ -19,5 +24,22 @@
   #root {
     height: 100%;
     overflow: hidden;
+  }
+
+  h1, h2 {
+    font-family: var(--font-heading);
+    font-size: 20px;
+    line-height: 1.35;
+  }
+
+  input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
+  select,
+  textarea {
+    font-family: var(--font-sans);
+    font-size: 14px;
+  }
+
+  button {
+    font-family: var(--font-sans);
   }
 }

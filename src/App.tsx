@@ -1,102 +1,285 @@
-import { Package, LayoutDashboard, Settings, LogOut, TrendingUp, Grid, MapPin } from 'lucide-react';
+import { useEffect } from 'react';
+import {
+  Package,
+  LayoutDashboard,
+  Settings as SettingsIcon,
+  LogOut,
+  TrendingUp,
+  Grid,
+  MapPin,
+  Sparkles,
+  Coins,
+  UserCog,
+  Users as UsersIcon,
+  Receipt,
+  ShieldCheck,
+  PackagePlus,
+  Barcode,
+  Store,
+  Layers,
+  Truck,
+} from 'lucide-react';
 import { NavLink, Routes, Route, Navigate } from 'react-router-dom';
 import { ProductUploader } from './components/ProductUploader';
 import LiveRates from './pages/LiveRates';
 import Dashboard from './pages/Dashboard';
 import Categories from './pages/Categories';
 import Collections from './pages/Collections';
+import Recommendations from './pages/Recommendations';
 import Branches from './pages/Branches';
 import Products from './pages/Products';
 import ProductForm from './pages/ProductForm';
+import SchemeReports from './pages/SchemeReports';
+import Users from './pages/Users';
+import Customers from './pages/Customers';
+import Invoices from './pages/Invoices';
+import Settings from './pages/Settings';
+import Masters from './pages/Masters';
+import PurchaseInwards from './pages/PurchaseInwards';
+import BarcodeDept from './pages/BarcodeDept';
+import SellingCounter from './pages/SellingCounter';
+import StockLedger from './pages/StockLedger';
 import Login from './pages/Login';
 import { useAuthStore } from './store/authStore';
+import { getRolePermissionSpec } from './config/rolePermissions';
 
 function App() {
-  const { token, setToken } = useAuthStore();
+  const { token, user, setUser, clearAuth } = useAuthStore();
+
+  useEffect(() => {
+    if (user?.role === 'CUSTOMER') {
+      clearAuth();
+      return;
+    }
+    if (token) {
+      fetch('http://localhost:3000/api/auth/me', {
+        headers: { Authorization: `Bearer ${token}` },
+      })
+        .then((res) => {
+          if (res.status === 401 || res.status === 403) {
+            clearAuth();
+            return null;
+          }
+          return res.ok ? res.json() : null;
+        })
+        .then((payload) => {
+          const me = payload?.data || payload;
+          if (me && me.id) {
+            if (me.role === 'CUSTOMER') {
+              clearAuth();
+            } else {
+              setUser(me);
+            }
+          }
+        })
+        .catch(() => undefined);
+    }
+  }, [token, user?.role, setUser, clearAuth]);
 
   if (!token) {
     return <Login />;
   }
 
+  const role = user?.role || 'VIEWER';
+  const perms = getRolePermissionSpec(role);
+  const hasSpecialDayBilling =
+    role === 'SALES_EXECUTIVE' && Boolean(user?.specialPermissions?.includes('SPECIAL_DAY_BILLING'));
+  const canAccessCustomers =
+    perms.canViewCustomers360 || role === 'CASHIER' || role === 'MANAGER' || hasSpecialDayBilling;
+
   const navLinkClass = ({ isActive }: { isActive: boolean }) =>
-    `flex items-center space-x-3 px-4 py-3 rounded-xl transition-colors ${isActive
+    `flex items-center space-x-3 px-3.5 py-2.5 rounded-lg text-[14px] transition-colors ${isActive
       ? 'bg-indigo-500/10 text-indigo-400'
       : 'text-gray-400 hover:text-white hover:bg-white/5'
     }`;
 
   const handleSignOut = () => {
-    setToken('');
+    clearAuth();
   };
 
-  return (
-    <div className="h-screen bg-sara-dark text-sara-text font-sans flex overflow-hidden">
+  const initials = (user?.name || 'User')
+    .split(' ')
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((p) => p[0]?.toUpperCase())
+    .join('');
 
+  return (
+    <div className="h-screen bg-sara-dark text-sara-text font-sans text-[14px] flex overflow-hidden">
       {/* Sidebar */}
       <aside className="w-72 bg-[#141414] border-r border-white/5 flex flex-col transition-all">
         <div className="h-16 flex items-center px-6 border-b border-white/5">
           <div className="flex items-center space-x-3">
-            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-yellow-400 to-yellow-600 flex items-center justify-center">
-              <span className="text-black font-bold text-xl">S</span>
+            <div className="w-9 h-9 rounded-lg bg-gradient-to-br from-yellow-400 to-yellow-600 flex items-center justify-center">
+              <span className="text-black font-bold text-[18px]">S</span>
             </div>
-            <h1 className="text-xl font-bold tracking-wider text-white">SARA <span className="text-gray-500 font-normal">CMS</span></h1>
+            <h1 className="text-[20px] font-semibold tracking-tight text-white">
+              SARA <span className="text-gray-400 font-normal">CMS</span>
+            </h1>
           </div>
         </div>
 
-        <nav className="flex-1 px-4 py-8 space-y-2">
+        <nav className="flex-1 px-2 py-2 space-y-2 overflow-y-auto">
           <NavLink to="/" className={navLinkClass}>
             <LayoutDashboard className="w-5 h-5" />
-            <span className="font-medium">Dashboard</span>
+            <span className="font-medium">Dashboard &amp; Role View</span>
           </NavLink>
 
-          <NavLink to="/rates" className={navLinkClass}>
-            <TrendingUp className="w-5 h-5" />
-            <span className="font-medium">Live Rates</span>
-          </NavLink>
+          {perms.canViewRates && (
+            <NavLink to="/rates" className={navLinkClass}>
+              <TrendingUp className="w-5 h-5" />
+              <span className="font-medium">
+                Live Rates {!perms.canEditRates ? '(View)' : ''}
+              </span>
+            </NavLink>
+          )}
 
-          <NavLink to="/categories" className={navLinkClass}>
-            <Grid className="w-5 h-5" />
-            <span className="font-medium">Categories</span>
-          </NavLink>
+          {perms.canViewPurchase && (
+            <NavLink to="/purchase-inwards" className={navLinkClass}>
+              <PackagePlus className="w-5 h-5" />
+              <span className="font-medium">Purchase Inward</span>
+            </NavLink>
+          )}
 
-          <NavLink to="/collections" className={navLinkClass}>
-            <Grid className="w-5 h-5" />
-            <span className="font-medium">Collections</span>
-          </NavLink>
+          {perms.canViewBarcodeDept && (
+            <NavLink to="/barcode-dept" className={navLinkClass}>
+              <Barcode className="w-5 h-5" />
+              <span className="font-medium">Barcode Dept</span>
+            </NavLink>
+          )}
 
-          <NavLink to="/products" className={navLinkClass}>
-            <Package className="w-5 h-5" />
-            <span className="font-medium">Products</span>
-          </NavLink>
+          {perms.canViewCatalog && (
+            <>
+              <NavLink to="/products" className={navLinkClass}>
+                <Package className="w-5 h-5" />
+                <span className="font-medium">Products</span>
+              </NavLink>
 
-          <NavLink to="/branches" className={navLinkClass}>
-            <MapPin className="w-5 h-5" />
-            <span className="font-medium">Branches</span>
-          </NavLink>
+              <NavLink to="/categories" className={navLinkClass}>
+                <Grid className="w-5 h-5" />
+                <span className="font-medium">Categories</span>
+              </NavLink>
+
+              <NavLink to="/collections" className={navLinkClass}>
+                <Grid className="w-5 h-5" />
+                <span className="font-medium">Collections</span>
+              </NavLink>
+
+              <NavLink to="/recommendations" className={navLinkClass}>
+                <Sparkles className="w-5 h-5" />
+                <span className="font-medium">Recommendations</span>
+              </NavLink>
+            </>
+          )}
+
+          {perms.canViewSellingCounter && (
+            <NavLink to="/selling-counter" className={navLinkClass}>
+              <Store className="w-5 h-5" />
+              <span className="font-medium">Selling Counter</span>
+            </NavLink>
+          )}
+
+          {perms.canViewBilling && (
+            <NavLink to="/invoices" className={navLinkClass}>
+              <Receipt className="w-5 h-5" />
+              <span className="font-medium">Jewellery Bills</span>
+            </NavLink>
+          )}
+
+          {perms.canViewSchemes && (
+            <NavLink to="/schemes" className={navLinkClass}>
+              <Coins className="w-5 h-5 text-yellow-400" />
+              <span className="font-medium text-yellow-400">Jewellery Schemes</span>
+            </NavLink>
+          )}
+
+          {perms.canViewStockLedger && (
+            <NavLink to="/stock-ledger" className={navLinkClass}>
+              <Layers className="w-5 h-5" />
+              <span className="font-medium">Stock &amp; Trace</span>
+            </NavLink>
+          )}
+
+          {perms.canManageMasters && (
+            <NavLink to="/masters" className={navLinkClass}>
+              <Truck className="w-5 h-5" />
+              <span className="font-medium">Suppliers &amp; Counters</span>
+            </NavLink>
+          )}
+
+          {canAccessCustomers && (
+            <NavLink to="/customers" className={navLinkClass}>
+              <UsersIcon className="w-5 h-5" />
+              <span className="font-medium">
+                {perms.canViewCustomers360 ? 'Customers & 360°' : 'Customers & Requests'}
+              </span>
+            </NavLink>
+          )}
+
+          {perms.canManageUsers && (
+            <NavLink to="/users" className={navLinkClass}>
+              <UserCog className="w-5 h-5" />
+              <span className="font-medium">Users &amp; Staff</span>
+            </NavLink>
+          )}
+
+          {perms.canViewBranches && (
+            <NavLink to="/branches" className={navLinkClass}>
+              <MapPin className="w-5 h-5" />
+              <span className="font-medium">Branches</span>
+            </NavLink>
+          )}
 
           <NavLink to="/settings" className={navLinkClass}>
-            <Settings className="w-5 h-5" />
+            <SettingsIcon className="w-5 h-5" />
             <span className="font-medium">Settings</span>
           </NavLink>
         </nav>
 
-        <div className="p-4 border-t border-white/5">
+        <div className="p-2 border-t border-white/5">
           <button
             onClick={handleSignOut}
             className="flex items-center space-x-3 px-4 py-3 w-full text-gray-400 hover:text-red-400 hover:bg-red-500/10 rounded-xl transition-colors"
           >
             <LogOut className="w-5 h-5" />
-            <span className="font-medium">Sign Out</span>
+            <span className="font-medium">Sign Out / Switch Role</span>
           </button>
         </div>
       </aside>
 
       {/* Main Content */}
       <main className="flex-1 overflow-y-auto overflow-x-hidden relative bg-[#0a0a0a]">
-
         {/* Top Header */}
-        <header className="h-16 flex items-center justify-end px-8 border-b border-white/5 sticky top-0 z-10 bg-[#0a0a0a]/80 backdrop-blur-md">
-          <div className="flex items-center space-x-6">
-            <div className="w-10 h-10 rounded-full bg-indigo-500/20 border border-indigo-500/30 flex items-center justify-center text-indigo-400 font-bold">A</div>
+        <header className="h-16 flex items-center justify-between px-8 border-b border-white/5 sticky top-0 z-10 bg-[#0a0a0a]/80 backdrop-blur-md">
+          <div className="flex items-center gap-2 flex-wrap">
+            <span
+              className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold border ${perms.badgeClass}`}
+            >
+              <ShieldCheck className="w-3.5 h-3.5" />
+              <span>{perms.label}</span>
+            </span>
+            {user?.assignedBranches && user.assignedBranches.length > 0 && (
+              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs bg-white/5 border border-white/10 text-gray-300">
+                <MapPin className="w-3 h-3 text-yellow-400" />
+                <span>
+                  {user.assignedBranches.map((b) => `${b.name} (${b.code})`).join(', ')}
+                </span>
+              </span>
+            )}
+          </div>
+
+          <div className="flex items-center space-x-4">
+            {user && (
+              <div className="text-right hidden sm:block">
+                <p className="text-sm font-semibold text-white">{user.name}</p>
+                <p className="text-[11px] text-gray-400 font-mono">
+                  {user.employee_code || user.mobile || user.email}
+                </p>
+              </div>
+            )}
+            <div className="w-10 h-10 rounded-full bg-indigo-500/20 border border-indigo-500/30 flex items-center justify-center text-indigo-400 font-bold">
+              {initials || 'U'}
+            </div>
           </div>
         </header>
 
@@ -104,23 +287,92 @@ function App() {
         <div className="p-6 relative z-10">
           <Routes>
             <Route path="/" element={<Dashboard />} />
-            <Route path="/rates" element={<LiveRates />} />
-            <Route path="/categories" element={<Categories />} />
-            <Route path="/collections" element={<Collections />} />
-            <Route path="/branches" element={<Branches />} />
-            <Route path="/products" element={<Products />} />
-            <Route path="/products/new" element={<ProductForm />} />
-            <Route path="/products/edit/:id" element={<ProductForm />} />
-            <Route path="/products/import" element={
-              <>
-                <div className="mb-8">
-                  <h3 className="text-xl text-gray-400">Bulk Operations</h3>
-                </div>
-                <div className="flex justify-center mt-12">
-                  <ProductUploader />
-                </div>
-              </>
-            } />
+            <Route
+              path="/rates"
+              element={perms.canViewRates ? <LiveRates /> : <Navigate to="/" replace />}
+            />
+            <Route
+              path="/categories"
+              element={perms.canViewCatalog ? <Categories /> : <Navigate to="/" replace />}
+            />
+            <Route
+              path="/collections"
+              element={perms.canViewCatalog ? <Collections /> : <Navigate to="/" replace />}
+            />
+            <Route
+              path="/recommendations"
+              element={perms.canViewCatalog ? <Recommendations /> : <Navigate to="/" replace />}
+            />
+            <Route
+              path="/branches"
+              element={perms.canViewBranches ? <Branches /> : <Navigate to="/" replace />}
+            />
+            <Route
+              path="/users"
+              element={perms.canManageUsers ? <Users /> : <Navigate to="/" replace />}
+            />
+            <Route
+              path="/customers"
+              element={canAccessCustomers ? <Customers /> : <Navigate to="/" replace />}
+            />
+            <Route
+              path="/invoices"
+              element={perms.canViewBilling ? <Invoices /> : <Navigate to="/" replace />}
+            />
+            <Route
+              path="/purchase-inwards"
+              element={perms.canViewPurchase ? <PurchaseInwards /> : <Navigate to="/" replace />}
+            />
+            <Route
+              path="/barcode-dept"
+              element={perms.canViewBarcodeDept ? <BarcodeDept /> : <Navigate to="/" replace />}
+            />
+            <Route
+              path="/selling-counter"
+              element={perms.canViewSellingCounter ? <SellingCounter /> : <Navigate to="/" replace />}
+            />
+            <Route
+              path="/stock-ledger"
+              element={perms.canViewStockLedger ? <StockLedger /> : <Navigate to="/" replace />}
+            />
+            <Route
+              path="/masters"
+              element={perms.canManageMasters ? <Masters /> : <Navigate to="/" replace />}
+            />
+            <Route
+              path="/schemes"
+              element={perms.canViewSchemes ? <SchemeReports /> : <Navigate to="/" replace />}
+            />
+            <Route
+              path="/products"
+              element={perms.canViewCatalog ? <Products /> : <Navigate to="/" replace />}
+            />
+            <Route
+              path="/products/new"
+              element={perms.canViewCatalog ? <ProductForm /> : <Navigate to="/" replace />}
+            />
+            <Route
+              path="/products/edit/:id"
+              element={perms.canViewCatalog ? <ProductForm /> : <Navigate to="/" replace />}
+            />
+            <Route
+              path="/products/import"
+              element={
+                perms.canViewCatalog ? (
+                  <>
+                    <div className="mb-8">
+                      <h3 className="text-xl text-gray-400">Bulk Operations</h3>
+                    </div>
+                    <div className="flex justify-center mt-12">
+                      <ProductUploader />
+                    </div>
+                  </>
+                ) : (
+                  <Navigate to="/" replace />
+                )
+              }
+            />
+            <Route path="/settings" element={<Settings />} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
         </div>

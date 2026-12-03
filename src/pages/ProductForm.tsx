@@ -1,8 +1,55 @@
 import { useState, useEffect } from 'react';
 import { useAuthStore } from '../store/authStore';
+import { useSyncedBranches } from '../store/branchStore';
 import { useNavigate, useParams } from 'react-router-dom';
-import { ArrowLeft, Plus, Trash2, Save, Loader2, Image as ImageIcon, UploadCloud } from 'lucide-react';
+import {
+  ArrowLeft,
+  Plus,
+  Trash2,
+  Save,
+  Loader2,
+  Image as ImageIcon,
+  UploadCloud,
+  Barcode,
+  CheckCircle2,
+} from 'lucide-react';
 import { SearchableMultiSelect } from '../components/SearchableMultiSelect';
+
+interface LinkedPieceSummary {
+  id: string;
+  piece_code: string;
+  barcode?: string | null;
+  material: string;
+  purity: string;
+  gross_weight_gm: number;
+  net_gold_weight_gm: number;
+  actual_gross_weight_gm?: number | null;
+  actual_net_weight_gm?: number | null;
+  diamond_weight_ct?: number;
+  current_status: string;
+  is_catalog_ready: boolean;
+}
+
+interface CatalogOption {
+  id: string;
+  name: string;
+}
+
+interface ProductPricePreview {
+  price: number;
+  gst_rate: number;
+  rounding_amount: number;
+  price_breakup: {
+    gold: number;
+    diamond: number;
+    making: number;
+    stone: number;
+    other: number;
+    subtotal: number;
+    gst: number;
+    total: number;
+  };
+}
 
 export default function ProductForm() {
   const { id } = useParams();
@@ -12,14 +59,20 @@ export default function ProductForm() {
 
   const [loading, setLoading] = useState(isEditing);
   const [saving, setSaving] = useState(false);
+  const [pricePreview, setPricePreview] = useState<ProductPricePreview | null>(null);
+  const [previewLoading, setPreviewLoading] = useState(false);
 
   const [categories, setCategories] = useState<{ id: string, name: string }[]>([]);
   const [collections, setCollections] = useState<{ id: string, name: string }[]>([]);
-  const [branches, setBranches] = useState<{ id: string, name: string, city?: string }[]>([]);
+  const [recommendationOptions, setRecommendationOptions] = useState<CatalogOption[]>([]);
+  const { branches } = useSyncedBranches();
 
   /** Multi-select state — stored as arrays; backend receives the first element as the single FK */
   const [selectedCategoryIds, setSelectedCategoryIds] = useState<string[]>([]);
   const [selectedCollectionIds, setSelectedCollectionIds] = useState<string[]>([]);
+  const [selectedRecommendationIds, setSelectedRecommendationIds] = useState<string[]>([]);
+  const [linkedPieces, setLinkedPieces] = useState<LinkedPieceSummary[]>([]);
+  const [applyToSiblings, setApplyToSiblings] = useState(false);
 
   const [formData, setFormData] = useState<any>({
     sku: '',
@@ -38,25 +91,33 @@ export default function ProductForm() {
   });
 
   useEffect(() => {
-    // Fetch categories and collections for dropdowns
+    // Fetch categories, collections, and active catalog products for recommendations
     const fetchTaxonomy = async () => {
       try {
-        const [catRes, colRes, branchRes] = await Promise.all([
+        const [catRes, colRes, prodRes] = await Promise.all([
           // Use admin endpoint so ALL categories appear (not just ACTIVE ones)
           fetch('http://localhost:3000/api/admin/categories', {
             headers: token ? { 'Authorization': `Bearer ${token}` } : {}
           }),
           fetch('http://localhost:3000/api/collections'),
-          fetch('http://localhost:3000/api/branches')
+          fetch('http://localhost:3000/api/admin/products?limit=500&status=ACTIVE', {
+            headers: token ? { 'Authorization': `Bearer ${token}` } : {}
+          }),
         ]);
         const catData = await catRes.json();
         const colData = await colRes.json();
-        const branchData = await branchRes.json();
+        const prodData = await prodRes.json();
         setCategories(catData.data || catData);
         setCollections(colData.data || colData);
-        setBranches(branchData.data || branchData);
+        const rawProds: Array<{ id: string; sku: string; name: string }> =
+          prodData.data?.data || prodData.data || (Array.isArray(prodData) ? prodData : []);
+        setRecommendationOptions(
+          rawProds
+            .filter((p) => p.id !== id)
+            .map((p) => ({ id: p.id, name: `${p.name} (${p.sku})` })),
+        );
       } catch (err) {
-        console.error("Failed to load taxonomy/branches", err);
+        console.error("Failed to load taxonomy", err);
       }
     };
     fetchTaxonomy();
@@ -81,26 +142,101 @@ export default function ProductForm() {
             gross_weight: product.gross_weight ?? '',
             net_weight: product.net_weight ?? '',
             branch_ids: product.branches ? product.branches.map((b: any) => b.branch_id) : [],
-            components: product.components || [],
+            components: (product.components || []).map((comp: any) => ({
+              ...comp,
+              component_type: comp.component_type === 'MAKING_CHARGE' ? 'MAKING' : comp.component_type,
+            })),
             images: product.images || []
           });
           // Seed multi-select state from existing single-FK values
           if (product.category_id) setSelectedCategoryIds([product.category_id]);
           if (product.collection_id) setSelectedCollectionIds([product.collection_id]);
+          if (Array.isArray(product.recommendations)) {
+            setSelectedRecommendationIds(
+              product.recommendations
+                .map((r: { recommended_product_id?: string; recommended_product?: { id: string } }) =>
+                  r.recommended_product_id || r.recommended_product?.id || '',
+                )
+                .filter(Boolean),
+            );
+          }
+          if (Array.isArray(product.jewelleryPieces)) {
+            setLinkedPieces(product.jewelleryPieces);
+          }
         })
         .catch(err => alert(err.message))
         .finally(() => setLoading(false));
     }
   }, [id, isEditing, token]);
 
-  const handleSave = async (e: React.FormEvent) => {
-    e.preventDefault();
+  useEffect(() => {
+    if (!token || !formData.components || formData.components.length === 0) {
+      return;
+    }
+
+    let cancelled = false;
+    const timer = setTimeout(async () => {
+      setPreviewLoading(true);
+      try {
+        const sanitizedComponents = formData.components.map((c: any) => ({
+          component_type: c.component_type === 'MAKING_CHARGE' ? 'MAKING' : c.component_type,
+          material: c.material || undefined,
+          purity: c.purity || undefined,
+          weight: c.weight ? Number(c.weight) : undefined,
+          weight_unit: c.weight_unit || undefined,
+          rate_source: c.rate_source || undefined,
+          fixed_charge: c.fixed_charge ? Number(c.fixed_charge) : undefined,
+          percentage_charge: c.percentage_charge ? Number(c.percentage_charge) : undefined,
+        }));
+        const res = await fetch('http://localhost:3000/api/pricing/product-preview', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${token}`,
+          },
+          body: JSON.stringify({
+            sku: formData.sku || 'PREVIEW',
+            branch_id: formData.branch_ids?.[0] || undefined,
+            components: sanitizedComponents,
+          }),
+        });
+        if (!res.ok || cancelled) return;
+        const json = await res.json();
+        const data = (json.data || json) as ProductPricePreview;
+        if (!cancelled && data?.price_breakup) {
+          setPricePreview(data);
+        }
+      } catch {
+        // Ignore transient preview errors while typing
+      } finally {
+        if (!cancelled) setPreviewLoading(false);
+      }
+    }, 250);
+
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [token, formData.sku, formData.branch_ids, formData.components]);
+
+  const submitProduct = async (publishForDispatch: boolean) => {
+    if (publishForDispatch && selectedCategoryIds.length === 0) {
+      alert('Select a Category before approving this product for Barcode Outward dispatch.');
+      return;
+    }
+
     setSaving(true);
 
     // Derive single FK values from the multi-select arrays (backend contract unchanged)
     const payload = { ...formData };
     payload.category_id = selectedCategoryIds.length > 0 ? selectedCategoryIds[0] : null;
     payload.collection_id = selectedCollectionIds.length > 0 ? selectedCollectionIds[0] : null;
+    payload.recommended_product_ids = selectedRecommendationIds;
+    if (publishForDispatch) {
+      payload.status = 'ACTIVE';
+      payload.publish_for_dispatch = true;
+      payload.apply_to_sibling_pieces = applyToSiblings;
+    }
 
     // Convert weight fields to numbers, remove if empty
     if (payload.gross_weight !== '' && payload.gross_weight !== null) {
@@ -119,6 +255,7 @@ export default function ProductForm() {
       const { id, product_id, created_at, updated_at, ...rest } = c;
       return {
         ...rest,
+        component_type: rest.component_type === 'MAKING_CHARGE' ? 'MAKING' : rest.component_type,
         weight: rest.weight ? Number(rest.weight) : undefined,
         fixed_charge: rest.fixed_charge ? Number(rest.fixed_charge) : undefined,
         percentage_charge: rest.percentage_charge ? Number(rest.percentage_charge) : undefined
@@ -159,6 +296,11 @@ export default function ProductForm() {
     } finally {
       setSaving(false);
     }
+  };
+
+  const handleSave = (e: React.FormEvent) => {
+    e.preventDefault();
+    void submitProduct(false);
   };
 
   const addComponent = () => {
@@ -266,7 +408,7 @@ export default function ProductForm() {
           <ArrowLeft className="w-5 h-5" />
         </button>
         <div className="flex-1">
-          <h2 className="text-3xl font-bold text-white mb-1">{isEditing ? 'Edit Product' : 'New Product'}</h2>
+          <h2 className="text-[20px] font-semibold text-white mb-1">{isEditing ? 'Edit Product' : 'New Product'}</h2>
           <p className="text-gray-400">Add detailed product specs and component pricing.</p>
         </div>
         {!isEditing && (
@@ -282,6 +424,49 @@ export default function ProductForm() {
       </div>
 
       <form onSubmit={handleSave} className="space-y-8">
+        {linkedPieces.length > 0 && (
+          <div className="bg-amber-500/10 border border-amber-500/30 rounded-2xl p-6 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2 text-amber-300 font-bold text-sm uppercase tracking-wider">
+                <Barcode className="w-4 h-4" />
+                <span>Linked Barcoded Stock ({linkedPieces.length} piece)</span>
+              </div>
+              {linkedPieces.every((p) => p.is_catalog_ready) ? (
+                <span className="px-3 py-1 rounded-full text-xs font-semibold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
+                  Catalog Ready • Unlocked for Barcode Outward
+                </span>
+              ) : (
+                <span className="px-3 py-1 rounded-full text-xs font-semibold bg-amber-500/20 text-amber-200 border border-amber-500/40">
+                  Awaiting Enrichment &amp; Publish for Barcode Outward
+                </span>
+              )}
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+              {linkedPieces.map((lp) => (
+                <div key={lp.id} className="bg-[#0a0a0a] border border-white/10 rounded-xl px-4 py-3 space-y-1">
+                  <div className="font-mono font-bold text-cyan-300">
+                    {lp.barcode || lp.piece_code} <span className="text-gray-400 font-normal">({lp.piece_code})</span>
+                  </div>
+                  <div className="text-gray-300">
+                    {lp.material} {lp.purity} • Gross {lp.actual_gross_weight_gm ?? lp.gross_weight_gm}g / Net {lp.actual_net_weight_gm ?? lp.net_gold_weight_gm}g
+                    {lp.diamond_weight_ct ? ` / Dia ${lp.diamond_weight_ct}ct` : ''}
+                  </div>
+                </div>
+              ))}
+            </div>
+            <label className="flex items-center gap-2 text-xs text-gray-200 cursor-pointer pt-1">
+              <input
+                type="checkbox"
+                checked={applyToSiblings}
+                onChange={(e) => setApplyToSiblings(e.target.checked)}
+                className="w-4 h-4 rounded border-gray-600 bg-[#0a0a0a] text-indigo-500"
+              />
+              <span>
+                Also apply this Category, Collection, Images &amp; Recommendations to all pending pieces from the same purchase line
+              </span>
+            </label>
+          </div>
+        )}
 
         {/* Basic Info */}
         <div className="bg-[#141414] border border-white/5 rounded-2xl p-8 shadow-2xl">
@@ -289,15 +474,15 @@ export default function ProductForm() {
           <div className="grid grid-cols-2 gap-6">
             <div>
               <label className="block text-sm font-medium text-gray-400 mb-2">Product Name *</label>
-              <input type="text" required value={formData.name} onChange={e => setFormData({ ...formData, name: e.target.value })} className="w-full bg-[#0a0a0a] border border-white/10 rounded-lg px-4 py-2.5 text-white focus:border-indigo-500" />
+              <input type="text" required value={formData.name} onChange={e => setFormData({ ...formData, name: e.target.value })} className="w-full bg-[#0a0a0a] border border-white/10 rounded-lg px-3 py-2 text-[14px] text-white focus:border-indigo-500" />
             </div>
             <div>
               <label className="block text-sm font-medium text-gray-400 mb-2">SKU *</label>
-              <input type="text" required value={formData.sku} onChange={e => setFormData({ ...formData, sku: e.target.value })} className="w-full bg-[#0a0a0a] border border-white/10 rounded-lg px-4 py-2.5 text-white focus:border-indigo-500 font-mono text-sm" />
+              <input type="text" required value={formData.sku} onChange={e => setFormData({ ...formData, sku: e.target.value })} className="w-full bg-[#0a0a0a] border border-white/10 rounded-lg px-3 py-2 text-[14px] text-white focus:border-indigo-500 font-mono" />
             </div>
             <div className="col-span-2">
               <label className="block text-sm font-medium text-gray-400 mb-2">Short Description</label>
-              <input type="text" value={formData.short_description} onChange={e => setFormData({ ...formData, short_description: e.target.value })} className="w-full bg-[#0a0a0a] border border-white/10 rounded-lg px-4 py-2.5 text-white focus:border-indigo-500" />
+              <input type="text" value={formData.short_description} onChange={e => setFormData({ ...formData, short_description: e.target.value })} className="w-full bg-[#0a0a0a] border border-white/10 rounded-lg px-3 py-2 text-[14px] text-white focus:border-indigo-500" />
             </div>
 
             <div>
@@ -323,9 +508,23 @@ export default function ProductForm() {
               />
             </div>
 
+            <div className="col-span-2">
+              <label className="block text-sm font-medium text-gray-400 mb-2">
+                Recommended Products (You May Also Like)
+              </label>
+              <SearchableMultiSelect
+                options={recommendationOptions}
+                selectedIds={selectedRecommendationIds}
+                onChange={setSelectedRecommendationIds}
+                placeholder="Select specific complementary jewellery recommendations..."
+                label="Recommended Products"
+                multiSelect={true}
+              />
+            </div>
+
             <div>
               <label className="block text-sm font-medium text-gray-400 mb-2">Status</label>
-              <select value={formData.status} onChange={e => setFormData({ ...formData, status: e.target.value })} className="w-full bg-[#0a0a0a] border border-white/10 rounded-lg px-4 py-2.5 text-white focus:border-indigo-500">
+              <select value={formData.status} onChange={e => setFormData({ ...formData, status: e.target.value })} className="w-full bg-[#0a0a0a] border border-white/10 rounded-lg px-3 py-2 text-[14px] text-white focus:border-indigo-500">
                 <option value="ACTIVE">Active</option>
                 <option value="INACTIVE">Inactive</option>
                 <option value="DRAFT">Draft</option>
@@ -341,7 +540,7 @@ export default function ProductForm() {
                 placeholder="e.g. 5.50"
                 value={formData.gross_weight}
                 onChange={e => setFormData({ ...formData, gross_weight: e.target.value })}
-                className="w-full bg-[#0a0a0a] border border-white/10 rounded-lg px-4 py-2.5 text-white focus:border-indigo-500"
+                className="w-full bg-[#0a0a0a] border border-white/10 rounded-lg px-3 py-2 text-[14px] text-white focus:border-indigo-500"
               />
             </div>
 
@@ -354,7 +553,7 @@ export default function ProductForm() {
                 placeholder="e.g. 4.80"
                 value={formData.net_weight}
                 onChange={e => setFormData({ ...formData, net_weight: e.target.value })}
-                className="w-full bg-[#0a0a0a] border border-white/10 rounded-lg px-4 py-2.5 text-white focus:border-indigo-500"
+                className="w-full bg-[#0a0a0a] border border-white/10 rounded-lg px-3 py-2 text-[14px] text-white focus:border-indigo-500"
               />
             </div>
 
@@ -488,7 +687,7 @@ export default function ProductForm() {
                       <option value="METAL">Metal</option>
                       <option value="DIAMOND">Diamond</option>
                       <option value="STONE">Stone</option>
-                      <option value="MAKING_CHARGE">Making Charge</option>
+                      <option value="MAKING">Making Charge</option>
                       <option value="OTHER">Other</option>
                     </select>
                   </div>
@@ -530,14 +729,66 @@ export default function ProductForm() {
             ))}
             {formData.components.length === 0 && <div className="text-center py-6 text-gray-500 text-sm border border-dashed border-white/10 rounded-xl">No pricing components defined. Product will show as ₹0.</div>}
           </div>
+
+          {formData.components.length > 0 && pricePreview && (
+            <div className="mt-6 bg-[#0a0a0a] border border-yellow-500/25 rounded-xl p-4 space-y-3">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-bold uppercase tracking-wider text-yellow-400">
+                  Live Pricing Engine Preview
+                </span>
+                <span className="text-xs text-gray-400">
+                  {previewLoading ? 'Recalculating...' : `GST ${pricePreview.gst_rate}% applied`}
+                </span>
+              </div>
+              <div className="grid grid-cols-2 sm:grid-cols-6 gap-3 text-xs">
+                <div>
+                  <span className="text-gray-500 block">Gold / Metal</span>
+                  <span className="text-white font-semibold">₹{pricePreview.price_breakup.gold.toLocaleString('en-IN')}</span>
+                </div>
+                <div>
+                  <span className="text-gray-500 block">Diamond</span>
+                  <span className="text-white font-semibold">₹{pricePreview.price_breakup.diamond.toLocaleString('en-IN')}</span>
+                </div>
+                <div>
+                  <span className="text-gray-500 block">Making</span>
+                  <span className="text-white font-semibold">₹{pricePreview.price_breakup.making.toLocaleString('en-IN')}</span>
+                </div>
+                <div>
+                  <span className="text-gray-500 block">Stone / Other</span>
+                  <span className="text-white font-semibold">
+                    ₹{(pricePreview.price_breakup.stone + pricePreview.price_breakup.other).toLocaleString('en-IN')}
+                  </span>
+                </div>
+                <div>
+                  <span className="text-gray-500 block">GST ({pricePreview.gst_rate}%)</span>
+                  <span className="text-white font-semibold">₹{pricePreview.price_breakup.gst.toLocaleString('en-IN')}</span>
+                </div>
+                <div>
+                  <span className="text-gray-500 block">Final Total</span>
+                  <span className="text-yellow-400 font-bold text-sm">₹{pricePreview.price.toLocaleString('en-IN')}</span>
+                </div>
+              </div>
+            </div>
+          )}
         </div>
 
-        <div className="flex justify-end space-x-4">
+        <div className="flex flex-wrap justify-end gap-4">
           <button type="button" onClick={() => navigate('/products')} className="px-6 py-3 rounded-xl text-gray-400 font-medium hover:text-white transition">Cancel</button>
           <button type="submit" disabled={saving} className="px-8 py-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold transition flex items-center space-x-2 disabled:opacity-50">
             {saving ? <Loader2 className="w-5 h-5 animate-spin" /> : <Save className="w-5 h-5" />}
             <span>Save Product</span>
           </button>
+          {isEditing && (linkedPieces.some((p) => !p.is_catalog_ready) || formData.status !== 'ACTIVE') && (
+            <button
+              type="button"
+              disabled={saving}
+              onClick={() => void submitProduct(true)}
+              className="px-8 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold transition flex items-center space-x-2 disabled:opacity-50"
+            >
+              {saving ? <Loader2 className="w-5 h-5 animate-spin" /> : <CheckCircle2 className="w-5 h-5" />}
+              <span>Save &amp; Approve for Barcode Outward</span>
+            </button>
+          )}
         </div>
 
       </form>

@@ -195,7 +195,7 @@ export default function Collections() {
     <div className="max-w-6xl mx-auto pb-8">
       <div className="flex items-center justify-between mb-8">
         <div>
-          <h2 className="text-3xl font-bold text-white mb-2">Collections</h2>
+          <h2 className="text-[20px] font-semibold text-white mb-2">Collections</h2>
           <p className="text-gray-400">Manage your product collections.</p>
         </div>
         <button 
@@ -252,7 +252,7 @@ export default function Collections() {
                   required
                   value={formData.name}
                   onChange={e => setFormData({...formData, name: e.target.value})}
-                  className="w-full bg-[#0a0a0a] border border-white/10 rounded-lg px-4 py-2.5 text-white focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 outline-none transition"
+                  className="w-full bg-[#0a0a0a] border border-white/10 rounded-lg px-3 py-2 text-[14px] text-white focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 outline-none transition"
                   placeholder="e.g. Bridal 2026"
                 />
               </div>
@@ -262,7 +262,7 @@ export default function Collections() {
                 <textarea 
                   value={formData.description}
                   onChange={e => setFormData({...formData, description: e.target.value})}
-                  className="w-full bg-[#0a0a0a] border border-white/10 rounded-lg px-4 py-2.5 text-white h-24 resize-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 outline-none transition"
+                  className="w-full bg-[#0a0a0a] border border-white/10 rounded-lg px-3 py-2 text-[14px] text-white h-24 resize-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 outline-none transition"
                   placeholder="Optional description"
                 />
               </div>
@@ -273,7 +273,7 @@ export default function Collections() {
                   type="url" 
                   value={formData.image_url}
                   onChange={e => setFormData({...formData, image_url: e.target.value})}
-                  className="w-full bg-[#0a0a0a] border border-white/10 rounded-lg px-4 py-2.5 text-white focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 outline-none transition"
+                  className="w-full bg-[#0a0a0a] border border-white/10 rounded-lg px-3 py-2 text-[14px] text-white focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 outline-none transition"
                   placeholder="https://..."
                 />
               </div>

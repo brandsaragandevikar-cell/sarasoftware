@@ -10,6 +10,9 @@ interface Category {
   name: string;
   description: string;
   image_url: string;
+  _count?: {
+    products?: number;
+  };
 }
 
 export default function Categories() {
@@ -21,7 +24,12 @@ export default function Categories() {
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   
-  const [formData, setFormData] = useState({ name: '', description: '', image_url: '' });
+  const [formData, setFormData] = useState({ 
+    name: '', 
+    description: '', 
+    image_url: '',
+    recommendation_rule: { is_enabled: true, max_products: 8, targets: [] as string[] }
+  });
   const [saving, setSaving] = useState(false);
 
   const fetchCategories = async () => {
@@ -42,13 +50,31 @@ export default function Categories() {
     fetchCategories();
   }, []);
 
-  const handleOpenModal = (category?: Category) => {
+  const handleOpenModal = async (category?: Category) => {
     if (category) {
       setEditingId(category.id);
-      setFormData({ name: category.name, description: category.description || '', image_url: category.image_url || '' });
+      try {
+        const res = await fetch(`http://localhost:3000/api/admin/categories/${category.id}`, {
+          headers: { 'Authorization': `Bearer ${token}` }
+        });
+        const fullCat = await res.json();
+        const rule = fullCat.recommendation_rule;
+        setFormData({ 
+          name: fullCat.name, 
+          description: fullCat.description || '', 
+          image_url: fullCat.image_url || '',
+          recommendation_rule: {
+            is_enabled: rule ? rule.is_enabled : true,
+            max_products: rule ? rule.max_products : 8,
+            targets: rule?.targets?.map((t: any) => t.target_category_id) || []
+          }
+        });
+      } catch (err) {
+        setFormData({ name: category.name, description: category.description || '', image_url: category.image_url || '', recommendation_rule: { is_enabled: true, max_products: 8, targets: [] } });
+      }
     } else {
       setEditingId(null);
-      setFormData({ name: '', description: '', image_url: '' });
+      setFormData({ name: '', description: '', image_url: '', recommendation_rule: { is_enabled: true, max_products: 8, targets: [] } });
     }
     setIsModalOpen(true);
   };
@@ -171,6 +197,16 @@ export default function Categories() {
       ),
     },
     {
+      id: 'products',
+      header: 'Products',
+      accessorFn: (row) => row._count?.products ?? 0,
+      cell: ({ getValue }) => (
+        <span className="font-medium text-gray-300">
+          {getValue() as number}
+        </span>
+      ),
+    },
+    {
       accessorKey: 'name',
       header: 'Name',
       cell: ({ row }) => <span className="font-bold text-white">{row.original.name}</span>,
@@ -200,7 +236,7 @@ export default function Categories() {
     <div className="max-w-6xl mx-auto pb-8">
       <div className="flex items-center justify-between mb-8">
         <div>
-          <h2 className="text-3xl font-bold text-white mb-2">Categories</h2>
+          <h2 className="text-[20px] font-semibold text-white mb-2">Categories</h2>
           <p className="text-gray-400">Manage your product categories.</p>
         </div>
         <button 
@@ -257,7 +293,7 @@ export default function Categories() {
                   required
                   value={formData.name}
                   onChange={e => setFormData({...formData, name: e.target.value})}
-                  className="w-full bg-[#0a0a0a] border border-white/10 rounded-lg px-4 py-2.5 text-white focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 outline-none transition"
+                  className="w-full bg-[#0a0a0a] border border-white/10 rounded-lg px-3 py-2 text-[14px] text-white focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 outline-none transition"
                   placeholder="e.g. Rings"
                 />
               </div>
@@ -267,7 +303,7 @@ export default function Categories() {
                 <textarea 
                   value={formData.description}
                   onChange={e => setFormData({...formData, description: e.target.value})}
-                  className="w-full bg-[#0a0a0a] border border-white/10 rounded-lg px-4 py-2.5 text-white h-24 resize-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 outline-none transition"
+                  className="w-full bg-[#0a0a0a] border border-white/10 rounded-lg px-3 py-2 text-[14px] text-white h-24 resize-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 outline-none transition"
                   placeholder="Optional description"
                 />
               </div>
@@ -278,9 +314,68 @@ export default function Categories() {
                   type="url" 
                   value={formData.image_url}
                   onChange={e => setFormData({...formData, image_url: e.target.value})}
-                  className="w-full bg-[#0a0a0a] border border-white/10 rounded-lg px-4 py-2.5 text-white focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 outline-none transition"
+                  className="w-full bg-[#0a0a0a] border border-white/10 rounded-lg px-3 py-2 text-[14px] text-white focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 outline-none transition"
                   placeholder="https://..."
                 />
+              </div>
+
+              <div className="pt-4 border-t border-white/10 space-y-4">
+                <h4 className="text-lg font-bold text-white">Recommendations (You May Also Like)</h4>
+                
+                <div className="flex items-center space-x-3">
+                  <input
+                    type="checkbox"
+                    checked={formData.recommendation_rule.is_enabled}
+                    onChange={e => setFormData(f => ({ ...f, recommendation_rule: { ...f.recommendation_rule, is_enabled: e.target.checked } }))}
+                    className="w-4 h-4 rounded border-gray-600 text-indigo-600 focus:ring-indigo-500 bg-[#0a0a0a]"
+                  />
+                  <label className="text-sm font-medium text-gray-400">Enable Custom Recommendations</label>
+                </div>
+
+                <div>
+                  <label className="block text-sm font-medium text-gray-400 mb-2">Max Recommended Products</label>
+                  <input 
+                    type="number" 
+                    min="3" max="20"
+                    value={formData.recommendation_rule.max_products}
+                    onChange={e => setFormData(f => ({ ...f, recommendation_rule: { ...f.recommendation_rule, max_products: parseInt(e.target.value) || 8 } }))}
+                    className="w-full bg-[#0a0a0a] border border-white/10 rounded-lg px-3 py-2 text-[14px] text-white outline-none"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-sm font-medium text-gray-400 mb-2">Related Categories (Priority Order)</label>
+                  <div className="flex flex-wrap gap-2 mb-3">
+                    {formData.recommendation_rule.targets.map((tId, idx) => {
+                      const cat = categories.find(c => c.id === tId);
+                      return (
+                        <span key={tId} className="bg-indigo-600 text-white text-xs px-3 py-1.5 rounded-full flex items-center">
+                          {idx + 1}. {cat?.name || 'Unknown'}
+                          <button type="button" onClick={() => {
+                            setFormData(f => ({ ...f, recommendation_rule: { ...f.recommendation_rule, targets: f.recommendation_rule.targets.filter(id => id !== tId) } }))
+                          }} className="ml-2 font-bold hover:text-red-300 transition">&times;</button>
+                        </span>
+                      )
+                    })}
+                  </div>
+                  <select
+                    className="w-full bg-[#0a0a0a] border border-white/10 rounded-lg px-3 py-2 text-[14px] text-white outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500"
+                    onChange={e => {
+                      if (e.target.value) {
+                        const val = e.target.value;
+                        if (!formData.recommendation_rule.targets.includes(val)) {
+                          setFormData(f => ({ ...f, recommendation_rule: { ...f.recommendation_rule, targets: [...f.recommendation_rule.targets, val] } }));
+                        }
+                        e.target.value = '';
+                      }
+                    }}
+                  >
+                    <option value="">+ Add category...</option>
+                    {categories.filter(c => c.id !== editingId && !formData.recommendation_rule.targets.includes(c.id)).map(c => (
+                      <option key={c.id} value={c.id}>{c.name}</option>
+                    ))}
+                  </select>
+                </div>
               </div>
 
               <div className="flex justify-end space-x-3 pt-4 border-t border-white/5">

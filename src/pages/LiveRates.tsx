@@ -1,9 +1,12 @@
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useCallback } from 'react';
 import { RefreshCw, Save, AlertCircle, Loader2 } from 'lucide-react';
 import { useAuthStore } from '../store/authStore';
+import { getRolePermissionSpec } from '../config/rolePermissions';
 import type { ColumnDef } from '@tanstack/react-table';
 import { DataTable } from '../components/DataTable/DataTable';
 import { SummaryCards } from '../components/DataTable/SummaryCards';
+
+const API_BASE = 'http://localhost:3000/api';
 
 interface MetalRate {
   id: string;
@@ -14,201 +17,265 @@ interface MetalRate {
   unit: string;
 }
 
+interface LiveRatesTableMeta {
+  edits: Record<string, { rate: string | number }>;
+  setEdits: React.Dispatch<React.SetStateAction<Record<string, { rate: string | number }>>>;
+  handleUpdate: (id: string) => Promise<void>;
+}
+
 export default function LiveRates() {
-  const { token } = useAuthStore();
+  const { token, user } = useAuthStore();
+  const canEditRates = getRolePermissionSpec(user?.role).canEditRates;
   const [rates, setRates] = useState<MetalRate[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  
+
   // Track edits locally (allow string for continuous typing)
   const [edits, setEdits] = useState<Record<string, { rate: string | number }>>({});
 
-  const fetchRates = async () => {
+  const fetchRates = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
-      const res = await fetch('http://localhost:3000/api/rates');
+      const res = await fetch(`${API_BASE}/rates`);
       if (!res.ok) throw new Error('Failed to fetch rates');
       const data = await res.json();
       setRates(data.data || data);
-    } catch (err: any) {
-      setError(err.message);
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Failed to fetch rates');
     } finally {
       setLoading(false);
     }
-  };
-
-  useEffect(() => {
-    fetchRates();
   }, []);
 
-  const handleUpdate = async (id: string) => {
-    const edit = edits[id];
-    if (!edit || edit.rate === undefined || edit.rate === '') {
-      alert('Please enter a valid rate.');
-      return;
-    }
-    if (!token) {
-      alert('Please enter your Admin Access Token at the top.');
-      return;
-    }
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      void fetchRates();
+    }, 0);
+    return () => clearTimeout(timer);
+  }, [fetchRates]);
 
-    try {
-      const parsedRate = parseFloat(edit.rate.toString());
-      const res = await fetch(`http://localhost:3000/api/admin/rates/${id}`, {
-        method: 'PUT',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${token}`
-        },
-        body: JSON.stringify({ rate: parsedRate }),
-      });
-
-      if (!res.ok) {
-        const err = await res.json();
-        throw new Error(err.message || 'Failed to update rate');
+  const handleUpdate = useCallback(
+    async (id: string) => {
+      if (!canEditRates) return;
+      const edit = edits[id];
+      if (!edit || edit.rate === undefined || edit.rate === '') {
+        alert('Please enter a valid rate.');
+        return;
+      }
+      if (!token) {
+        alert('Please sign in to update rates.');
+        return;
       }
 
-      alert('Rate updated successfully!');
-      setEdits((prev) => {
-        const next = { ...prev };
-        delete next[id];
-        return next;
-      });
-      fetchRates();
-    } catch (err: any) {
-      alert(`Error updating rate: ${err.message}`);
-    }
-  };
+      try {
+        const parsedRate = parseFloat(edit.rate.toString());
+        if (Number.isNaN(parsedRate) || parsedRate <= 0) {
+          alert('Please enter a positive rate.');
+          return;
+        }
+        const res = await fetch(`${API_BASE}/admin/rates/${id}`, {
+          method: 'PUT',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${token}`,
+          },
+          body: JSON.stringify({ rate: parsedRate }),
+        });
+
+        if (!res.ok) {
+          const errBody = (await res.json().catch(() => null)) as { message?: string } | null;
+          throw new Error(errBody?.message || 'Failed to update rate');
+        }
+
+        alert('Rate updated successfully!');
+        setEdits((prev) => {
+          const next = { ...prev };
+          delete next[id];
+          return next;
+        });
+        await fetchRates();
+      } catch (err: unknown) {
+        alert(`Error updating rate: ${err instanceof Error ? err.message : 'Update failed'}`);
+      }
+    },
+    [canEditRates, edits, token, fetchRates],
+  );
 
   const handleUpdateAll = async () => {
-    const idsToUpdate = Object.keys(edits).filter(id => edits[id] && edits[id].rate !== undefined && edits[id].rate !== '');
+    if (!canEditRates) return;
+    const idsToUpdate = Object.keys(edits).filter(
+      (id) => edits[id] && edits[id].rate !== undefined && edits[id].rate !== '',
+    );
     if (idsToUpdate.length === 0) {
       alert('No rates modified to update.');
       return;
     }
     if (!token) {
-      alert('Please enter your Admin Access Token at the top.');
+      alert('Please sign in to update rates.');
       return;
     }
 
     try {
       setLoading(true);
-      await Promise.all(idsToUpdate.map(async (id) => {
-        const edit = edits[id];
-        const parsedRate = parseFloat(edit.rate.toString());
-        const res = await fetch(`http://localhost:3000/api/admin/rates/${id}`, {
-          method: 'PUT',
-          headers: {
-            'Content-Type': 'application/json',
-            'Authorization': `Bearer ${token}`
-          },
-          body: JSON.stringify({ rate: parsedRate }),
-        });
-        if (!res.ok) {
-          throw new Error(`Failed to update rate for ID ${id}`);
-        }
-      }));
+      await Promise.all(
+        idsToUpdate.map(async (id) => {
+          const edit = edits[id];
+          const parsedRate = parseFloat(edit.rate.toString());
+          if (Number.isNaN(parsedRate) || parsedRate <= 0) {
+            throw new Error(`Invalid rate for ID ${id}`);
+          }
+          const res = await fetch(`${API_BASE}/admin/rates/${id}`, {
+            method: 'PUT',
+            headers: {
+              'Content-Type': 'application/json',
+              Authorization: `Bearer ${token}`,
+            },
+            body: JSON.stringify({ rate: parsedRate }),
+          });
+          if (!res.ok) {
+            const errBody = (await res.json().catch(() => null)) as { message?: string } | null;
+            throw new Error(errBody?.message || `Failed to update rate for ID ${id}`);
+          }
+        }),
+      );
 
       alert('All rates updated successfully!');
       setEdits({});
       await fetchRates();
-    } catch (err: any) {
-      alert(`Error updating rates: ${err.message}`);
+    } catch (err: unknown) {
+      alert(`Error updating rates: ${err instanceof Error ? err.message : 'Update failed'}`);
       setLoading(false);
     }
   };
 
-  const columns = useMemo<ColumnDef<MetalRate, unknown>[]>(() => [
-    {
-      accessorKey: 'material',
-      header: 'Material / Purity',
-      cell: ({ row }) => (
-        <div>
-          <p className="font-bold text-white text-base tracking-wide">{row.original.material}</p>
-          <div className="inline-flex items-center px-2 py-0.5 mt-1 rounded text-xs font-medium bg-white/10 text-gray-300">
-            {row.original.purity}
-          </div>
-        </div>
-      ),
-    },
-    {
-      accessorKey: 'rate',
-      header: 'Rate / Unit',
-      cell: ({ row, table }) => {
-        const id = row.original.id;
-        const meta = table.options.meta as any;
-        const currentEdit = meta?.edits[id]?.rate;
-        const displayVal = currentEdit !== undefined ? currentEdit : row.original.rate;
-
-        return (
-          <div className="flex items-center space-x-3">
-            <div className="relative">
-              <span className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 text-sm">₹</span>
-              <input 
-                type="number"
-                value={displayVal}
-                onChange={e => meta?.setEdits((prev: any) => ({ ...prev, [id]: { rate: e.target.value } }))}
-                className="w-32 bg-[#0a0a0a] border border-white/10 rounded-lg pl-8 pr-3 py-2 text-white focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 outline-none transition"
-              />
+  const columns = useMemo<ColumnDef<MetalRate, unknown>[]>(() => {
+    const baseColumns: ColumnDef<MetalRate, unknown>[] = [
+      {
+        accessorKey: 'material',
+        header: 'Material / Purity',
+        cell: ({ row }) => (
+          <div>
+            <p className="font-bold text-white text-[14px] tracking-wide">
+              {row.original.material}
+            </p>
+            <div className="inline-flex items-center px-2 py-0.5 mt-1 rounded text-xs font-medium bg-white/10 text-gray-300">
+              {row.original.purity}
             </div>
-            <span className="text-gray-400 text-sm">/ {row.original.unit || 'GM'}</span>
           </div>
-        );
+        ),
       },
-    },
-    {
-      accessorKey: 'effective_from',
-      header: 'Last Updated',
-      cell: ({ row }) => (
-        <span className="text-gray-400 text-sm">
-          {new Date(row.original.effective_from).toLocaleString()}
-        </span>
-      ),
-    },
-    {
-      id: 'actions',
-      header: 'Actions',
-      cell: ({ row, table }) => {
-        const id = row.original.id;
-        const meta = table.options.meta as any;
-        const hasEdit = !!meta?.edits[id];
-        return (
-          <button
-            onClick={() => meta?.handleUpdate(id)}
-            disabled={!hasEdit}
-            className={`px-4 py-2 rounded-lg text-sm font-medium transition ${
-              hasEdit 
-                ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 hover:bg-emerald-500/30'
-                : 'bg-white/5 text-gray-500 cursor-not-allowed'
-            }`}
-          >
-            Update Rate
-          </button>
-        );
+      {
+        accessorKey: 'rate',
+        header: 'Rate / Unit',
+        cell: ({ row, table }) => {
+          const id = row.original.id;
+          const unitLabel = row.original.unit || 'GM';
+          if (!canEditRates) {
+            return (
+              <div className="flex items-center space-x-2">
+                <span className="font-semibold text-white text-[14px]">
+                  ₹{Number(row.original.rate).toLocaleString('en-IN')}
+                </span>
+                <span className="text-gray-400 text-[14px]">/ {unitLabel}</span>
+              </div>
+            );
+          }
+
+          const meta = table.options.meta as LiveRatesTableMeta | undefined;
+          const currentEdit = meta?.edits[id]?.rate;
+          const displayVal = currentEdit !== undefined ? currentEdit : row.original.rate;
+
+          return (
+            <div className="flex items-center space-x-3">
+              <div className="relative">
+                <span className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 text-[14px]">
+                  ₹
+                </span>
+                <input
+                  type="number"
+                  aria-label={`${row.original.material} ${row.original.purity} rate`}
+                  value={displayVal}
+                  onChange={(e) =>
+                    meta?.setEdits((prev) => ({ ...prev, [id]: { rate: e.target.value } }))
+                  }
+                  className="w-32 bg-[#0a0a0a] border border-white/10 rounded-lg pl-8 pr-3 py-2 text-[14px] text-white focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 outline-none transition"
+                />
+              </div>
+              <span className="text-gray-400 text-[14px]">/ {unitLabel}</span>
+            </div>
+          );
+        },
       },
-    },
-  ], []);
+      {
+        accessorKey: 'effective_from',
+        header: 'Last Updated',
+        cell: ({ row }) => (
+          <span className="text-gray-400 text-[14px]">
+            {new Date(row.original.effective_from).toLocaleString()}
+          </span>
+        ),
+      },
+    ];
+
+    if (canEditRates) {
+      baseColumns.push({
+        id: 'actions',
+        header: 'Actions',
+        cell: ({ row, table }) => {
+          const id = row.original.id;
+          const meta = table.options.meta as LiveRatesTableMeta | undefined;
+          const hasEdit = Boolean(meta?.edits[id]);
+          return (
+            <button
+              type="button"
+              onClick={() => void meta?.handleUpdate(id)}
+              disabled={!hasEdit}
+              className={`px-4 py-2 rounded-lg text-[14px] font-medium transition ${
+                hasEdit
+                  ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 hover:bg-emerald-500/30'
+                  : 'bg-white/5 text-gray-500 cursor-not-allowed'
+              }`}
+            >
+              Update Rate
+            </button>
+          );
+        },
+      });
+    }
+
+    return baseColumns;
+  }, [canEditRates]);
 
   return (
     <div className="max-w-5xl mx-auto pb-8">
       <div className="flex items-center justify-between mb-8">
         <div>
-          <h2 className="text-3xl font-bold text-white mb-2">Live Bullion Rates</h2>
-          <p className="text-gray-400">Manage and update active metal rates across the platform.</p>
+          <h2 className="text-[20px] font-semibold text-white mb-2">
+            Live Bullion Rates {!canEditRates ? '(View)' : ''}
+          </h2>
+          <p className="text-gray-400 text-[14px]">
+            {canEditRates
+              ? 'Manage and update active metal rates across the platform.'
+              : 'View current active metal and diamond rates across the platform.'}
+          </p>
         </div>
         <div className="flex items-center space-x-3">
-          <button 
-            onClick={handleUpdateAll}
-            disabled={Object.keys(edits).length === 0 || loading}
-            className="flex items-center space-x-2 px-4 py-2 bg-indigo-600 text-white rounded-lg border border-transparent hover:bg-indigo-700 transition disabled:opacity-50 disabled:hover:bg-indigo-600"
-          >
-            <Save className="w-4 h-4" />
-            <span>Update All</span>
-          </button>
-          <button 
-            onClick={fetchRates}
-            className="flex items-center space-x-2 px-4 py-2 bg-[#1a1a1a] text-white rounded-lg border border-white/10 hover:bg-[#2a2a2a] transition"
+          {canEditRates && (
+            <button
+              type="button"
+              onClick={() => void handleUpdateAll()}
+              disabled={Object.keys(edits).length === 0 || loading}
+              className="flex items-center space-x-2 px-4 py-2 bg-indigo-600 text-white rounded-lg border border-transparent hover:bg-indigo-700 transition disabled:opacity-50 disabled:hover:bg-indigo-600 text-[14px]"
+            >
+              <Save className="w-4 h-4" />
+              <span>Update All</span>
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={() => void fetchRates()}
+            className="flex items-center space-x-2 px-4 py-2 bg-[#1a1a1a] text-white rounded-lg border border-white/10 hover:bg-[#2a2a2a] transition text-[14px]"
           >
             <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
             <span>Refresh</span>
@@ -216,11 +283,16 @@ export default function LiveRates() {
         </div>
       </div>
 
-      <SummaryCards 
-        cards={[
-          { label: 'Active Rates', value: rates.length, color: 'text-amber-400' }
-        ]} 
+      <SummaryCards
+        cards={[{ label: 'Active Rates', value: rates.length, color: 'text-amber-400' }]}
       />
+
+      {!canEditRates && (
+        <div className="bg-amber-500/10 border border-amber-500/20 p-4 rounded-xl mb-6 text-amber-300 text-[14px]">
+          Read-only view: Only Super Admin, Price Manager, or Branch Manager can modify live bullion
+          rates.
+        </div>
+      )}
 
       {error && (
         <div className="bg-red-500/10 border border-red-500/20 p-4 rounded-xl mb-8 flex items-start space-x-3 text-red-400">
@@ -234,12 +306,11 @@ export default function LiveRates() {
           <Loader2 className="w-8 h-8 text-indigo-500 animate-spin" />
         </div>
       ) : (
-        <DataTable 
-          data={rates} 
-          columns={columns} 
+        <DataTable
+          data={rates}
+          columns={columns}
           tableName="LiveRates"
           meta={{ edits, setEdits, handleUpdate }}
-          // No onDeleteSelected since we don't delete rates from this UI
         />
       )}
     </div>

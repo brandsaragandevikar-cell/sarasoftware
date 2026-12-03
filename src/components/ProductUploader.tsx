@@ -79,7 +79,7 @@ export function ProductUploader() {
       <div className="mb-8">
         <div className="flex justify-between items-start">
           <div>
-            <h2 className="text-3xl font-bold bg-gradient-to-r from-blue-400 to-indigo-500 bg-clip-text text-transparent">
+            <h2 className="text-[20px] font-semibold bg-gradient-to-r from-blue-400 to-indigo-500 bg-clip-text text-transparent">
               Import Products
             </h2>
             <p className="text-gray-400 mt-2">
