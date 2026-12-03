@@ -23,6 +23,7 @@ import {
 import type { ColumnDef } from '@tanstack/react-table';
 import { DataTable } from '../components/DataTable/DataTable';
 import { SummaryCards } from '../components/DataTable/SummaryCards';
+import { API_BASE } from '../utils/api';
 
 interface BranchStaffMember {
   assignmentId: string;
@@ -201,8 +202,8 @@ export default function Branches() {
     setSaving(true);
     try {
       const url = editingId
-        ? `http://localhost:3000/api/admin/branches/${editingId}`
-        : 'http://localhost:3000/api/admin/branches';
+        ? `${API_BASE}/admin/branches/${editingId}`
+        : `${API_BASE}/admin/branches`;
 
       const method = editingId ? 'PUT' : 'POST';
 
@@ -234,7 +235,7 @@ export default function Branches() {
     if (!confirm('Are you sure you want to deactivate this branch? Schemes and payments will remain preserved.')) return;
 
     try {
-      const res = await fetch(`http://localhost:3000/api/admin/branches/${id}`, {
+      const res = await fetch(`${API_BASE}/admin/branches/${id}`, {
         method: 'DELETE',
         headers: { Authorization: `Bearer ${token}` },
       });
@@ -254,7 +255,7 @@ export default function Branches() {
     setSelectedBranchForStaff(branch);
     setLoadingRoster(true);
     try {
-      const res = await fetch(`http://localhost:3000/api/admin/branches/${branch.id}/staff`, {
+      const res = await fetch(`${API_BASE}/admin/branches/${branch.id}/staff`, {
         headers: { Authorization: `Bearer ${token}` },
       });
       const data = await res.json();
@@ -268,7 +269,7 @@ export default function Branches() {
 
   const handleOpenAssignModal = async () => {
     try {
-      const res = await fetch('http://localhost:3000/api/admin/branches/available-staff', {
+      const res = await fetch(`${API_BASE}/admin/branches/available-staff`, {
         headers: { Authorization: `Bearer ${token}` },
       });
       const data = await res.json();
@@ -292,7 +293,7 @@ export default function Branches() {
     if (!selectedBranchForStaff) return;
     setAssigning(true);
     try {
-      const res = await fetch('http://localhost:3000/api/admin/branches/assign-employee', {
+      const res = await fetch(`${API_BASE}/admin/branches/assign-employee`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -330,7 +331,7 @@ export default function Branches() {
     }
     setCreatingStaff(true);
     try {
-      const res = await fetch('http://localhost:3000/api/admin/users', {
+      const res = await fetch(`${API_BASE}/admin/users`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -380,7 +381,7 @@ export default function Branches() {
     if (!transferTargetEmployee) return;
     setTransferring(true);
     try {
-      const res = await fetch('http://localhost:3000/api/admin/branches/transfer-employee', {
+      const res = await fetch(`${API_BASE}/admin/branches/transfer-employee`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -416,7 +417,7 @@ export default function Branches() {
     setIsHistoryModalOpen(true);
     setLoadingHistory(true);
     try {
-      const res = await fetch('http://localhost:3000/api/admin/branches/transfer-history', {
+      const res = await fetch(`${API_BASE}/admin/branches/transfer-history`, {
         headers: { Authorization: `Bearer ${token}` },
       });
       const data = await res.json();

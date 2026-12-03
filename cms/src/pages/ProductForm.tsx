@@ -14,6 +14,7 @@ import {
   CheckCircle2,
 } from 'lucide-react';
 import { SearchableMultiSelect } from '../components/SearchableMultiSelect';
+import { API_BASE, BACKEND_ORIGIN } from '../utils/api';
 
 interface LinkedPieceSummary {
   id: string;
@@ -96,11 +97,11 @@ export default function ProductForm() {
       try {
         const [catRes, colRes, prodRes] = await Promise.all([
           // Use admin endpoint so ALL categories appear (not just ACTIVE ones)
-          fetch('http://localhost:3000/api/admin/categories', {
+          fetch(`${API_BASE}/admin/categories`, {
             headers: token ? { 'Authorization': `Bearer ${token}` } : {}
           }),
-          fetch('http://localhost:3000/api/collections'),
-          fetch('http://localhost:3000/api/admin/products?limit=500&status=ACTIVE', {
+          fetch(`${API_BASE}/collections`),
+          fetch(`${API_BASE}/admin/products?limit=500&status=ACTIVE`, {
             headers: token ? { 'Authorization': `Bearer ${token}` } : {}
           }),
         ]);
@@ -124,7 +125,7 @@ export default function ProductForm() {
 
     if (isEditing) {
       // Fetch product
-      fetch(`http://localhost:3000/api/admin/products/${id}`, {
+      fetch(`${API_BASE}/admin/products/${id}`, {
         headers: { 'Authorization': `Bearer ${token}` }
       })
         .then(r => r.json())
@@ -188,7 +189,7 @@ export default function ProductForm() {
           fixed_charge: c.fixed_charge ? Number(c.fixed_charge) : undefined,
           percentage_charge: c.percentage_charge ? Number(c.percentage_charge) : undefined,
         }));
-        const res = await fetch('http://localhost:3000/api/pricing/product-preview', {
+        const res = await fetch(`${API_BASE}/pricing/product-preview`, {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
@@ -271,8 +272,8 @@ export default function ProductForm() {
 
     try {
       const url = isEditing
-        ? `http://localhost:3000/api/admin/products/${id}`
-        : 'http://localhost:3000/api/admin/products';
+        ? `${API_BASE}/admin/products/${id}`
+        : `${API_BASE}/admin/products`;
 
       const method = isEditing ? 'PUT' : 'POST';
 
@@ -358,7 +359,7 @@ export default function ProductForm() {
       uploadData.append('file', file);
 
       try {
-        const res = await fetch('http://localhost:3000/api/admin/products/upload-image', {
+        const res = await fetch(`${API_BASE}/admin/products/upload-image`, {
           method: 'POST',
           headers: {
             'Authorization': `Bearer ${token}`
@@ -566,7 +567,7 @@ export default function ProductForm() {
                     const isChecked = e.target.checked;
                     if (isChecked) {
                       try {
-                        const res = await fetch('http://localhost:3000/api/admin/products?limit=1000', {
+                        const res = await fetch(`${API_BASE}/admin/products?limit=1000`, {
                           headers: { 'Authorization': `Bearer ${token}` }
                         });
                         const data = await res.json();
@@ -641,7 +642,7 @@ export default function ProductForm() {
             {formData.images.map((img: any, i: number) => (
               <div key={i} className="flex items-start space-x-4 bg-[#0a0a0a] p-4 rounded-xl border border-white/5">
                 <div className="w-16 h-16 shrink-0 bg-[#1a1a1a] rounded-lg flex items-center justify-center border border-white/10 overflow-hidden">
-                  {img.image_url ? <img src={img.image_url?.startsWith('/') ? `http://localhost:3000${img.image_url}` : img.image_url} alt="" className="w-full h-full object-cover" /> : <ImageIcon className="w-6 h-6 text-gray-600" />}
+                  {img.image_url ? <img src={img.image_url?.startsWith('/') ? `${BACKEND_ORIGIN}${img.image_url}` : img.image_url} alt="" className="w-full h-full object-cover" /> : <ImageIcon className="w-6 h-6 text-gray-600" />}
                 </div>
                 <div className="flex-1 space-y-3">
                   <input type="text" placeholder="Image URL or Path (e.g. /uploads/... or https://...)" required value={img.image_url} onChange={e => updateImage(i, 'image_url', e.target.value)} className="w-full bg-transparent border-b border-white/10 px-2 py-1 text-white focus:outline-none focus:border-indigo-500" />

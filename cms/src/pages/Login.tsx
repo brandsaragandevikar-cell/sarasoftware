@@ -3,8 +3,8 @@ import { useAuthStore } from '../store/authStore';
 import { ROLE_PERMISSION_LIST, type RolePermissionSpec } from '../config/rolePermissions';
 import { normalizeIndianPhone } from '../utils/phone';
 import { Lock, Mail, Loader2, AlertCircle, ShieldCheck } from 'lucide-react';
+import { API_BASE } from '../utils/api';
 
-const API_BASE = 'http://localhost:3000/api';
 
 export default function Login() {
   const setAuth = useAuthStore((state) => state.setAuth);

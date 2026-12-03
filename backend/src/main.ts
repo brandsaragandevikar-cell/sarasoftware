@@ -7,6 +7,7 @@ import { HttpExceptionFilter } from './common/filters/http-exception.filter';
 import { ResponseInterceptor } from './common/interceptors/response.interceptor';
 import { NestExpressApplication } from '@nestjs/platform-express';
 import { join } from 'path';
+import { buildCorsOptions } from './config/cors.config';
 
 async function bootstrap() {
   const app = await NestFactory.create<NestExpressApplication>(AppModule, { rawBody: true });
@@ -34,7 +35,7 @@ async function bootstrap() {
     }),
   );
 
-  app.enableCors();
+  app.enableCors(buildCorsOptions());
 
   // Setup Swagger API Documentation
   const config = new DocumentBuilder()

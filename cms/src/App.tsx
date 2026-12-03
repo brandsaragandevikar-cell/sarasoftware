@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { lazy, Suspense, useEffect } from 'react';
 import {
   Package,
   LayoutDashboard,
@@ -21,27 +21,31 @@ import {
 } from 'lucide-react';
 import { NavLink, Routes, Route, Navigate } from 'react-router-dom';
 import { ProductUploader } from './components/ProductUploader';
-import LiveRates from './pages/LiveRates';
-import Dashboard from './pages/Dashboard';
-import Categories from './pages/Categories';
-import Collections from './pages/Collections';
-import Recommendations from './pages/Recommendations';
-import Branches from './pages/Branches';
-import Products from './pages/Products';
-import ProductForm from './pages/ProductForm';
-import SchemeReports from './pages/SchemeReports';
-import Users from './pages/Users';
-import Customers from './pages/Customers';
-import Invoices from './pages/Invoices';
-import Settings from './pages/Settings';
-import Masters from './pages/Masters';
-import PurchaseInwards from './pages/PurchaseInwards';
-import BarcodeDept from './pages/BarcodeDept';
-import SellingCounter from './pages/SellingCounter';
-import StockLedger from './pages/StockLedger';
 import Login from './pages/Login';
 import { useAuthStore } from './store/authStore';
 import { getRolePermissionSpec } from './config/rolePermissions';
+import { API_BASE } from './utils/api';
+
+// Pages are loaded on demand so the first screen does not download the whole admin panel.
+const LiveRates = lazy(() => import('./pages/LiveRates'));
+const Dashboard = lazy(() => import('./pages/Dashboard'));
+const Categories = lazy(() => import('./pages/Categories'));
+const Collections = lazy(() => import('./pages/Collections'));
+const Recommendations = lazy(() => import('./pages/Recommendations'));
+const Branches = lazy(() => import('./pages/Branches'));
+const Products = lazy(() => import('./pages/Products'));
+const ProductForm = lazy(() => import('./pages/ProductForm'));
+const SchemeReports = lazy(() => import('./pages/SchemeReports'));
+const Users = lazy(() => import('./pages/Users'));
+const Customers = lazy(() => import('./pages/Customers'));
+const Invoices = lazy(() => import('./pages/Invoices'));
+const Settings = lazy(() => import('./pages/Settings'));
+const Masters = lazy(() => import('./pages/Masters'));
+const PurchaseInwards = lazy(() => import('./pages/PurchaseInwards'));
+const BarcodeDept = lazy(() => import('./pages/BarcodeDept'));
+const SellingCounter = lazy(() => import('./pages/SellingCounter'));
+const StockLedger = lazy(() => import('./pages/StockLedger'));
+
 
 function App() {
   const { token, user, setUser, clearAuth } = useAuthStore();
@@ -52,7 +56,7 @@ function App() {
       return;
     }
     if (token) {
-      fetch('http://localhost:3000/api/auth/me', {
+      fetch(`${API_BASE}/auth/me`, {
         headers: { Authorization: `Bearer ${token}` },
       })
         .then((res) => {
@@ -285,6 +289,11 @@ function App() {
 
         {/* Content Area */}
         <div className="p-6 relative z-10">
+          <Suspense
+            fallback={
+              <div className="flex items-center justify-center py-24 text-slate-400 text-sm">Loading…</div>
+            }
+          >
           <Routes>
             <Route path="/" element={<Dashboard />} />
             <Route
@@ -375,6 +384,7 @@ function App() {
             <Route path="/settings" element={<Settings />} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
+          </Suspense>
         </div>
       </main>
     </div>

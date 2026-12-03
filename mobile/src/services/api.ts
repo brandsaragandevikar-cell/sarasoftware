@@ -31,6 +31,12 @@ function isLocalLanHost(host: string): boolean {
   return /^\d{1,3}(\.\d{1,3}){3}$/.test(clean) || clean.endsWith('.local');
 }
 
+/** True for URLs that are reachable from outside the LAN (HTTPS or a known tunnel host). */
+function isPublicBackendUrl(url: string): boolean {
+  if (url.startsWith('https://')) return true;
+  return /\.(ngrok(-free)?\.(io|app|dev)|loca\.lt|trycloudflare\.com)(:\d+)?(\/|$)/i.test(url);
+}
+
 /**
  * Extracts the dev server / Metro bundler IP address dynamically from Expo runtime.
  * This guarantees the mobile app always talks to the machine currently hosting Metro
@@ -99,8 +105,8 @@ export function resolveBackendUrl(): string {
     return cleanEnvUrl || 'http://localhost:3000';
   }
 
-  // 2. If explicitly pointed to an external tunnel or HTTPS URL in development
-  if (cleanEnvUrl && (cleanEnvUrl.startsWith('https://') || cleanEnvUrl.includes('.ngrok') || cleanEnvUrl.includes('.loca.lt'))) {
+  // 2. If explicitly pointed to a public tunnel / HTTPS URL in development (set by `npm run tunnel`)
+  if (cleanEnvUrl && isPublicBackendUrl(cleanEnvUrl)) {
     return cleanEnvUrl;
   }
 

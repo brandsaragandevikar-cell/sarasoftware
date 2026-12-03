@@ -658,7 +658,7 @@ describe('InvoicesService (Piece Lifecycle, PDF & WhatsApp)', () => {
           current_status: PieceStatus.PENDING_BILLING,
           current_branch_id: 'br-wag',
           is_blocked_for_billing: false,
-          pending_invoice_id: null,
+          pending_invoice_id: null as string | null,
         },
       },
     ];

@@ -2,6 +2,7 @@ import { useState, useRef } from 'react';
 import { UploadCloud, FileType, CheckCircle2, AlertTriangle, Loader2, Download, X } from 'lucide-react';
 import { useAuthStore } from '../store/authStore';
 import { useNavigate } from 'react-router-dom';
+import { API_BASE } from '../utils/api';
 
 export function ProductUploader() {
   const { token } = useAuthStore();
@@ -52,7 +53,7 @@ export function ProductUploader() {
     formData.append('file', file);
 
     try {
-      const response = await fetch('http://localhost:3000/api/admin/products/import', {
+      const response = await fetch(`${API_BASE}/admin/products/import`, {
         method: 'POST',
         headers: {
           'Authorization': `Bearer ${token}`

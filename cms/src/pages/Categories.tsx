@@ -4,6 +4,7 @@ import { useAuthStore } from '../store/authStore';
 import type { ColumnDef } from '@tanstack/react-table';
 import { DataTable } from '../components/DataTable/DataTable';
 import { SummaryCards } from '../components/DataTable/SummaryCards';
+import { API_BASE } from '../utils/api';
 
 interface Category {
   id: string;
@@ -35,7 +36,7 @@ export default function Categories() {
   const fetchCategories = async () => {
     setLoading(true);
     try {
-      const res = await fetch('http://localhost:3000/api/categories');
+      const res = await fetch(`${API_BASE}/categories`);
       if (!res.ok) throw new Error('Failed to fetch');
       const data = await res.json();
       setCategories(data.data || data);
@@ -54,7 +55,7 @@ export default function Categories() {
     if (category) {
       setEditingId(category.id);
       try {
-        const res = await fetch(`http://localhost:3000/api/admin/categories/${category.id}`, {
+        const res = await fetch(`${API_BASE}/admin/categories/${category.id}`, {
           headers: { 'Authorization': `Bearer ${token}` }
         });
         const fullCat = await res.json();
@@ -86,8 +87,8 @@ export default function Categories() {
     setSaving(true);
     try {
       const url = editingId 
-        ? `http://localhost:3000/api/admin/categories/${editingId}`
-        : 'http://localhost:3000/api/admin/categories';
+        ? `${API_BASE}/admin/categories/${editingId}`
+        : `${API_BASE}/admin/categories`;
       
       const method = editingId ? 'PUT' : 'POST';
 
@@ -124,7 +125,7 @@ export default function Categories() {
     if (!confirm('Are you sure you want to delete this category?')) return;
 
     try {
-      const res = await fetch(`http://localhost:3000/api/admin/categories/${id}`, {
+      const res = await fetch(`${API_BASE}/admin/categories/${id}`, {
         method: 'DELETE',
         headers: { 'Authorization': `Bearer ${token}` }
       });
@@ -145,7 +146,7 @@ export default function Categories() {
     setLoading(true);
     try {
       await Promise.all(ids.map(async (id) => {
-        const res = await fetch(`http://localhost:3000/api/admin/categories/${id}`, {
+        const res = await fetch(`${API_BASE}/admin/categories/${id}`, {
           method: 'DELETE',
           headers: { 'Authorization': `Bearer ${token}` }
         });

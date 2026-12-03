@@ -25,6 +25,7 @@ import {
 } from '../utils/phone';
 import { DataTable } from '../components/DataTable/DataTable';
 import { SummaryCards } from '../components/DataTable/SummaryCards';
+import { API_BASE } from '../utils/api';
 
 interface BranchSummary {
   id: string;
@@ -160,7 +161,6 @@ interface HistoryDetail {
   }>;
 }
 
-const API_BASE = 'http://localhost:3000/api';
 
 const SOURCE_LABELS: Record<string, { label: string; cls: string }> = {
   SELF_APP: { label: 'Mobile App Self', cls: 'bg-indigo-500/15 text-indigo-300 border-indigo-500/30' },

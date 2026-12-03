@@ -51,7 +51,7 @@
     "sync-ip": "node ./scripts/sync-ip.js",
     "prestart": "node ./scripts/sync-ip.js",
     "start": "expo start",
-    "pretunnel": "node ./scripts/sync-ip.js",
+    "pretunnel": "node ./scripts/sync-ip.js --tunnel",
     "tunnel": "expo start --tunnel",
     "reset-project": "node ./scripts/reset-project.js",
     "preandroid": "node ./scripts/sync-ip.js",

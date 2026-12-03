@@ -15,7 +15,7 @@ import { useNavigate } from 'react-router-dom';
 import type { ColumnDef } from '@tanstack/react-table';
 import { DataTable } from '../components/DataTable/DataTable';
 import { SummaryCards } from '../components/DataTable/SummaryCards';
-import { apiRequest } from '../utils/api';
+import { apiRequest, API_BASE, BACKEND_ORIGIN } from '../utils/api';
 
 interface Product {
   id: string;
@@ -104,7 +104,7 @@ export default function Products() {
     setLoading(true);
     try {
       const [prodRes, qRes] = await Promise.all([
-        fetch('http://localhost:3000/api/admin/products?limit=10000', {
+        fetch(`${API_BASE}/admin/products?limit=10000`, {
           headers: { 'Authorization': `Bearer ${token}` }
         }),
         apiRequest<{ data: CatalogQueueItem[] }>(
@@ -139,8 +139,8 @@ export default function Products() {
     if (!token) return;
     try {
       const [catRes, colRes] = await Promise.all([
-        fetch('http://localhost:3000/api/admin/categories', { headers: { 'Authorization': `Bearer ${token}` } }),
-        fetch('http://localhost:3000/api/collections')
+        fetch(`${API_BASE}/admin/categories`, { headers: { 'Authorization': `Bearer ${token}` } }),
+        fetch(`${API_BASE}/collections`)
       ]);
       const catData = await catRes.json();
       const colData = await colRes.json();
@@ -182,7 +182,7 @@ export default function Products() {
     if (!confirm('Are you sure you want to delete this product?')) return;
 
     try {
-      const res = await fetch(`http://localhost:3000/api/admin/products/${id}`, {
+      const res = await fetch(`${API_BASE}/admin/products/${id}`, {
         method: 'DELETE',
         headers: { 'Authorization': `Bearer ${token}` }
       });
@@ -203,7 +203,7 @@ export default function Products() {
     setLoading(true);
     try {
       await Promise.all(ids.map(id =>
-        fetch(`http://localhost:3000/api/admin/products/${id}`, {
+        fetch(`${API_BASE}/admin/products/${id}`, {
           method: 'DELETE',
           headers: { 'Authorization': `Bearer ${token}` }
         })
@@ -235,7 +235,7 @@ export default function Products() {
     else if (bulkEditCollection !== '') payload.collection_id = bulkEditCollection;
 
     try {
-      const res = await fetch(`http://localhost:3000/api/admin/products/bulk-update`, {
+      const res = await fetch(`${API_BASE}/admin/products/bulk-update`, {
         method: 'PATCH',
         headers: { 'Authorization': `Bearer ${token}`, 'Content-Type': 'application/json' },
         body: JSON.stringify(payload)
@@ -301,7 +301,7 @@ export default function Products() {
         return (
           <div className="flex items-center space-x-4">
             {primaryImage ? (
-              <img src={primaryImage.image_url?.startsWith('/') ? `http://localhost:3000${primaryImage.image_url}` : primaryImage.image_url} alt={product.name} className="w-12 h-12 rounded-lg object-cover bg-[#0a0a0a]" />
+              <img src={primaryImage.image_url?.startsWith('/') ? `${BACKEND_ORIGIN}${primaryImage.image_url}` : primaryImage.image_url} alt={product.name} className="w-12 h-12 rounded-lg object-cover bg-[#0a0a0a]" />
             ) : (
               <div className="w-12 h-12 rounded-lg bg-[#0a0a0a] border border-white/10 flex items-center justify-center text-xs text-gray-500">No Img</div>
             )}

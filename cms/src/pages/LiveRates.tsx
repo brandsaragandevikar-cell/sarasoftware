@@ -5,8 +5,8 @@ import { getRolePermissionSpec } from '../config/rolePermissions';
 import type { ColumnDef } from '@tanstack/react-table';
 import { DataTable } from '../components/DataTable/DataTable';
 import { SummaryCards } from '../components/DataTable/SummaryCards';
+import { API_BASE } from '../utils/api';
 
-const API_BASE = 'http://localhost:3000/api';
 
 interface MetalRate {
   id: string;

@@ -4,6 +4,7 @@ import { Injectable, Optional, UnauthorizedException } from '@nestjs/common';
 import { Role, Status } from '@prisma/client';
 import { JwtPayload, AuthenticatedUser } from '../common/interfaces/jwt.interface';
 import { PrismaService } from '../prisma/prisma.service';
+import { getJwtSecret } from '../config/jwt.config';
 
 @Injectable()
 export class JwtStrategy extends PassportStrategy(Strategy) {
@@ -11,7 +12,7 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
     super({
       jwtFromRequest: ExtractJwt.fromAuthHeaderAsBearerToken(),
       ignoreExpiration: false,
-      secretOrKey: process.env.JWT_SECRET || 'super_secret_key_change_me_in_prod',
+      secretOrKey: getJwtSecret(),
     });
   }
 

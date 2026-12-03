@@ -1,4 +1,12 @@
-export const API_BASE = 'http://localhost:3000/api';
+/**
+ * Backend origin, e.g. http://localhost:3000 or https://api.saragandevikaronline.com.
+ * Set VITE_BACKEND_URL in cms/.env (see .env.example). In development it defaults to localhost:3000.
+ */
+export const BACKEND_ORIGIN = (
+  import.meta.env.VITE_BACKEND_URL || (import.meta.env.DEV ? 'http://localhost:3000' : window.location.origin)
+).replace(/\/+$/, '');
+
+export const API_BASE = `${BACKEND_ORIGIN}/api`;
 
 export async function apiRequest<T = any>(
   path: string,

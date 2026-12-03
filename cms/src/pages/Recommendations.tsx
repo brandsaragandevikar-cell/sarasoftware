@@ -15,6 +15,7 @@ import {
   X
 } from 'lucide-react';
 import { useAuthStore } from '../store/authStore';
+import { API_BASE } from '../utils/api';
 
 interface CategoryTarget {
   id: string;
@@ -71,7 +72,7 @@ export default function Recommendations() {
   const fetchCategories = async () => {
     setLoading(true);
     try {
-      const res = await fetch('http://localhost:3000/api/categories');
+      const res = await fetch(`${API_BASE}/categories`);
       if (!res.ok) throw new Error('Failed to fetch categories');
       const data = await res.json();
       setCategories(data.data || data || []);
@@ -151,7 +152,7 @@ export default function Recommendations() {
         targets: targetCategoryIds,
       };
 
-      const res = await fetch(`http://localhost:3000/api/admin/categories/${selectedCategory.id}/recommendations`, {
+      const res = await fetch(`${API_BASE}/admin/categories/${selectedCategory.id}/recommendations`, {
         method: 'PUT',
         headers: {
           'Content-Type': 'application/json',

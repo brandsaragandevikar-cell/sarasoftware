@@ -4,6 +4,7 @@ import { useAuthStore } from '../store/authStore';
 import type { ColumnDef } from '@tanstack/react-table';
 import { DataTable } from '../components/DataTable/DataTable';
 import { SummaryCards } from '../components/DataTable/SummaryCards';
+import { API_BASE } from '../utils/api';
 
 interface Collection {
   id: string;
@@ -27,7 +28,7 @@ export default function Collections() {
   const fetchCollections = async () => {
     setLoading(true);
     try {
-      const res = await fetch('http://localhost:3000/api/collections');
+      const res = await fetch(`${API_BASE}/collections`);
       if (!res.ok) throw new Error('Failed to fetch');
       const data = await res.json();
       setCollections(data.data || data);
@@ -60,8 +61,8 @@ export default function Collections() {
     setSaving(true);
     try {
       const url = editingId 
-        ? `http://localhost:3000/api/admin/collections/${editingId}`
-        : 'http://localhost:3000/api/admin/collections';
+        ? `${API_BASE}/admin/collections/${editingId}`
+        : `${API_BASE}/admin/collections`;
       
       const method = editingId ? 'PUT' : 'POST';
 
@@ -98,7 +99,7 @@ export default function Collections() {
     if (!confirm('Are you sure you want to delete this collection?')) return;
 
     try {
-      const res = await fetch(`http://localhost:3000/api/admin/collections/${id}`, {
+      const res = await fetch(`${API_BASE}/admin/collections/${id}`, {
         method: 'DELETE',
         headers: { 'Authorization': `Bearer ${token}` }
       });
@@ -119,7 +120,7 @@ export default function Collections() {
     setLoading(true);
     try {
       await Promise.all(ids.map(id =>
-        fetch(`http://localhost:3000/api/admin/collections/${id}`, {
+        fetch(`${API_BASE}/admin/collections/${id}`, {
           method: 'DELETE',
           headers: { 'Authorization': `Bearer ${token}` }
         })

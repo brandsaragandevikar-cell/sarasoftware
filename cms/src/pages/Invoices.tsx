@@ -17,7 +17,7 @@ import type { ColumnDef } from '@tanstack/react-table';
 import { useAuthStore } from '../store/authStore';
 import { useSyncedBranches } from '../store/branchStore';
 import { getRolePermissionSpec } from '../config/rolePermissions';
-import { apiRequest, downloadAuthorizedPdf } from '../utils/api';
+import { apiRequest, downloadAuthorizedPdf, API_BASE } from '../utils/api';
 import {
   formatIndianPhone,
   INDIAN_MOBILE_ERROR,
@@ -186,7 +186,6 @@ const DEFAULT_BILLING_POLICY: EffectiveBillingPolicy = {
   allow_manual_rate_override: true,
 };
 
-const API_BASE = 'http://localhost:3000/api';
 
 export default function Invoices() {
   const { token, user } = useAuthStore();

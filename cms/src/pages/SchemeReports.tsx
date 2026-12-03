@@ -16,6 +16,7 @@ import {
 import { useAuthStore } from '../store/authStore';
 import { useSyncedBranches } from '../store/branchStore';
 import { formatIndianPhone } from '../utils/phone';
+import { API_BASE } from '../utils/api';
 
 interface ReportSummary {
   financialYear: string;
@@ -71,7 +72,6 @@ interface ReportSummary {
   }>;
 }
 
-const API_BASE = 'http://localhost:3000/api';
 
 function exportToCsv(filename: string, headers: string[], rows: Array<Array<string | number>>) {
   const escape = (val: string | number) => `"${String(val ?? '').replace(/"/g, '""')}"`;

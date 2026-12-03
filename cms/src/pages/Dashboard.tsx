@@ -18,6 +18,7 @@ import { useAuthStore } from '../store/authStore';
 import { useSyncedBranches } from '../store/branchStore';
 import { getRolePermissionSpec } from '../config/rolePermissions';
 import { formatIndianPhone } from '../utils/phone';
+import { API_BASE } from '../utils/api';
 
 interface StatCard {
   title: string;
@@ -47,10 +48,10 @@ export default function Dashboard() {
         const headers = { Authorization: `Bearer ${token}` };
         const [productsRes, categoriesRes, ratesRes] = await Promise.all([
           perms.canViewCatalog
-            ? fetch('http://localhost:3000/api/admin/products?limit=10000', { headers }).catch(() => null)
-            : fetch('http://localhost:3000/api/products?limit=10000').catch(() => null),
-          fetch('http://localhost:3000/api/categories').catch(() => null),
-          fetch('http://localhost:3000/api/rates').catch(() => null),
+            ? fetch(`${API_BASE}/admin/products?limit=10000`, { headers }).catch(() => null)
+            : fetch(`${API_BASE}/products?limit=10000`).catch(() => null),
+          fetch(`${API_BASE}/categories`).catch(() => null),
+          fetch(`${API_BASE}/rates`).catch(() => null),
         ]);
 
         const [products, categories, rates] = await Promise.all([

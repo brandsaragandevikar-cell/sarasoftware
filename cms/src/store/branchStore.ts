@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
 import { create } from 'zustand';
+import { API_BASE } from '../utils/api';
 
-const API_BASE = 'http://localhost:3000/api';
 const STALE_MS = 10_000;
 
 export interface BranchCounts {

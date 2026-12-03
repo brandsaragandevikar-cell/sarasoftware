@@ -22,6 +22,7 @@ import {
 } from '../utils/phone';
 import { DataTable } from '../components/DataTable/DataTable';
 import { SummaryCards } from '../components/DataTable/SummaryCards';
+import { API_BASE } from '../utils/api';
 
 interface AssignedBranchInfo {
   assignmentId: string;
@@ -81,7 +82,6 @@ interface StaffUser {
   temporaryPermissions?: TemporaryPermissionInfo[];
 }
 
-const API_BASE = 'http://localhost:3000/api';
 
 const ROLE_LABELS: Record<string, string> = {
   SUPER_ADMIN: 'Super Admin',
