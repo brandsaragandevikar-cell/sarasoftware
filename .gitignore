@@ -36,7 +36,7 @@ pnpm-debug.log*
 *.bak
 
 # Supabase CLI local state
-supabase/.temp/
+**/supabase/.temp/
 
 # Certificates, keys, and keystores
 *.pem
