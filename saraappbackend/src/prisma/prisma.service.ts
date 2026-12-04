@@ -1,16 +1,16 @@
 import { Injectable, OnModuleInit, OnModuleDestroy, Logger } from '@nestjs/common';
 import { PrismaClient } from '@prisma/client';
-import { loadBackendEnv } from '../config/load-env';
+import service from '../composer/service';
 
 @Injectable()
 export class PrismaService extends PrismaClient implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger(PrismaService.name);
 
   constructor() {
-    if (!process.env.DATABASE_URL) {
-      loadBackendEnv();
-    }
-    super();
+    // On Compute the connection arrives from the service declaration's
+    // `postgres(...)` dependency; nothing reads DATABASE_URL.
+    const { db } = service.load();
+    super({ datasources: { db: { url: db.url } } });
   }
 
   async onModuleInit() {
