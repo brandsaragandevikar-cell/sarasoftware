@@ -6,6 +6,13 @@ import type { ColumnDef } from '@tanstack/react-table';
 import { DataTable } from '../components/DataTable/DataTable';
 import { SummaryCards } from '../components/DataTable/SummaryCards';
 import { API_BASE } from '../utils/api';
+import {
+  GOLD_DERIVED_DEFAULTS,
+  PURITY_LABELS,
+  rateKey,
+  roundGoldRate,
+  sortRates,
+} from '../utils/liveRates';
 
 
 interface MetalRate {
@@ -21,6 +28,7 @@ interface LiveRatesTableMeta {
   edits: Record<string, { rate: string | number }>;
   setEdits: React.Dispatch<React.SetStateAction<Record<string, { rate: string | number }>>>;
   handleUpdate: (id: string) => Promise<void>;
+  handleRateChange: (rate: MetalRate, value: string) => void;
 }
 
 export default function LiveRates() {
@@ -32,6 +40,53 @@ export default function LiveRates() {
 
   // Track edits locally (allow string for continuous typing)
   const [edits, setEdits] = useState<Record<string, { rate: string | number }>>({});
+  // Gold fineness % from Purity Master (falls back to hallmark defaults)
+  const [goldFineness, setGoldFineness] = useState<Record<string, number>>(GOLD_DERIVED_DEFAULTS);
+
+  useEffect(() => {
+    if (!token) return;
+    let cancelled = false;
+    fetch(`${API_BASE}/masters/purities`, { headers: { Authorization: `Bearer ${token}` } })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((body: { data?: { material: string; purity: string; fineness_pct: number; status?: string }[] } | null) => {
+        if (cancelled || !body?.data) return;
+        const next = { ...GOLD_DERIVED_DEFAULTS };
+        for (const p of body.data) {
+          const purity = p.purity.toUpperCase();
+          if (p.material.toUpperCase() === 'GOLD' && purity in next && p.fineness_pct > 0) {
+            next[purity] = p.fineness_pct;
+          }
+        }
+        setGoldFineness(next);
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [token]);
+
+  /**
+   * Editing GOLD 24K recalculates 22K/20K/18K/14K/9K (each can still be edited afterwards).
+   * Editing any other rate changes only that rate.
+   */
+  const handleRateChange = useCallback(
+    (rate: MetalRate, value: string) => {
+      setEdits((prev) => {
+        const next = { ...prev, [rate.id]: { rate: value } };
+        if (rateKey(rate) !== 'GOLD|24K') return next;
+        const base = parseFloat(value);
+        if (Number.isNaN(base) || base <= 0) return next;
+        for (const r of rates) {
+          if (r.material.toUpperCase() !== 'GOLD') continue;
+          const pct = goldFineness[r.purity.toUpperCase()];
+          if (pct === undefined) continue;
+          next[r.id] = { rate: roundGoldRate((base * pct) / 100) };
+        }
+        return next;
+      });
+    },
+    [rates, goldFineness],
+  );
 
   const fetchRates = useCallback(async () => {
     setLoading(true);
@@ -40,7 +95,7 @@ export default function LiveRates() {
       const res = await fetch(`${API_BASE}/rates`);
       if (!res.ok) throw new Error('Failed to fetch rates');
       const data = await res.json();
-      setRates(data.data || data);
+      setRates(sortRates(data.data || data));
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'Failed to fetch rates');
     } finally {
@@ -160,7 +215,7 @@ export default function LiveRates() {
               {row.original.material}
             </p>
             <div className="inline-flex items-center px-2 py-0.5 mt-1 rounded text-xs font-medium bg-white/10 text-gray-300">
-              {row.original.purity}
+              {PURITY_LABELS[rateKey(row.original)] ?? row.original.purity}
             </div>
           </div>
         ),
@@ -196,9 +251,7 @@ export default function LiveRates() {
                   type="number"
                   aria-label={`${row.original.material} ${row.original.purity} rate`}
                   value={displayVal}
-                  onChange={(e) =>
-                    meta?.setEdits((prev) => ({ ...prev, [id]: { rate: e.target.value } }))
-                  }
+                  onChange={(e) => meta?.handleRateChange(row.original, e.target.value)}
                   className="w-32 bg-[#0a0a0a] border border-white/10 rounded-lg pl-8 pr-3 py-2 text-[14px] text-white focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 outline-none transition"
                 />
               </div>
@@ -310,7 +363,7 @@ export default function LiveRates() {
           data={rates}
           columns={columns}
           tableName="LiveRates"
-          meta={{ edits, setEdits, handleUpdate }}
+          meta={{ edits, setEdits, handleUpdate, handleRateChange }}
         />
       )}
     </div>

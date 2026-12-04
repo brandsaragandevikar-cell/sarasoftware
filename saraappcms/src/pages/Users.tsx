@@ -23,6 +23,7 @@ import {
 import { DataTable } from '../components/DataTable/DataTable';
 import { SummaryCards } from '../components/DataTable/SummaryCards';
 import { API_BASE } from '../utils/api';
+import { PasswordInput } from '../components/PasswordInput';
 
 interface AssignedBranchInfo {
   assignmentId: string;
@@ -899,8 +900,7 @@ export default function Users() {
                     <label className="block text-xs font-bold text-gray-400 uppercase mb-1">
                       {editingUser ? 'New Password (Optional)' : 'Password * (min 6 chars)'}
                     </label>
-                    <input
-                      type="password"
+                    <PasswordInput
                       autoComplete="new-password"
                       required={!editingUser}
                       minLength={6}

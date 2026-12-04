@@ -276,11 +276,14 @@ async function main() {
   const purities = [
     { material: 'GOLD', purity: '24K', fineness_pct: 99.9, display_order: 1 },
     { material: 'GOLD', purity: '22K', fineness_pct: 91.6, display_order: 2 },
-    { material: 'GOLD', purity: '18K', fineness_pct: 75.0, display_order: 3 },
-    { material: 'GOLD', purity: '14K', fineness_pct: 58.5, display_order: 4 },
-    { material: 'SILVER', purity: '92.5', fineness_pct: 92.5, display_order: 5 },
-    { material: 'PLATINUM', purity: '950', fineness_pct: 95.0, display_order: 6 },
-    { material: 'DIAMOND', purity: 'VVS-EF', fineness_pct: 100, display_order: 7 },
+    { material: 'GOLD', purity: '20K', fineness_pct: 83.3, display_order: 3 },
+    { material: 'GOLD', purity: '18K', fineness_pct: 75.0, display_order: 4 },
+    { material: 'GOLD', purity: '14K', fineness_pct: 58.5, display_order: 5 },
+    { material: 'GOLD', purity: '9K', fineness_pct: 37.5, display_order: 6 },
+    { material: 'SILVER', purity: '999', fineness_pct: 99.9, display_order: 7 },
+    { material: 'SILVER', purity: '92.5', fineness_pct: 92.5, display_order: 8 },
+    { material: 'PLATINUM', purity: '950', fineness_pct: 95.0, display_order: 9 },
+    { material: 'DIAMOND', purity: 'VVS-EF', fineness_pct: 100, display_order: 10 },
   ];
   for (const p of purities) {
     await prisma.purityMaster.upsert({

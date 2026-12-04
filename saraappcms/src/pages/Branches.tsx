@@ -24,6 +24,7 @@ import type { ColumnDef } from '@tanstack/react-table';
 import { DataTable } from '../components/DataTable/DataTable';
 import { SummaryCards } from '../components/DataTable/SummaryCards';
 import { API_BASE } from '../utils/api';
+import { PasswordInput } from '../components/PasswordInput';
 
 interface BranchStaffMember {
   assignmentId: string;
@@ -981,8 +982,7 @@ export default function Branches() {
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-bold text-gray-400 uppercase mb-1">Password *</label>
-                  <input
-                    type="password"
+                  <PasswordInput
                     required
                     minLength={6}
                     value={newStaffForm.password}

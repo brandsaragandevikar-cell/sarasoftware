@@ -4,6 +4,7 @@ import { ROLE_PERMISSION_LIST, type RolePermissionSpec } from '../config/rolePer
 import { normalizeIndianPhone } from '../utils/phone';
 import { Lock, Mail, Loader2, AlertCircle, ShieldCheck } from 'lucide-react';
 import { API_BASE } from '../utils/api';
+import { PasswordInput } from '../components/PasswordInput';
 
 
 export default function Login() {
@@ -101,7 +102,7 @@ export default function Login() {
                 required
                 value={identifier}
                 onChange={(e) => setIdentifier(e.target.value)}
-                className="w-full h-10 bg-[#0a0a0a] border border-white/10 rounded-lg pl-9 pr-3 text-[14px] text-white focus:outline-none focus:border-indigo-500 transition-colors placeholder-gray-500"
+                className="w-full h-10 bg-[#0a0a0a] border border-white/10 rounded-lg pl-9 text-[14px] text-white focus:outline-none focus:border-indigo-500 transition-colors placeholder-gray-500"
                 placeholder="+91 98980 45120 or admin@sara.com"
               />
             </div>
@@ -115,12 +116,11 @@ export default function Login() {
               <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
                 <Lock className="h-4 w-4 text-gray-500" />
               </div>
-              <input
-                type="password"
+              <PasswordInput
                 required
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                className="w-full h-10 bg-[#0a0a0a] border border-white/10 rounded-lg pl-9 pr-3 text-[14px] text-white focus:outline-none focus:border-indigo-500 transition-colors placeholder-gray-500"
+                className="w-full h-10 bg-[#0a0a0a] border border-white/10 rounded-lg pl-9 text-[14px] text-white focus:outline-none focus:border-indigo-500 transition-colors placeholder-gray-500"
                 placeholder="••••••••"
               />
             </div>
