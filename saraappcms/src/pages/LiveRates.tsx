@@ -7,7 +7,10 @@ import { DataTable } from '../components/DataTable/DataTable';
 import { SummaryCards } from '../components/DataTable/SummaryCards';
 import { API_BASE } from '../utils/api';
 import {
+  DEFAULT_GST_RATE,
   GOLD_DERIVED_DEFAULTS,
+  addGst,
+  removeGst,
   PURITY_LABELS,
   rateKey,
   roundGoldRate,
@@ -42,6 +45,27 @@ export default function LiveRates() {
   const [edits, setEdits] = useState<Record<string, { rate: string | number }>>({});
   // Gold fineness % from Purity Master (falls back to hallmark defaults)
   const [goldFineness, setGoldFineness] = useState<Record<string, number>>(GOLD_DERIVED_DEFAULTS);
+  // GST % from global Billing Config (falls back to 3%)
+  const [gstRate, setGstRate] = useState<number>(DEFAULT_GST_RATE);
+  // "24K rate incl. GST" helper box (what the shop quotes); stored rates are always excl. GST
+  const [gold24Inclusive, setGold24Inclusive] = useState('');
+
+  useEffect(() => {
+    if (!token) return;
+    let cancelled = false;
+    fetch(`${API_BASE}/masters/billing-config`, { headers: { Authorization: `Bearer ${token}` } })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((body: { data?: { branch_id: string | null; default_gst_rate?: number }[] } | null) => {
+        const global = body?.data?.find((c) => c.branch_id === null);
+        if (!cancelled && global?.default_gst_rate && global.default_gst_rate > 0) {
+          setGstRate(global.default_gst_rate);
+        }
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [token]);
 
   useEffect(() => {
     if (!token) return;
@@ -69,23 +93,48 @@ export default function LiveRates() {
    * Editing GOLD 24K recalculates 22K/20K/18K/14K/9K (each can still be edited afterwards).
    * Editing any other rate changes only that rate.
    */
-  const handleRateChange = useCallback(
-    (rate: MetalRate, value: string) => {
-      setEdits((prev) => {
-        const next = { ...prev, [rate.id]: { rate: value } };
-        if (rateKey(rate) !== 'GOLD|24K') return next;
-        const base = parseFloat(value);
-        if (Number.isNaN(base) || base <= 0) return next;
-        for (const r of rates) {
-          if (r.material.toUpperCase() !== 'GOLD') continue;
-          const pct = goldFineness[r.purity.toUpperCase()];
-          if (pct === undefined) continue;
-          next[r.id] = { rate: roundGoldRate((base * pct) / 100) };
-        }
-        return next;
-      });
+  /** Fill 22K/20K/18K/14K/9K edits from a 24K rate (excl. GST). */
+  const applyGoldDerivation = useCallback(
+    (next: Record<string, { rate: string | number }>, base24k: number) => {
+      for (const r of rates) {
+        if (r.material.toUpperCase() !== 'GOLD') continue;
+        const pct = goldFineness[r.purity.toUpperCase()];
+        if (pct === undefined) continue;
+        next[r.id] = { rate: roundGoldRate((base24k * pct) / 100) };
+      }
+      return next;
     },
     [rates, goldFineness],
+  );
+
+  const handleRateChange = useCallback(
+    (rate: MetalRate, value: string) => {
+      const isGold24 = rateKey(rate) === 'GOLD|24K';
+      if (isGold24) setGold24Inclusive('');
+      setEdits((prev) => {
+        const next = { ...prev, [rate.id]: { rate: value } };
+        if (!isGold24) return next;
+        const base = parseFloat(value);
+        if (Number.isNaN(base) || base <= 0) return next;
+        return applyGoldDerivation(next, base);
+      });
+    },
+    [applyGoldDerivation],
+  );
+
+  const gold24Rate = useMemo(() => rates.find((r) => rateKey(r) === 'GOLD|24K'), [rates]);
+
+  /** Typing the GST-inclusive 24K price stores 24K excl. GST (rounded) and derives the other purities from it. */
+  const handleGold24InclusiveChange = useCallback(
+    (value: string) => {
+      setGold24Inclusive(value);
+      if (!gold24Rate) return;
+      const inclusive = parseFloat(value);
+      if (Number.isNaN(inclusive) || inclusive <= 0) return;
+      const base = removeGst(inclusive, gstRate);
+      setEdits((prev) => applyGoldDerivation({ ...prev, [gold24Rate.id]: { rate: base } }, base));
+    },
+    [gold24Rate, gstRate, applyGoldDerivation],
   );
 
   const fetchRates = useCallback(async () => {
@@ -197,6 +246,7 @@ export default function LiveRates() {
 
       alert('All rates updated successfully!');
       setEdits({});
+      setGold24Inclusive('');
       await fetchRates();
     } catch (err: unknown) {
       alert(`Error updating rates: ${err instanceof Error ? err.message : 'Update failed'}`);
@@ -222,7 +272,7 @@ export default function LiveRates() {
       },
       {
         accessorKey: 'rate',
-        header: 'Rate / Unit',
+        header: 'Rate / Unit (excl. GST)',
         cell: ({ row, table }) => {
           const id = row.original.id;
           const unitLabel = row.original.unit || 'GM';
@@ -344,6 +394,35 @@ export default function LiveRates() {
         <div className="bg-amber-500/10 border border-amber-500/20 p-4 rounded-xl mb-6 text-amber-300 text-[14px]">
           Read-only view: Only Super Admin, Price Manager, or Branch Manager can modify live bullion
           rates.
+        </div>
+      )}
+
+      {canEditRates && gold24Rate && (
+        <div className="bg-[#111] border border-amber-500/20 rounded-xl p-5 mb-6">
+          <label htmlFor="gold24-incl-gst" className="block text-[14px] font-semibold text-amber-300 mb-1">
+            Gold 24K rate (incl. {gstRate}% GST)
+          </label>
+          <p className="text-gray-400 text-[13px] mb-3">
+            Type today's 24K price with GST. It is saved without GST, and 22K, 20K, 18K, 14K and 9K are
+            calculated from it. GST is added once, on the bill.
+          </p>
+          <div className="flex flex-wrap items-center gap-4">
+            <div className="relative">
+              <span className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 text-[14px]">₹</span>
+              <input
+                id="gold24-incl-gst"
+                type="number"
+                value={gold24Inclusive}
+                onChange={(e) => handleGold24InclusiveChange(e.target.value)}
+                placeholder={String(addGst(gold24Rate.rate, gstRate))}
+                className="w-40 bg-[#0a0a0a] border border-white/10 rounded-lg pl-8 pr-3 py-2 text-[14px] text-white focus:border-amber-500 focus:ring-1 focus:ring-amber-500 outline-none transition"
+              />
+            </div>
+            <span className="text-gray-400 text-[13px]">
+              Saved now: ₹{Number(gold24Rate.rate).toLocaleString('en-IN')} excl. GST = ₹
+              {addGst(gold24Rate.rate, gstRate).toLocaleString('en-IN')} incl. GST
+            </span>
+          </div>
         </div>
       )}
 

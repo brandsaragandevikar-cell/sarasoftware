@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { GOLD_DERIVED_DEFAULTS, roundGoldRate, sortRates } from '../src/utils/liveRates.ts';
+import { GOLD_DERIVED_DEFAULTS, addGst, removeGst, roundGoldRate, sortRates } from '../src/utils/liveRates.ts';
 
 describe('roundGoldRate', () => {
   it('rounds down when the last digit is 0-2', () => {
@@ -38,5 +38,19 @@ describe('sortRates', () => {
       sortRates(input).map((r) => `${r.material} ${r.purity}`),
       ['GOLD 24K', 'GOLD 22K', 'GOLD 20K', 'GOLD 18K', 'GOLD 14K', 'GOLD 9K', 'SILVER 999', 'SILVER 92.5', 'PLATINUM 950', 'DIAMOND VVS-EF'],
     );
+  });
+});
+
+describe('GST handling for 24K', () => {
+  it('removes 3% GST and rounds with the gold rule', () => {
+    // 131500 / 1.03 = 127669.90 -> 127670
+    assert.equal(removeGst(131500, 3), 127670);
+  });
+  it('derives 22K from the rounded 24K excl. GST', () => {
+    // 127670 x 91.6% = 116945.72 -> 116950
+    assert.equal(roundGoldRate((removeGst(131500, 3) * GOLD_DERIVED_DEFAULTS['22K']) / 100), 116950);
+  });
+  it('adds GST for display', () => {
+    assert.equal(addGst(127670, 3), 131500);
   });
 });

@@ -45,3 +45,13 @@ export const roundGoldRate = (value: number) => {
   const lastDigit = whole % 10;
   return lastDigit <= 2 ? whole - lastDigit : whole - lastDigit + 10;
 };
+
+/** Default GST % on jewellery (overridden by Billing Config when available). */
+export const DEFAULT_GST_RATE = 3;
+
+/** Remove GST from a GST-inclusive rate and round with the gold rule. e.g. 131500 @ 3% -> 127670. */
+export const removeGst = (inclusiveRate: number, gstRatePct: number) =>
+  roundGoldRate(inclusiveRate / (1 + gstRatePct / 100));
+
+/** Add GST to a rate (for display only), rounded to the nearest rupee. */
+export const addGst = (rate: number, gstRatePct: number) => Math.round(rate * (1 + gstRatePct / 100));

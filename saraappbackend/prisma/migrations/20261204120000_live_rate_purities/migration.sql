@@ -27,7 +27,12 @@ WITH creator AS (
   SELECT material, purity, rate, unit FROM "MetalRate"
   WHERE is_active = true AND ((material = 'GOLD' AND purity = '24K') OR (material = 'SILVER' AND purity = '92.5'))
 ), wanted AS (
-  SELECT 'GOLD' AS material, v.purity, b.unit, b.rate * v.factor AS raw
+  -- The stored 24K rate includes 3% GST; other purities are excl. GST, so derive from
+  -- 24K / 1.03 rounded with the gold rule, then apply fineness.
+  SELECT 'GOLD' AS material, v.purity, b.unit,
+         (CASE WHEN floor(b.rate / 1.03 + 0.000001)::bigint % 10 <= 2
+               THEN floor(b.rate / 1.03 + 0.000001) - floor(b.rate / 1.03 + 0.000001)::bigint % 10
+               ELSE floor(b.rate / 1.03 + 0.000001) - floor(b.rate / 1.03 + 0.000001)::bigint % 10 + 10 END) * v.factor AS raw
   FROM base b JOIN (VALUES ('20K', 0.833), ('14K', 0.585), ('9K', 0.375)) AS v(purity, factor) ON true
   WHERE b.material = 'GOLD'
   UNION ALL
@@ -35,8 +40,8 @@ WITH creator AS (
 )
 INSERT INTO "MetalRate" (id, material, purity, rate, unit, currency, effective_from, is_active, created_by, created_at)
 SELECT gen_random_uuid()::text, w.material, w.purity,
-       CASE WHEN floor(w.raw)::bigint % 10 <= 2 THEN floor(w.raw) - floor(w.raw)::bigint % 10
-            ELSE floor(w.raw) - floor(w.raw)::bigint % 10 + 10 END,
+       CASE WHEN floor(w.raw + 0.000001)::bigint % 10 <= 2 THEN floor(w.raw + 0.000001) - floor(w.raw + 0.000001)::bigint % 10
+            ELSE floor(w.raw + 0.000001) - floor(w.raw + 0.000001)::bigint % 10 + 10 END,
        w.unit, 'INR', now(), true, c.id, now()
 FROM wanted w CROSS JOIN creator c
 WHERE NOT EXISTS (
