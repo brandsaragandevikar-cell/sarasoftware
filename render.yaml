@@ -15,7 +15,7 @@ services:
     region: singapore
     rootDir: saraappbackend
     buildCommand: npm ci --include=dev && npm run build
-    startCommand: npx prisma migrate deploy && node dist/main
+    startCommand: npx prisma migrate deploy && if [ "$RUN_SEED" = "true" ]; then npx --yes tsx prisma/seed.ts || echo "SEED FAILED"; fi && node dist/main
     healthCheckPath: /api/docs
     envVars:
       - key: NODE_VERSION
@@ -44,6 +44,8 @@ services:
         value: sandbox
       - key: SARACRM_MODE
         value: sandbox
+      - key: SEED_ADMIN_PASSWORD
+        sync: false
 
   # CMS / admin panel (Vite static build)
   - type: web

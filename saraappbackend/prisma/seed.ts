@@ -16,7 +16,10 @@ async function main() {
   console.log('🌱 Starting database seed...');
 
   // 1. Create or upsert Super Admin user
-  const adminPasswordHash = await bcrypt.hash('admin123', 10);
+  // Production: password comes from SEED_ADMIN_PASSWORD. Local dev falls back to 'admin123'.
+  const seedPassword = process.env.SEED_ADMIN_PASSWORD || (process.env.NODE_ENV === 'production' ? '' : 'admin123');
+  if (!seedPassword) throw new Error('SEED_ADMIN_PASSWORD must be set to seed users in production');
+  const adminPasswordHash = await bcrypt.hash(seedPassword, 10);
   const adminUser = await prisma.user.upsert({
     where: { email: 'admin@sara.com' },
     update: {
