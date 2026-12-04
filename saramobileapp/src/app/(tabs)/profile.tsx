@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useCallback, useState } from 'react';
 import {
   View,
   Text,
@@ -10,7 +10,7 @@ import {
   Linking,
   Alert,
 } from 'react-native';
-import { useRouter } from 'expo-router';
+import { useFocusEffect, useRouter } from 'expo-router';
 import {
   User,
   Phone,
@@ -34,6 +34,7 @@ import {
   RotateCcw,
   CreditCard,
   Building2,
+  BookOpen,
 } from 'lucide-react-native';
 import { Colors, FontFamily } from '../../theme/colors';
 import { Header } from '../../components/Header';
@@ -41,6 +42,8 @@ import { useAuthStore, UserProfile } from '../../store/useAuthStore';
 import { formatIndianPhone, INDIAN_MOBILE_ERROR, isValidIndianMobile, normalizeIndianPhone } from '../../utils/phone';
 import { useFavouritesStore } from '../../store/useFavouritesStore';
 import { DateSelectModal } from '../../components/DateSelectModal';
+import { schemesApi, type SchemeSummary } from '../../services/schemesApi';
+import { pickFeaturedScheme } from '../../utils/passbook';
 import {
   formatDisplayDate,
   validateCustomerForm,
@@ -51,6 +54,29 @@ export default function YouProfileScreen() {
   const router = useRouter();
   const { user, isAuthenticated, updateProfile, logout, lockApp, resetAccount } = useAuthStore();
   const favourites = useFavouritesStore((s) => s.favourites);
+
+  // Suvarna Samruddhi enrolment: show the Passbook card instead of Gold SIP when enrolled
+  const [featuredScheme, setFeaturedScheme] = useState<SchemeSummary | null>(null);
+  useFocusEffect(
+    useCallback(() => {
+      if (!isAuthenticated) {
+        setFeaturedScheme(null);
+        return;
+      }
+      let cancelled = false;
+      schemesApi
+        .getMySchemes()
+        .then((list) => {
+          if (!cancelled) setFeaturedScheme(pickFeaturedScheme(list));
+        })
+        .catch(() => {
+          if (!cancelled) setFeaturedScheme(null);
+        });
+      return () => {
+        cancelled = true;
+      };
+    }, [isAuthenticated]),
+  );
 
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
   const [activeDatePicker, setActiveDatePicker] = useState<'dob' | 'anniversary' | null>(null);
@@ -399,22 +425,44 @@ export default function YouProfileScreen() {
             <Text style={styles.statLabel}>Saved Wishlist</Text>
           </TouchableOpacity>
 
-          <TouchableOpacity
-            style={styles.statCard}
-            onPress={() => router.push('/gold-sip' as any)}
-            activeOpacity={0.82}
-          >
-            <View
-              style={[
-                styles.statIconWrap,
-                { backgroundColor: Colors.secondaryMuted },
-              ]}
+          {featuredScheme ? (
+            <TouchableOpacity
+              style={styles.statCard}
+              onPress={() =>
+                router.push({ pathname: '/passbook', params: { schemeId: featuredScheme.id } } as any)
+              }
+              activeOpacity={0.82}
+              accessibilityLabel={`Passbook, ${featuredScheme.totalInstallmentsPaid} of 10 installments paid`}
             >
-              <Coins size={18} color={Colors.goldDark} />
-            </View>
-            <Text style={styles.statNumber}>Gold SIP</Text>
-            <Text style={styles.statLabel}>Monthly Savings</Text>
-          </TouchableOpacity>
+              <View
+                style={[
+                  styles.statIconWrap,
+                  { backgroundColor: Colors.secondaryMuted },
+                ]}
+              >
+                <BookOpen size={18} color={Colors.goldDark} />
+              </View>
+              <Text style={styles.statNumber}>Passbook</Text>
+              <Text style={styles.statLabel}>{featuredScheme.totalInstallmentsPaid}/10 paid</Text>
+            </TouchableOpacity>
+          ) : (
+            <TouchableOpacity
+              style={styles.statCard}
+              onPress={() => router.push('/gold-sip' as any)}
+              activeOpacity={0.82}
+            >
+              <View
+                style={[
+                  styles.statIconWrap,
+                  { backgroundColor: Colors.secondaryMuted },
+                ]}
+              >
+                <Coins size={18} color={Colors.goldDark} />
+              </View>
+              <Text style={styles.statNumber}>Gold SIP</Text>
+              <Text style={styles.statLabel}>Monthly Savings</Text>
+            </TouchableOpacity>
+          )}
 
           <TouchableOpacity
             style={styles.statCard}

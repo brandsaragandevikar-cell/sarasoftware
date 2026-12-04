@@ -89,7 +89,8 @@ export class SchemePaymentsController {
   }
 
   @Get('receipt/:receiptNumber')
-  @ApiOperation({ summary: 'Get full receipt details by receipt number' })
+  @Roles(Role.CASHIER, Role.MANAGER, Role.ADMIN, Role.SUPER_ADMIN)
+  @ApiOperation({ summary: 'Get full receipt details by receipt number (staff only)' })
   async getReceipt(@Param('receiptNumber') receiptNumber: string) {
     return this.schemePaymentsService.getReceipt(receiptNumber);
   }

@@ -13,7 +13,8 @@ function formatDate(d: Date | string | null | undefined): string {
   if (!d) return '-';
   const dt = new Date(d);
   if (Number.isNaN(dt.getTime())) return '-';
-  return dt.toISOString().slice(0, 10);
+  // Business dates are in India time (servers run on UTC); en-CA gives YYYY-MM-DD
+  return dt.toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
 }
 
 export interface StatementPdfPayload {
@@ -128,6 +129,13 @@ export function buildSchemeStatementPdf(data: StatementPdfPayload): Buffer {
   lines.push({ text: '', size: 8 });
   lines.push({ text: '* Verified backend statement generated from Sara Jewellers ledger.', size: 8 });
 
+  return renderTextPdf(lines);
+}
+
+export type PdfLine = { text: string; bold?: boolean; size?: number };
+
+/** Render simple text lines into a paginated A4 PDF (Helvetica / Helvetica-Bold). */
+export function renderTextPdf(lines: PdfLine[]): Buffer {
   // Paginate lines (max ~48 lines per A4 page)
   const linesPerPage = 48;
   const pages: Array<typeof lines> = [];
@@ -186,4 +194,52 @@ export function buildSchemeStatementPdf(data: StatementPdfPayload): Buffer {
   pdf += `trailer\n<< /Size ${nextObjId} /Root 1 0 R >>\nstartxref\n${xrefStart}\n%%EOF\n`;
 
   return Buffer.from(pdf, 'utf8');
+}
+
+export interface ReceiptPdfPayload {
+  receiptNumber: string;
+  paidAt: Date | string;
+  schemeNumber: string;
+  schemeName: string;
+  installmentNumber: number;
+  totalInstallments: number;
+  amount: number;
+  goldRatePer10Gm: number;
+  goldWeightCreditedGm: number;
+  totalGoldAccumulatedGm: number;
+  paymentMode: string;
+  transactionReference?: string | null;
+  branchName: string;
+  customerName: string;
+  customerPhone: string;
+  receivedBy?: string | null;
+}
+
+/** Single-installment payment receipt for Sara Suvarna Samruddhi. */
+export function buildSchemeReceiptPdf(data: ReceiptPdfPayload): Buffer {
+  const rule = '--------------------------------------------------------------------------------';
+  const inr = (n: number) => `INR ${Math.round(n).toLocaleString('en-IN')}`;
+  const lines: PdfLine[] = [
+    { text: 'SARA GANDEVIKAR JEWELLERS PVT. LTD.', bold: true, size: 14 },
+    { text: `${data.schemeName} - Installment Payment Receipt`, bold: true, size: 11 },
+    { text: rule, size: 9 },
+    { text: `Receipt No: ${data.receiptNumber}`, bold: true, size: 11 },
+    { text: `Payment Date: ${formatDate(data.paidAt)}`, size: 10 },
+    { text: `Branch: ${data.branchName}`, size: 10 },
+    { text: rule, size: 9 },
+    { text: `Customer: ${data.customerName}`, size: 10 },
+    { text: `Mobile: ${data.customerPhone}`, size: 10 },
+    { text: `Scheme No: ${data.schemeNumber}`, size: 10 },
+    { text: rule, size: 9 },
+    { text: `Installment: ${data.installmentNumber} of ${data.totalInstallments}`, bold: true, size: 11 },
+    { text: `Amount Paid: ${inr(data.amount)}`, bold: true, size: 11 },
+    { text: `Payment Mode: ${data.paymentMode}${data.transactionReference ? `   |   Ref: ${data.transactionReference}` : ''}`, size: 10 },
+    { text: `22K Gold Rate: ${inr(data.goldRatePer10Gm)} / 10 gm`, size: 10 },
+    { text: `Gold Credited (this installment): ${data.goldWeightCreditedGm.toFixed(3)} gm`, size: 10 },
+    { text: `Total Gold Accumulated: ${data.totalGoldAccumulatedGm.toFixed(3)} gm`, size: 10 },
+    { text: rule, size: 9 },
+  ];
+  if (data.receivedBy) lines.push({ text: `Received By: ${data.receivedBy}`, size: 9 });
+  lines.push({ text: '* Computer-generated receipt from the Sara Jewellers ledger. No signature required.', size: 8 });
+  return renderTextPdf(lines);
 }

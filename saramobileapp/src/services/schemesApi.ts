@@ -1,4 +1,4 @@
-import { Platform } from 'react-native';
+import { Linking, Platform } from 'react-native';
 import { api, BACKEND_URL } from './api';
 
 export interface BranchItem {
@@ -81,6 +81,20 @@ export interface InstallmentRecord {
   paymentMode: string | null;
   cashierName: string | null;
   transactionRef: string | null;
+  /** Payment window for this installment (from the backend schedule; India time) */
+  windowStartDate?: string;
+  dueDate?: string;
+  graceEndDate?: string;
+  displayStatus?: 'PAID' | 'DUE' | 'GRACE' | 'OVERDUE' | 'UPCOMING' | 'CANCELLED';
+}
+
+/** Row 11 of the passbook: the showroom-paid maturity benefit. */
+export interface MaturityBenefitInfo {
+  installmentNumber: number;
+  percentage: number;
+  amount: number;
+  creditDate: string;
+  status: 'CREDITED' | 'EXPECTED' | 'FORFEITED';
 }
 
 export interface PaymentAttemptRecord {
@@ -134,6 +148,7 @@ export interface SchemePassbook {
   maturityDate: string | null;
   upcomingPayment: UpcomingPaymentInfo | null;
   installments: InstallmentRecord[];
+  maturityBenefit?: MaturityBenefitInfo;
   paymentAttempts: PaymentAttemptRecord[];
 }
 
@@ -218,6 +233,24 @@ export const schemesApi = {
   }) {
     const res = await api.post('/scheme-payments/record-failure', data);
     return res.data;
+  },
+
+  /**
+   * Download one installment receipt as PDF. The backend returns a short-lived signed link,
+   * which is opened in the phone's browser (it saves the PDF) or a new tab on web.
+   */
+  async downloadReceiptPdf(schemeId: string, receiptNumber: string): Promise<void> {
+    const res = await api.post(
+      `/schemes/${schemeId}/receipts/${encodeURIComponent(receiptNumber)}/download-link`,
+    );
+    const link = res.data?.data as { url?: string; path?: string } | undefined;
+    if (!link?.path && !link?.url) throw new Error('Receipt link not available');
+    const url = link.url && /^https?:\/\//.test(link.url) ? link.url : `${BACKEND_URL}${link.path}`;
+    if (Platform.OS === 'web') {
+      window.open(url, '_blank', 'noopener');
+      return;
+    }
+    await Linking.openURL(url);
   },
 
   async downloadStatementPdf(schemeId: string, schemeNumber: string): Promise<{ downloaded: boolean; byteLength?: number; message?: string }> {

@@ -150,6 +150,13 @@ export default function RootLayout() {
               }}
             />
             <Stack.Screen
+              name="passbook"
+              options={{
+                title: 'My Passbook',
+                headerBackTitle: 'Back',
+              }}
+            />
+            <Stack.Screen
               name="gold-sip"
               options={{
                 title: 'Gold SIP',

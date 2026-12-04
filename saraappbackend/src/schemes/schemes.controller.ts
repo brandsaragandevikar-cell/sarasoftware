@@ -91,6 +91,16 @@ export class SchemesController {
     return this.schemesService.getSchemeStatement(id, req.user.userId, req.user.role);
   }
 
+  @Post(':id/receipts/:receiptNumber/download-link')
+  @ApiOperation({ summary: 'Get a short-lived signed link to download one installment receipt PDF' })
+  async createReceiptDownloadLink(
+    @Request() req: any,
+    @Param('id') id: string,
+    @Param('receiptNumber') receiptNumber: string,
+  ) {
+    return this.schemesService.createReceiptDownloadLink(id, receiptNumber, req.user.userId, req.user.role);
+  }
+
   @Get(':id/statement/pdf')
   @ApiOperation({ summary: 'Download verified complete PDF statement' })
   async downloadStatementPdf(@Request() req: any, @Param('id') id: string, @Res() res: Response) {

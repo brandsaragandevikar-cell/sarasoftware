@@ -12,7 +12,9 @@ import {
   UpdateSchemeConfigDto,
 } from './dto/create-scheme.dto';
 import { SchemeOpeningSource, SchemeStatus, Role, Status, RegistrationSource } from '@prisma/client';
-import { buildSchemeStatementPdf } from './pdf-statement.util';
+import { buildSchemeReceiptPdf, buildSchemeStatementPdf } from './pdf-statement.util';
+import { buildInstallmentSchedule } from './passbook-schedule.util';
+import { createReceiptSignature, verifyReceiptSignature } from './receipt-link.util';
 import {
   getPhoneLookupVariants,
   INVALID_MOBILE_MESSAGE,
@@ -737,10 +739,32 @@ export class SchemesService {
       .filter((p) => p.payment_status === 'SUCCESSFUL')
       .forEach((p) => paymentsMap.set(p.installment_number, p));
 
+    // Due-date schedule (1st-10th of each month, grace to 15th) and 11th-month benefit date
+    const schedule = buildInstallmentSchedule({
+      totalInstallments: totalTenure,
+      dueDayStart: scheme.scheme_type.due_day_start || 1,
+      dueDayEnd: scheme.scheme_type.due_day_end || 10,
+      graceDayEnd: scheme.scheme_type.grace_day_end || 15,
+      firstPaidAt: paymentsMap.get(1)?.paid_at ?? null,
+      nextDueDate: scheme.next_due_date,
+      startDate: scheme.start_date,
+      paidInstallments: new Set<number>(paymentsMap.keys()),
+      isCancelled,
+      now: new Date(),
+    });
+
     for (let i = 1; i <= totalTenure; i++) {
       const payment = paymentsMap.get(i);
+      const due = schedule.entries[i - 1];
+      const dueInfo = {
+        windowStartDate: due.windowStartDate,
+        dueDate: due.dueDate,
+        graceEndDate: due.graceEndDate,
+        displayStatus: due.displayStatus,
+      };
       if (payment) {
         installments.push({
+          ...dueInfo,
           installmentNumber: i,
           status: 'PAID',
           amount: payment.amount,
@@ -755,6 +779,7 @@ export class SchemesService {
         });
       } else {
         installments.push({
+          ...dueInfo,
           installmentNumber: i,
           status: isCancelled ? 'CANCELLED' : 'PENDING',
           amount: scheme.monthly_installment,
@@ -815,6 +840,14 @@ export class SchemesService {
           maturityDate: scheme.maturity_date,
           upcomingPayment,
           installments,
+          // Row 11 of the passbook: showroom-paid maturity benefit
+          maturityBenefit: {
+            installmentNumber: totalTenure + 1,
+            percentage: bonusPct,
+            amount: scheme.bonus_credited_amount ?? maturityBonusAmount,
+            creditDate: scheme.bonus_credited_at ?? schedule.benefitCreditDate,
+            status: scheme.bonus_credited_at ? 'CREDITED' : isCancelled ? 'FORFEITED' : 'EXPECTED',
+          },
           paymentAttempts: scheme.paymentAttempts.map((a) => ({
             id: a.id,
             installmentNumber: a.installment_number,
@@ -913,6 +946,80 @@ export class SchemesService {
       buffer,
       filename: `${scheme.schemeNumber}-Statement.pdf`,
     };
+  }
+
+  /**
+   * Customer receipt download: returns a short-lived signed URL for one installment receipt PDF.
+   * Customers may only request receipts for their own schemes.
+   */
+  async createReceiptDownloadLink(schemeId: string, receiptNumber: string, requestUserId?: string, userRole?: string) {
+    const payment = await this.prisma.schemePayment.findUnique({
+      where: { receipt_number: receiptNumber },
+      select: { scheme_id: true, payment_status: true, scheme: { select: { customer_id: true } } },
+    });
+    if (!payment || payment.scheme_id !== schemeId || payment.payment_status !== 'SUCCESSFUL') {
+      throw new NotFoundException(`Receipt ${receiptNumber} not found for this scheme`);
+    }
+    if (userRole === Role.CUSTOMER && payment.scheme.customer_id !== requestUserId) {
+      throw new ForbiddenException('Access denied to other customer receipts');
+    }
+
+    const { exp, sig } = createReceiptSignature(receiptNumber);
+    const base = (process.env.PUBLIC_BACKEND_URL || '').replace(/\/+$/, '');
+    const path = `/api/public/scheme-receipts/${encodeURIComponent(receiptNumber)}/pdf?exp=${exp}&sig=${sig}`;
+    return {
+      success: true,
+      data: { url: `${base}${path}`, path, expiresAt: new Date(exp * 1000).toISOString() },
+    };
+  }
+
+  /** Build the receipt PDF for a signed link created by createReceiptDownloadLink. */
+  async generateReceiptPdfFromSignedLink(receiptNumber: string, exp: number, sig: string) {
+    if (!verifyReceiptSignature(receiptNumber, exp, sig)) {
+      throw new ForbiddenException('This receipt link is invalid or has expired. Please download it again from the app.');
+    }
+    const payment = await this.prisma.schemePayment.findUnique({
+      where: { receipt_number: receiptNumber },
+      include: {
+        customer: true,
+        branch: true,
+        scheme: { include: { scheme_type: true } },
+        recorded_by_employee: { select: { name: true } },
+      },
+    });
+    if (!payment || payment.payment_status !== 'SUCCESSFUL') {
+      throw new NotFoundException(`Receipt ${receiptNumber} not found`);
+    }
+
+    // Gold accumulated up to and including this installment
+    const upTo = await this.prisma.schemePayment.aggregate({
+      where: {
+        scheme_id: payment.scheme_id,
+        payment_status: 'SUCCESSFUL',
+        installment_number: { lte: payment.installment_number },
+      },
+      _sum: { gold_weight_credited_gm: true },
+    });
+
+    const buffer = buildSchemeReceiptPdf({
+      receiptNumber: payment.receipt_number,
+      paidAt: payment.paid_at,
+      schemeNumber: payment.scheme.scheme_number,
+      schemeName: payment.scheme.scheme_type.name,
+      installmentNumber: payment.installment_number,
+      totalInstallments: payment.scheme.scheme_type.duration_months,
+      amount: payment.amount,
+      goldRatePer10Gm: payment.gold_rate_per_gm * 10,
+      goldWeightCreditedGm: payment.gold_weight_credited_gm,
+      totalGoldAccumulatedGm: upTo._sum.gold_weight_credited_gm ?? payment.gold_weight_credited_gm,
+      paymentMode: String(payment.payment_mode),
+      transactionReference: payment.transaction_reference || payment.gateway_payment_id,
+      branchName: payment.branch.name,
+      customerName: payment.customer.full_name || 'SARA Royal Patron',
+      customerPhone: payment.customer.phone,
+      receivedBy: payment.recorded_by_employee?.name || (payment.gateway_payment_id ? 'Online (Razorpay)' : null),
+    });
+    return { buffer, filename: `${payment.receipt_number}.pdf` };
   }
 
   /**
