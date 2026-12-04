@@ -37,9 +37,9 @@ services:
       - key: JWT_REFRESH_EXPIRES_IN
         value: 7d
       - key: CORS_ORIGINS
-        value: https://sara-cms.onrender.com,https://sara-website.onrender.com
+        value: https://sara-cms.onrender.com,https://sara-website-nns2.onrender.com
       - key: PUBLIC_BACKEND_URL
-        value: https://sara-backend.onrender.com
+        value: https://sara-backend-ajvk.onrender.com
       - key: PAYMENT_GATEWAY_MODE
         value: sandbox
       - key: SARACRM_MODE
@@ -60,7 +60,7 @@ services:
       - key: NODE_VERSION
         value: "22"
       - key: VITE_BACKEND_URL
-        value: https://sara-backend.onrender.com
+        value: https://sara-backend-ajvk.onrender.com
 
   # Public website (Next.js)
   - type: web
@@ -75,4 +75,4 @@ services:
       - key: NODE_VERSION
         value: "22"
       - key: NEXT_PUBLIC_API_URL
-        value: https://sara-backend.onrender.com/api
+        value: https://sara-backend-ajvk.onrender.com/api
