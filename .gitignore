@@ -54,3 +54,6 @@ desktop.ini
 
 # Product uploads under backend/public/uploads/ remain tracked
 !backend/public/uploads/
+
+# Local agent settings
+**/.claude/settings.local.json

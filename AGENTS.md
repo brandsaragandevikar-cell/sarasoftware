@@ -1,5 +1,0 @@
-# SARA App project instructions
-
-- Before creating a module or adding functionality, review [Cash Sale Lifecycle Reporting](GOLD-JEWELLERY-WORKFLOW.md#future-phase--cash-sale-lifecycle-reporting) in the lifecycle document.
-- Schedule configurable 80% / 20% cash sale reporting for the last phase, after all core modules are complete. Eligibility depends on the actual payment recorded on a finalized customer sales invoice paid **100% purely in cash** with **zero Gold SIP scheme redemption**. Bills paid via Card, online/UPI, Gold SIP redemption (including scheme redemption + remaining cash balance), or mixed Cash + Card/UPI/online follow their existing flows and are excluded from 80% / 20% cash-sale reporting.
-- Preserve the links between purchase voucher lines, piece IDs and barcodes, department and branch movements, sales invoice lines, and payment records. Future classification and filtering apply to the internal report. Keep the complete source records accessible for authorized stock, billing, and audit use.
