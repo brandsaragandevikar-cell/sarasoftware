@@ -1,10 +1,12 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, Image, Alert } from 'react-native';
 import { Colors } from '../theme/colors';
-import { Menu, Heart, ShoppingCart, Bell } from 'lucide-react-native';
+import { Menu, Heart, ShoppingCart, Bell, AlertCircle } from 'lucide-react-native';
 import { useRouter } from 'expo-router';
 import { useFavouritesStore } from '../store/useFavouritesStore';
 import { MenuDrawer } from './MenuDrawer';
+import { useAuthStore } from '../store/useAuthStore';
+import { useSchemeReminderStore } from '../store/useSchemeReminderStore';
 
 interface HeaderProps {
   showActions?: boolean;
@@ -25,6 +27,15 @@ export const Header: React.FC<HeaderProps> = ({
   const favourites = useFavouritesStore((s) => s.favourites);
   const [menuOpen, setMenuOpen] = useState(false);
 
+  // Gold SIP installment reminders (banner under the header + bell badge)
+  const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
+  const reminders = useSchemeReminderStore((s) => s.reminders);
+  const refreshReminders = useSchemeReminderStore((s) => s.refresh);
+  useEffect(() => {
+    void refreshReminders({ isAuthenticated });
+  }, [isAuthenticated, refreshReminders]);
+  const bellCount = notificationCount || reminders.length;
+
   const handleCartPress = () => {
     if (onCartPress) {
       onCartPress();
@@ -39,6 +50,8 @@ export const Header: React.FC<HeaderProps> = ({
   const handleNotificationPress = () => {
     if (onNotificationPress) {
       onNotificationPress();
+    } else if (reminders.length > 0) {
+      router.push('/gold-sip' as any);
     } else {
       Alert.alert('Notifications', 'You have no new notifications at this time.');
     }
@@ -117,9 +130,9 @@ export const Header: React.FC<HeaderProps> = ({
               accessibilityLabel="Notifications"
             >
               <Bell size={19} color={Colors.textSecondary} />
-              {notificationCount > 0 && (
+              {bellCount > 0 && (
                 <View style={[styles.badge, { backgroundColor: Colors.secondary }]}>
-                  <Text style={styles.badgeText}>{notificationCount}</Text>
+                  <Text style={styles.badgeText}>{bellCount}</Text>
                 </View>
               )}
             </TouchableOpacity>
@@ -129,6 +142,25 @@ export const Header: React.FC<HeaderProps> = ({
         )}
       </View>
 
+      {showActions && reminders.length > 0 && (
+        <TouchableOpacity
+          style={styles.reminderBanner}
+          onPress={() => router.push('/gold-sip' as any)}
+          activeOpacity={0.85}
+          accessibilityRole="button"
+          accessibilityLabel={`${reminders[0].message} Tap to pay now.`}
+        >
+          <AlertCircle size={18} color="#92400E" />
+          <Text style={styles.reminderText} numberOfLines={3}>
+            {reminders[0].message}
+            {reminders.length > 1 ? ` (+${reminders.length - 1} more)` : ''}
+          </Text>
+          <View style={styles.reminderPayBtn}>
+            <Text style={styles.reminderPayText}>Pay now</Text>
+          </View>
+        </TouchableOpacity>
+      )}
+
       {/* Slide-In Left Menu Drawer */}
       <MenuDrawer visible={menuOpen} onClose={() => setMenuOpen(false)} />
     </>
@@ -136,6 +168,27 @@ export const Header: React.FC<HeaderProps> = ({
 };
 
 const styles = StyleSheet.create({
+  reminderBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    marginHorizontal: 12,
+    marginBottom: 8,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    borderRadius: 12,
+    backgroundColor: '#FEF3C7',
+    borderWidth: 1,
+    borderColor: Colors.secondaryBorder,
+  },
+  reminderText: { flex: 1, fontSize: 12.5, lineHeight: 17, color: '#78350F', fontWeight: '600' },
+  reminderPayBtn: {
+    backgroundColor: Colors.primary,
+    borderRadius: 8,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+  },
+  reminderPayText: { color: '#FFF', fontSize: 12, fontWeight: '700' },
   container: {
     flexDirection: 'row',
     alignItems: 'center',

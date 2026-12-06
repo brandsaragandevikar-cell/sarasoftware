@@ -92,7 +92,7 @@ export function buildSchemeStatementPdf(data: StatementPdfPayload): Buffer {
     ? `CREDITED on ${formatDate(data.scheme.bonusCreditedAt)}`
     : data.scheme.status === 'CANCELLED'
       ? 'FORFEITED (Cancelled)'
-      : 'ELIGIBLE ON COMPLETION (1st of month after maturity)';
+      : 'ELIGIBLE ON COMPLETION (credited in month 11)';
   lines.push({
     text: `80% Showroom Benefit: INR ${data.passbook.additionalMaturityBenefit80PctINR.toLocaleString('en-IN')} (${bonusStatus})`,
     size: 9,

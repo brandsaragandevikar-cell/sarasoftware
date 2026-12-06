@@ -38,6 +38,7 @@ import {
   XCircle,
 } from 'lucide-react-native';
 import { useAuthStore } from '../store/useAuthStore';
+import { useSchemeReminderStore } from '../store/useSchemeReminderStore';
 import {
   schemesApi,
   BranchItem,
@@ -163,6 +164,8 @@ export function GoldSipDashboardScreen() {
       try {
         const list = await schemesApi.getMySchemes();
         setMySchemes(list);
+        // Keep the header reminder banner and phone reminders in step with payments made here
+        void useSchemeReminderStore.getState().refresh({ isAuthenticated: true, force: true });
         if (list.length > 0) {
           const targetId =
             preferredSchemeId && list.some((s) => s.id === preferredSchemeId)
@@ -386,28 +389,10 @@ export function GoldSipDashboardScreen() {
     if (!statementData) return;
     setDownloadingPdf(true);
     try {
-      const result = await schemesApi.downloadStatementPdf(
-        statementData.scheme.id,
-        statementData.scheme.schemeNumber
-      );
-      if (Platform.OS !== 'web') {
-        const lines = [
-          `SARA JEWELLERS - Gold SIP Statement`,
-          `Scheme ID: ${statementData.scheme.schemeNumber} (${statementData.scheme.status})`,
-          `Monthly EMI: ${formatINR(statementData.scheme.monthlyInstallment)}`,
-          `Paid: ${formatINR(statementData.passbook.totalAmountPaid)} (${statementData.passbook.installmentsPaid}/10)`,
-          `22K Gold Credited: ${statementData.passbook.totalGoldAccumulatedGm.toFixed(3)} gm`,
-          `80% Showroom Benefit: ${formatINR(statementData.passbook.additionalMaturityBenefit80PctINR)}`,
-        ].join('\n');
-        await Share.share({
-          title: `${statementData.scheme.schemeNumber} Statement`,
-          message: `${lines}\n\n${result.message || ''}`,
-        });
-      } else {
-        Alert.alert('PDF Downloaded', `${statementData.scheme.schemeNumber}-Statement.pdf saved.`);
-      }
+      // Opens a short-lived signed link; the phone's browser saves the PDF
+      await schemesApi.downloadStatementPdf(statementData.scheme.id, statementData.scheme.schemeNumber);
     } catch (err: any) {
-      Alert.alert('Download Error', err.response?.data?.message || 'Unable to generate PDF statement.');
+      Alert.alert('Download Error', err.response?.data?.message || 'Unable to download the PDF statement. Please try again.');
     } finally {
       setDownloadingPdf(false);
     }
@@ -498,7 +483,7 @@ export function GoldSipDashboardScreen() {
           Sara Suvarna <Text style={styles.heroTitleGold}>Samruddhi</Text> — Gold SIP
         </Text>
         <Text style={styles.heroSubtitle}>
-          Book 22K gold across 10 fixed monthly installments (1st–10th) and enjoy an 80% showroom-paid maturity benefit.
+          Book 22K gold across 10 fixed monthly installments (same date every month) and enjoy an 80% showroom-paid maturity benefit.
         </Text>
         <View style={styles.heroButtonsRow}>
           <TouchableOpacity style={styles.heroCtaBtn} onPress={scrollToCalculator} activeOpacity={0.88}>
@@ -737,7 +722,7 @@ export function GoldSipDashboardScreen() {
                     </View>
                     <View style={styles.ledgerRow}>
                       <Text style={[styles.ledgerLbl, { color: Colors.success, fontWeight: '700' }]}>
-                        80% Showroom-Paid Benefit ({activePassbook.isBonusCredited ? 'Credited' : 'At 1st of month after maturity'})
+                        80% Showroom-Paid Benefit ({activePassbook.isBonusCredited ? 'Credited' : activeScheme.scheduleRule === 'PAYMENT_DATE' ? 'In the 11th month' : 'At 1st of month after maturity'})
                       </Text>
                       <Text style={[styles.ledgerVal, { color: Colors.success, fontWeight: '800' }]}>
                         +{formatINR(activePassbook.additionalMaturityBenefit80PctINR)}
@@ -762,12 +747,23 @@ export function GoldSipDashboardScreen() {
                       <Text style={styles.upcomingTitle}>
                         Installment #{activePassbook.upcomingPayment.installmentNumber} of {activePassbook.totalInstallments}
                       </Text>
-                      <Text style={styles.upcomingSub}>
-                        Payable window: 1st – 10th (Due by {formatShortDate(activePassbook.upcomingPayment.dueDate)})
-                      </Text>
-                      <Text style={styles.upcomingGrace}>
-                        Grace deadline: {formatShortDate(activePassbook.upcomingPayment.graceEndDate)} (15th)
-                      </Text>
+                      {activeScheme.scheduleRule === 'PAYMENT_DATE' ? (
+                        activePassbook.upcomingPayment.installmentNumber > 1 && (
+                          <Text style={styles.upcomingSub}>
+                            Due {formatShortDate(activePassbook.upcomingPayment.windowStartDate)} · pay by{' '}
+                            {formatShortDate(activePassbook.upcomingPayment.dueDate)}
+                          </Text>
+                        )
+                      ) : (
+                        <>
+                          <Text style={styles.upcomingSub}>
+                            Payable window: 1st – 10th (Due by {formatShortDate(activePassbook.upcomingPayment.dueDate)})
+                          </Text>
+                          <Text style={styles.upcomingGrace}>
+                            Grace deadline: {formatShortDate(activePassbook.upcomingPayment.graceEndDate)} (15th)
+                          </Text>
+                        </>
+                      )}
                     </View>
                     <Text style={styles.upcomingAmount}>
                       {formatINR(activePassbook.upcomingPayment.amount)}
@@ -812,7 +808,9 @@ export function GoldSipDashboardScreen() {
                   <Text style={styles.completedBody}>
                     {activePassbook.isBonusCredited
                       ? `Your 80% showroom benefit (${formatINR(activePassbook.bonusCreditedAmount || activePassbook.additionalMaturityBenefit80PctINR)}) was credited on ${formatShortDate(activePassbook.bonusCreditedAt)}.`
-                      : `Your scheme updates to Matured on ${formatShortDate(activePassbook.maturityDate)} (last day of month), and your 80% benefit (${formatINR(activePassbook.additionalMaturityBenefit80PctINR)}) is credited on the 1st day of next month.`}
+                      : activeScheme.scheduleRule === 'PAYMENT_DATE'
+                        ? `Your scheme matures on ${formatShortDate(activePassbook.maturityDate)}, and your 80% benefit (${formatINR(activePassbook.additionalMaturityBenefit80PctINR)}) is credited in the 11th month${activePassbook.maturityBenefit?.creditDate ? ` on ${formatShortDate(activePassbook.maturityBenefit.creditDate)}` : ''}.`
+                        : `Your scheme updates to Matured on ${formatShortDate(activePassbook.maturityDate)} (last day of month), and your 80% benefit (${formatINR(activePassbook.additionalMaturityBenefit80PctINR)}) is credited on the 1st day of next month.`}
                   </Text>
                 </View>
               )}
@@ -1224,7 +1222,7 @@ export function GoldSipDashboardScreen() {
 
       {/* Disclaimer */}
       <Text style={styles.disclaimerText}>
-        *Illustrative tables and calculators are estimates only. Actual scheme accounting uses the verified 22K gold rate per 10 grams applied on each successful payment date. The 80% showroom-paid benefit applies after completing all 10 installments and matures at month end, credited on the 1st of the following month.
+        *Illustrative tables and calculators are estimates only. Actual scheme accounting uses the verified 22K gold rate per 10 grams applied on each successful payment date. The 80% showroom-paid benefit applies after completing all 10 installments and is credited in the 11th month.
       </Text>
 
       {/* Modals */}

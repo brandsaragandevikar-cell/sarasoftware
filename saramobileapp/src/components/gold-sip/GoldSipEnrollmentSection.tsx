@@ -1,7 +1,25 @@
-import React from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, ScrollView, ActivityIndicator } from 'react-native';
+import React, { useState } from 'react';
+import {
+  View,
+  Text,
+  StyleSheet,
+  TouchableOpacity,
+  ScrollView,
+  ActivityIndicator,
+  Modal,
+  Pressable,
+} from 'react-native';
 import { Colors } from '../../theme/colors';
-import { ShieldCheck, Building2, CheckSquare, Square, CheckCircle2, Lock } from 'lucide-react-native';
+import {
+  ShieldCheck,
+  Building2,
+  CheckSquare,
+  Square,
+  CheckCircle2,
+  Lock,
+  ChevronDown,
+  Check,
+} from 'lucide-react-native';
 import { BranchItem, SchemeConfig } from '../../services/schemesApi';
 
 interface GoldSipEnrollmentSectionProps {
@@ -41,6 +59,8 @@ export function GoldSipEnrollmentSection({
   const bonusPct = config?.maturityBonusPercentage || 80;
   const totalPayable = selectedAmount * duration;
   const bonusAmount = Math.round((selectedAmount * bonusPct) / 100);
+  const [branchPickerOpen, setBranchPickerOpen] = useState(false);
+  const selectedBranch = branches.find((b) => b.id === selectedBranchId) || null;
 
   return (
     <View style={styles.card}>
@@ -60,23 +80,61 @@ export function GoldSipEnrollmentSection({
 
       {/* Branch Selection */}
       <Text style={styles.label}>1. Select Preferred Showroom Branch</Text>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.chipsScroll}>
-        {branches.map((branch) => {
-          const selected = branch.id === selectedBranchId;
-          return (
-            <TouchableOpacity
-              key={branch.id}
-              style={[styles.branchChip, selected && styles.branchChipSelected]}
-              onPress={() => onSelectBranch(branch.id)}
-            >
-              <Building2 size={14} color={selected ? '#FFF' : Colors.primary} />
-              <Text style={[styles.branchChipText, selected && styles.branchChipTextSelected]}>
-                {branch.name} ({branch.code})
-              </Text>
-            </TouchableOpacity>
-          );
-        })}
-      </ScrollView>
+      <TouchableOpacity
+        style={styles.dropdownField}
+        onPress={() => setBranchPickerOpen(true)}
+        activeOpacity={0.8}
+        accessibilityRole="button"
+        accessibilityLabel={`Showroom branch: ${selectedBranch ? selectedBranch.name : 'not selected'}. Tap to change.`}
+      >
+        <Building2 size={16} color={Colors.primary} />
+        <View style={styles.dropdownTextWrap}>
+          <Text style={selectedBranch ? styles.dropdownValue : styles.dropdownPlaceholder} numberOfLines={1}>
+            {selectedBranch ? `${selectedBranch.name} (${selectedBranch.code})` : 'Select a showroom branch'}
+          </Text>
+          {selectedBranch?.city ? <Text style={styles.dropdownSub}>{selectedBranch.city}</Text> : null}
+        </View>
+        <ChevronDown size={18} color={Colors.textSecondary} />
+      </TouchableOpacity>
+
+      <Modal
+        visible={branchPickerOpen}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setBranchPickerOpen(false)}
+      >
+        <Pressable style={styles.pickerBackdrop} onPress={() => setBranchPickerOpen(false)}>
+          <Pressable style={styles.pickerSheet} onPress={() => undefined}>
+            <Text style={styles.pickerTitle}>Select Preferred Showroom Branch</Text>
+            <ScrollView style={styles.pickerList}>
+              {branches.map((branch) => {
+                const selected = branch.id === selectedBranchId;
+                return (
+                  <TouchableOpacity
+                    key={branch.id}
+                    style={[styles.pickerRow, selected && styles.pickerRowSelected]}
+                    onPress={() => {
+                      onSelectBranch(branch.id);
+                      setBranchPickerOpen(false);
+                    }}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected }}
+                  >
+                    <View style={styles.dropdownTextWrap}>
+                      <Text style={[styles.pickerRowText, selected && styles.pickerRowTextSelected]}>
+                        {branch.name} ({branch.code})
+                      </Text>
+                      {branch.city ? <Text style={styles.dropdownSub}>{branch.city}</Text> : null}
+                    </View>
+                    {selected && <Check size={18} color={Colors.primary} />}
+                  </TouchableOpacity>
+                );
+              })}
+              {branches.length === 0 && <Text style={styles.dropdownPlaceholder}>No showrooms available right now.</Text>}
+            </ScrollView>
+          </Pressable>
+        </Pressable>
+      </Modal>
 
       {/* Predefined Amounts Only (No Free-Text Input) */}
       <Text style={styles.label}>
@@ -117,7 +175,7 @@ export function GoldSipEnrollmentSection({
         </View>
         <View style={styles.row}>
           <Text style={styles.rowLabel}>Payment Window</Text>
-          <Text style={styles.rowVal}>1st – 10th monthly (Grace to 15th)</Text>
+          <Text style={styles.rowVal}>Same date every month (5-day window)</Text>
         </View>
         <View style={styles.row}>
           <Text style={[styles.rowLabel, styles.bonusText]}>{bonusPct}% Showroom-Paid Benefit</Text>
@@ -127,7 +185,7 @@ export function GoldSipEnrollmentSection({
         <View style={styles.policyNoteBox}>
           <Lock size={13} color={Colors.primary} />
           <Text style={styles.policyNoteText}>
-            Amount locks after 1st successful payment. Discontinuing early (or missing payment past the 15th grace date) refunds only principal paid—accumulated gold weight and 80% benefit do not apply.
+            Amount locks after the 1st payment. Your 1st payment date becomes your monthly date (e.g. 12th): each installment opens on that date and should be paid within 5 days. A missed installment can still be paid later. Discontinuing early refunds only the principal paid—accumulated gold weight and the {bonusPct}% benefit do not apply.
           </Text>
         </View>
       </View>
@@ -215,6 +273,52 @@ const styles = StyleSheet.create({
   chipsScroll: {
     marginBottom: 16,
   },
+  dropdownField: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    borderWidth: 1,
+    borderColor: Colors.border,
+    borderRadius: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 11,
+    backgroundColor: Colors.surface,
+    marginBottom: 16,
+  },
+  dropdownTextWrap: { flex: 1 },
+  dropdownValue: { fontSize: 14, fontWeight: '600', color: Colors.text },
+  dropdownPlaceholder: { fontSize: 14, color: Colors.textMuted },
+  dropdownSub: { fontSize: 11.5, color: Colors.textSecondary, marginTop: 2 },
+  pickerBackdrop: {
+    flex: 1,
+    backgroundColor: Colors.overlay,
+    justifyContent: 'center',
+    padding: 24,
+  },
+  pickerSheet: {
+    backgroundColor: Colors.surface,
+    borderRadius: 16,
+    paddingVertical: 14,
+    maxHeight: '70%',
+  },
+  pickerTitle: {
+    fontSize: 15,
+    fontWeight: '800',
+    color: Colors.primaryDark,
+    paddingHorizontal: 16,
+    marginBottom: 8,
+  },
+  pickerList: { paddingHorizontal: 8 },
+  pickerRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 10,
+    paddingVertical: 12,
+    borderRadius: 10,
+  },
+  pickerRowSelected: { backgroundColor: Colors.primaryMuted },
+  pickerRowText: { fontSize: 14, color: Colors.text, fontWeight: '600' },
+  pickerRowTextSelected: { color: Colors.primary },
   branchChip: {
     flexDirection: 'row',
     alignItems: 'center',

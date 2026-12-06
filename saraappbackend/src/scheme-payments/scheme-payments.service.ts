@@ -13,8 +13,14 @@ import {
   VerifyRazorpayPaymentDto,
   RecordPaymentFailureDto,
 } from './dto/record-payment.dto';
+import {
+  actualMaturityDate,
+  canPayInstallment,
+  installmentWindow,
+  plannedMaturityDate,
+} from '../schemes/payment-date-schedule.util';
 import { SchemesService } from '../schemes/schemes.service';
-import { PaymentMode, PaymentStatus, Role, SchemeStatus } from '@prisma/client';
+import { PaymentMode, PaymentStatus, Role, SchemeStatus, SchemeScheduleRule } from '@prisma/client';
 import { getAuthorizedBranchIds } from '../common/utils/branch-access.util';
 
 @Injectable()
@@ -128,6 +134,22 @@ export class SchemePaymentsService {
       );
     }
 
+    // PAYMENT_DATE schemes: an installment can be paid from the 1st of its month (late payment is allowed)
+    if (scheme.schedule_rule === SchemeScheduleRule.PAYMENT_DATE) {
+      const check = canPayInstallment(scheme.start_date, installmentNumber, new Date());
+      if (!check.allowed && check.opensAt) {
+        const opens = check.opensAt.toLocaleDateString('en-IN', {
+          timeZone: 'Asia/Kolkata',
+          day: 'numeric',
+          month: 'short',
+          year: 'numeric',
+        });
+        throw new BadRequestException(
+          `Installment #${installmentNumber} is not open yet. It can be paid from ${opens}.`,
+        );
+      }
+    }
+
     return scheme;
   }
 
@@ -215,13 +237,29 @@ export class SchemePaymentsService {
         is_amount_locked: true,
       };
 
+      const isPaymentDateRule = scheme.schedule_rule === SchemeScheduleRule.PAYMENT_DATE;
+      // PAYMENT_DATE: the first payment's date anchors every due date
+      const anchor: Date = nextPaidCount === 1 ? paidAt : new Date(scheme.start_date ?? paidAt);
+
       if (nextPaidCount === 1) {
         updateData.start_date = paidAt;
         updateData.status = SchemeStatus.ACTIVE;
-        updateData.maturity_date = this.schemesService.calculateEstimatedMaturityDate(paidAt);
+        updateData.maturity_date = isPaymentDateRule
+          ? plannedMaturityDate(paidAt, maxInstallments)
+          : this.schemesService.calculateEstimatedMaturityDate(paidAt);
       }
 
-      if (nextPaidCount < maxInstallments) {
+      if (isPaymentDateRule) {
+        if (nextPaidCount < maxInstallments) {
+          updateData.next_due_date = installmentWindow(anchor, nextPaidCount + 1).windowStart;
+        } else {
+          // Last installment: matures the day after its window, or on the payment day if paid late
+          updateData.status = SchemeStatus.COMPLETED;
+          updateData.completed_at = paidAt;
+          updateData.maturity_date = actualMaturityDate(anchor, maxInstallments, paidAt);
+          updateData.next_due_date = null;
+        }
+      } else if (nextPaidCount < maxInstallments) {
         updateData.next_due_date = this.schemesService.computeNextDueDate(nextPaidCount, paidAt);
       } else {
         // 10th installment paid -> COMPLETED; maturityDate = last day of this month (MATURED then, bonus on 1st of next month)

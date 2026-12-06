@@ -143,6 +143,14 @@ enum SchemeOpeningSource {
   SELF_ENROLLMENT
 }
 
+/// How a scheme's monthly due dates are worked out.
+/// MONTH_WINDOW: pay 1st-10th each month, grace to 15th, auto-cancel if missed (schemes opened before Dec 2026).
+/// PAYMENT_DATE: due on the first payment's day each month, 5-day window, late payments allowed.
+enum SchemeScheduleRule {
+  MONTH_WINDOW
+  PAYMENT_DATE
+}
+
 enum SchemeStatus {
   PAYMENT_PENDING
   ACTIVE
@@ -589,6 +597,7 @@ model Scheme {
   opened_by_employee           User?               @relation("SchemeOpenedBy", fields: [opened_by_employee_id], references: [id])
   opened_by_role               String?
   status                       SchemeStatus        @default(ACTIVE)
+  schedule_rule                SchemeScheduleRule  @default(MONTH_WINDOW)
   terms_accepted_at            DateTime?
   terms_version                String?
   start_date                   DateTime?

@@ -56,7 +56,14 @@ export function formatDueWindow(start: string | null | undefined, end: string | 
   const endDay = e.toLocaleDateString('en-IN', { ...IST, day: 'numeric' });
   const monthYear = e.toLocaleDateString('en-IN', { ...IST, month: 'short', year: 'numeric' });
   if (!start) return `By ${endDay} ${monthYear}`;
-  const startDay = new Date(start).toLocaleDateString('en-IN', { ...IST, day: 'numeric' });
+  const st = new Date(start);
+  const startDay = st.toLocaleDateString('en-IN', { ...IST, day: 'numeric' });
+  const startMonthYear = st.toLocaleDateString('en-IN', { ...IST, month: 'short', year: 'numeric' });
+  // Window crossing a month end, e.g. "28 Feb – 5 Mar 2027"
+  if (startMonthYear !== monthYear) {
+    const startDayMonth = st.toLocaleDateString('en-IN', { ...IST, day: 'numeric', month: 'short' });
+    return `${startDayMonth} – ${endDay} ${monthYear}`;
+  }
   return `${startDay}–${endDay} ${monthYear}`;
 }
 

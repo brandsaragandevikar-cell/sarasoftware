@@ -13,6 +13,7 @@ import {
 } from '@expo-google-fonts/inter';
 import { Colors, FontFamily, FontSize } from '../theme/colors';
 import { useAuthStore } from '../store/useAuthStore';
+import { listenForReminderTaps } from '../services/reminderNotifications';
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -27,6 +28,9 @@ function AuthProtection({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const segments = useSegments();
   const { isRegistered, isUnlocked, needsRegistration, _hasHydrated } = useAuthStore();
+
+  // Tapping a Gold SIP reminder notification opens the Gold SIP screen
+  useEffect(() => listenForReminderTaps(() => router.push('/gold-sip' as any)), [router]);
 
   useEffect(() => {
     if (!_hasHydrated) return;

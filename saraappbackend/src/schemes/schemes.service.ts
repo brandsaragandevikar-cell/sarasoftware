@@ -11,10 +11,21 @@ import {
   CancelSchemeRequestDto,
   UpdateSchemeConfigDto,
 } from './dto/create-scheme.dto';
-import { SchemeOpeningSource, SchemeStatus, Role, Status, RegistrationSource } from '@prisma/client';
+import { SchemeOpeningSource, SchemeStatus, SchemeScheduleRule, Role, Status, RegistrationSource } from '@prisma/client';
 import { buildSchemeReceiptPdf, buildSchemeStatementPdf } from './pdf-statement.util';
 import { buildInstallmentSchedule } from './passbook-schedule.util';
-import { createReceiptSignature, verifyReceiptSignature } from './receipt-link.util';
+import {
+  benefitCreditDate as paymentDateBenefitDate,
+  installmentMonthStart,
+  installmentWindow,
+  PAYMENT_WINDOW_EXTRA_DAYS,
+} from './payment-date-schedule.util';
+import {
+  createReceiptSignature,
+  createStatementSignature,
+  verifyReceiptSignature,
+  verifyStatementSignature,
+} from './receipt-link.util';
 import {
   getPhoneLookupVariants,
   INVALID_MOBILE_MESSAGE,
@@ -204,6 +215,7 @@ export class SchemesService {
 
     // 1. Overdue auto-cancellation past 15th grace date
     if (
+      scheme.schedule_rule !== SchemeScheduleRule.PAYMENT_DATE &&
       scheme.status === SchemeStatus.ACTIVE &&
       scheme.total_installments_paid >= 1 &&
       scheme.total_installments_paid < (scheme.scheme_type.duration_months || 10) &&
@@ -230,8 +242,39 @@ export class SchemesService {
       }
     }
 
+    // 2a. PAYMENT_DATE: matures on the stored maturity date; benefit on the scheme date in month 11 (not before maturity)
+    if (
+      scheme.schedule_rule === SchemeScheduleRule.PAYMENT_DATE &&
+      (scheme.status === SchemeStatus.COMPLETED || scheme.status === SchemeStatus.MATURED)
+    ) {
+      const totalTenure = scheme.scheme_type.duration_months || 10;
+      const maturityDate = scheme.maturity_date ? new Date(scheme.maturity_date) : now;
+      const anchor = scheme.start_date ? new Date(scheme.start_date) : maturityDate;
+      const bonusCreditDate = paymentDateBenefitDate(anchor, totalTenure, maturityDate);
+
+      if (scheme.status === SchemeStatus.COMPLETED && now >= maturityDate) {
+        updateData.status = SchemeStatus.MATURED;
+        updateData.matured_at = maturityDate;
+        auditAction = 'SCHEME_MATURED';
+        auditReason = 'Scheme matured the day after the last installment window';
+      }
+      if (!scheme.bonus_credited_at && now >= bonusCreditDate) {
+        const bonusPct = scheme.scheme_type.maturity_bonus_percentage || 80;
+        const bonusAmt = Math.round((scheme.monthly_installment * bonusPct) / 100);
+        updateData.status = SchemeStatus.MATURED;
+        updateData.matured_at = scheme.matured_at || maturityDate;
+        updateData.bonus_credited_at = bonusCreditDate;
+        updateData.bonus_credited_amount = bonusAmt;
+        auditAction = 'SCHEME_BONUS_CREDITED';
+        auditReason = `${bonusPct}% showroom-paid benefit (₹${bonusAmt}) credited in month ${totalTenure + 1}`;
+      }
+    }
+
     // 2. Completed -> Matured (on last day of 10th-payment month) & Bonus Credit (on 1st of next month)
-    if (scheme.status === SchemeStatus.COMPLETED || scheme.status === SchemeStatus.MATURED) {
+    if (
+      scheme.schedule_rule !== SchemeScheduleRule.PAYMENT_DATE &&
+      (scheme.status === SchemeStatus.COMPLETED || scheme.status === SchemeStatus.MATURED)
+    ) {
       const baseCompletionDate = scheme.completed_at || scheme.updated_at || now;
       const { maturityDate, bonusCreditDate } = this.calculateMonthEndMaturity(new Date(baseCompletionDate));
 
@@ -346,6 +389,7 @@ export class SchemesService {
         status: SchemeStatus.PAYMENT_PENDING,
         terms_accepted_at: now,
         terms_version: schemeType.terms_version || 'v1.0',
+        schedule_rule: SchemeScheduleRule.PAYMENT_DATE,
         next_due_date: this.computeNextDueDate(0, null),
       },
       include: {
@@ -623,6 +667,7 @@ export class SchemesService {
         status: SchemeStatus.PAYMENT_PENDING,
         terms_accepted_at: new Date(),
         terms_version: schemeType.terms_version || 'v1.0',
+        schedule_rule: SchemeScheduleRule.PAYMENT_DATE,
         next_due_date: this.computeNextDueDate(0, null),
       },
       include: {
@@ -741,6 +786,8 @@ export class SchemesService {
 
     // Due-date schedule (1st-10th of each month, grace to 15th) and 11th-month benefit date
     const schedule = buildInstallmentSchedule({
+      scheduleRule: scheme.schedule_rule,
+      maturityDate: scheme.maturity_date,
       totalInstallments: totalTenure,
       dueDayStart: scheme.scheme_type.due_day_start || 1,
       dueDayEnd: scheme.scheme_type.due_day_end || 10,
@@ -876,6 +923,55 @@ export class SchemesService {
     }
 
     const nextInstallmentNumber = scheme.total_installments_paid + 1;
+
+    if (scheme.schedule_rule === SchemeScheduleRule.PAYMENT_DATE) {
+      // First installment: any time. Later ones: payable from the 1st of their month; due date + 5 days on time;
+      // late payment still allowed.
+      if (nextInstallmentNumber === 1 || !scheme.start_date) {
+        return {
+          installmentNumber: nextInstallmentNumber,
+          amount: scheme.monthly_installment,
+          windowStartDate: now,
+          dueDate: now,
+          graceEndDate: now,
+          isDueNow: true,
+          isInGracePeriod: false,
+          isReminderDay10: false,
+          isLate: false,
+          opensAt: null,
+          reminderMessage: null,
+        };
+      }
+      const anchor = new Date(scheme.start_date);
+      const { windowStart, windowEnd } = installmentWindow(anchor, nextInstallmentNumber);
+      const payableFrom = installmentMonthStart(anchor, nextInstallmentNumber);
+      const isDueNow = now >= payableFrom;
+      const isLate = now > windowEnd;
+      const fmt = (d: Date) =>
+        d.toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', year: 'numeric' });
+      let reminderMessage: string | null = null;
+      if (!isDueNow) {
+        reminderMessage = `Installment #${nextInstallmentNumber} can be paid from ${fmt(payableFrom)}. It is due on ${fmt(windowStart)} (pay by ${fmt(windowEnd)}).`;
+      } else if (isLate) {
+        reminderMessage = `Installment #${nextInstallmentNumber} was due by ${fmt(windowEnd)}. You can still pay it now.`;
+      } else {
+        reminderMessage = `Please pay installment #${nextInstallmentNumber} for this month to continue your scheme. Due ${fmt(windowStart)}, pay by ${fmt(windowEnd)} (${PAYMENT_WINDOW_EXTRA_DAYS}-day window).`;
+      }
+      return {
+        installmentNumber: nextInstallmentNumber,
+        amount: scheme.monthly_installment,
+        windowStartDate: windowStart,
+        dueDate: windowEnd,
+        graceEndDate: windowEnd,
+        isDueNow,
+        isInGracePeriod: false,
+        isReminderDay10: false,
+        isLate,
+        opensAt: isDueNow ? null : payableFrom,
+        reminderMessage,
+      };
+    }
+
     const dueDate = scheme.next_due_date ? new Date(scheme.next_due_date) : this.computeNextDueDate(scheme.total_installments_paid, null)!;
     const windowStartDate = new Date(dueDate.getFullYear(), dueDate.getMonth(), 1, 0, 0, 0);
     const graceEndDate = new Date(
@@ -911,6 +1007,8 @@ export class SchemesService {
       isDueNow,
       isInGracePeriod,
       isReminderDay10,
+      isLate: false,
+      opensAt: null,
       reminderMessage,
     };
   }
@@ -946,6 +1044,34 @@ export class SchemesService {
       buffer,
       filename: `${scheme.schemeNumber}-Statement.pdf`,
     };
+  }
+
+  /**
+   * Statement download for phones: a short-lived signed URL the app opens in the browser (which saves the PDF).
+   * Access is checked here (customers only their own schemes) before the link is issued.
+   */
+  async createStatementDownloadLink(schemeId: string, requestUserId?: string, userRole?: string) {
+    const scheme = await this.prisma.scheme.findUnique({ where: { id: schemeId }, select: { customer_id: true } });
+    if (!scheme) throw new NotFoundException(`Scheme with ID ${schemeId} not found`);
+    if (userRole === Role.CUSTOMER && scheme.customer_id !== requestUserId) {
+      throw new ForbiddenException('Access denied to other customer schemes');
+    }
+    const { exp, sig } = createStatementSignature(schemeId);
+    const base = (process.env.PUBLIC_BACKEND_URL || '').replace(/\/+$/, '');
+    const path = `/api/public/scheme-statements/${encodeURIComponent(schemeId)}/pdf?exp=${exp}&sig=${sig}`;
+    return {
+      success: true,
+      data: { url: `${base}${path}`, path, expiresAt: new Date(exp * 1000).toISOString() },
+    };
+  }
+
+  /** Statement PDF for a signed link created by createStatementDownloadLink. */
+  async generateStatementPdfFromSignedLink(schemeId: string, exp: number, sig: string) {
+    if (!verifyStatementSignature(schemeId, exp, sig)) {
+      throw new ForbiddenException('This statement link is invalid or has expired. Please download it again from the app.');
+    }
+    // Access was verified when the link was issued
+    return this.generateStatementPdf(schemeId);
   }
 
   /**
@@ -1098,6 +1224,7 @@ export class SchemesService {
       id: scheme.id,
       schemeNumber: scheme.scheme_number,
       status: scheme.status,
+      scheduleRule: scheme.schedule_rule || 'MONTH_WINDOW',
       monthlyInstallment: scheme.monthly_installment,
       isAmountLocked: Boolean(scheme.is_amount_locked),
       totalInstallmentsPaid: scheme.total_installments_paid,

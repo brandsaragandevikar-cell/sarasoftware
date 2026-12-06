@@ -43,3 +43,28 @@ export class PublicSchemeReceiptsController {
     res.end(buffer);
   }
 }
+
+/** Full statement PDFs behind short-lived signed links (no bearer token, so the phone browser can download them). */
+@ApiTags('Public Scheme Statements')
+@Controller('api/public/scheme-statements')
+export class PublicSchemeStatementsController {
+  constructor(private readonly schemesService: SchemesService) {}
+
+  @Get(':schemeId/pdf')
+  @ApiOperation({ summary: 'Download a full scheme statement PDF via a signed link from the app' })
+  async downloadStatementPdf(
+    @Param('schemeId') schemeId: string,
+    @Query('exp') exp: string,
+    @Query('sig') sig: string,
+    @Res() res: Response,
+  ) {
+    const { buffer, filename } = await this.schemesService.generateStatementPdfFromSignedLink(schemeId, Number(exp), sig);
+    res.set({
+      'Content-Type': 'application/pdf',
+      'Content-Disposition': `attachment; filename="${filename}"`,
+      'Content-Length': buffer.length,
+      'Cache-Control': 'private, no-store',
+    });
+    res.end(buffer);
+  }
+}

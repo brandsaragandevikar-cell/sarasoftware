@@ -326,8 +326,9 @@ export default function PassbookScreen() {
               </Text>
             </View>
             <Text style={styles.footnote}>
-              Pay each installment between the 1st and 10th of the month (grace until the 15th) to keep your gold and
-              the shop benefit.
+              {selected?.scheduleRule === 'PAYMENT_DATE'
+                ? 'Each installment opens on your monthly date and should be paid within 5 days. A missed installment can still be paid later.'
+                : 'Pay each installment between the 1st and 10th of the month (grace until the 15th) to keep your gold and the shop benefit.'}
             </Text>
           </View>
 

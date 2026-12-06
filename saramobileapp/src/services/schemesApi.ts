@@ -41,6 +41,8 @@ export interface SchemeSummary {
   id: string;
   schemeNumber: string;
   status: string;
+  /** MONTH_WINDOW = 1st-10th rule (older schemes); PAYMENT_DATE = first payment's date each month */
+  scheduleRule?: 'MONTH_WINDOW' | 'PAYMENT_DATE';
   monthlyInstallment: number;
   isAmountLocked: boolean;
   totalInstallmentsPaid: number;
@@ -118,6 +120,10 @@ export interface UpcomingPaymentInfo {
   isDueNow: boolean;
   isInGracePeriod: boolean;
   isReminderDay10: boolean;
+  /** PAYMENT_DATE schemes: past the 5-day window (can still pay) */
+  isLate?: boolean;
+  /** PAYMENT_DATE schemes: when the installment opens, if not open yet */
+  opensAt?: string | null;
   reminderMessage: string | null;
 }
 
@@ -253,29 +259,20 @@ export const schemesApi = {
     await Linking.openURL(url);
   },
 
-  async downloadStatementPdf(schemeId: string, schemeNumber: string): Promise<{ downloaded: boolean; byteLength?: number; message?: string }> {
+  /**
+   * Download the full statement PDF. The backend returns a short-lived signed link, which is opened in the
+   * phone's browser (it saves the PDF) or a new tab on web.
+   */
+  async downloadStatementPdf(schemeId: string, _schemeNumber?: string): Promise<void> {
+    const res = await api.post(`/schemes/${schemeId}/statement/download-link`);
+    const link = res.data?.data as { url?: string; path?: string } | undefined;
+    if (!link?.path && !link?.url) throw new Error('Statement link not available');
+    const url = link.url && /^https?:\/\//.test(link.url) ? link.url : `${BACKEND_URL}${link.path}`;
     if (Platform.OS === 'web') {
-      const res = await api.get(`/schemes/${schemeId}/statement/pdf`, { responseType: 'blob' });
-      const blob = new Blob([res.data], { type: 'application/pdf' });
-      const url = URL.createObjectURL(blob);
-      const link = document.createElement('a');
-      link.href = url;
-      link.download = `${schemeNumber}-Statement.pdf`;
-      document.body.appendChild(link);
-      link.click();
-      document.body.removeChild(link);
-      URL.revokeObjectURL(url);
-      return { downloaded: true };
+      window.open(url, '_blank', 'noopener');
+      return;
     }
-
-    // Native: verify & fetch authenticated PDF bytes from backend
-    const res = await api.get(`/schemes/${schemeId}/statement/pdf`, { responseType: 'arraybuffer' });
-    const byteLength = res.data?.byteLength || 0;
-    return {
-      downloaded: true,
-      byteLength,
-      message: `Verified PDF statement (${Math.max(1, Math.round(byteLength / 1024))} KB) fetched from ${BACKEND_URL}`,
-    };
+    await Linking.openURL(url);
   },
 
   async salesOpenScheme(data: {
