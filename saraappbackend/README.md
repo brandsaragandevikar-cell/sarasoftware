@@ -57,6 +57,22 @@ $ npm run test:e2e
 $ npm run test:cov
 ```
 
+## Live Render Database (Prisma Studio)
+
+To view or inspect the live Render PostgreSQL database (`sara-db`) without modifying your local `.env`:
+
+1. In the Render dashboard, open `sara-db` → **Networking** → **Access Control** and allow your current IP address.
+2. Copy the **External Database URL** from `sara-db` → **Connections**.
+3. Run the launcher from the repository root (`open-render-prisma-studio.bat`) or from `saraappbackend`:
+
+```bash
+npm run studio:render
+```
+
+Paste the External Database URL when prompted (input is masked, `sslmode=require` is added automatically for Render hosts, and `.env` is left untouched). Prisma Studio opens at `http://localhost:5555`.
+
+> **Caution:** Any edits made in Prisma Studio modify the live Render database immediately.
+
 ## Deployment
 
 When you're ready to deploy your NestJS application to production, there are some key steps you can take to ensure it runs as efficiently as possible. Check out the [deployment documentation](https://docs.nestjs.com/deployment) for more information.
