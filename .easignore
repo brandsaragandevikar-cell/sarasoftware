@@ -1,0 +1,74 @@
+# Files EAS Build should NOT upload when building the mobile app (saramobileapp).
+# EAS uploads the whole Git repository; when this file exists it replaces .gitignore for the upload,
+# so it repeats every .gitignore rule below and adds the folders the phone app doesn't need.
+
+# ---- Other apps in this repository (not needed to build the mobile app) ----
+/saraappbackend/
+/saraappcms/
+/sarawebsite/
+/sarawhatsappapi/
+/render.yaml
+/*.bat
+/scripts-local/
+/push-to-github.bat
+/build-android-apk.bat
+/copy-database-to-render.bat
+
+# ---- Mobile app files not needed for a build ----
+saramobileapp/assets/images/_icon-backup/
+saramobileapp/example/
+saramobileapp/README.md
+saramobileapp/AGENTS.md
+saramobileapp/CLAUDE.md
+**/.vscode/
+**/.claude/
+**/.cursor/
+**/.devin/
+**/.agents/
+
+# ---- Everything from .gitignore ----
+node_modules/
+.pnp
+.pnp.*
+.env
+.env.*
+!.env.example
+!.env.local.example
+dist/
+build/
+out/
+web-build/
+.next/
+.expo/
+.vercel/
+.kotlin/
+coverage/
+*.tsbuildinfo
+next-env.d.ts
+expo-env.d.ts
+.metro-health-check*
+logs/
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+.tmp/
+*.tmp*
+*.bak
+**/supabase/.temp/
+*.pem
+*.key
+*.p8
+*.p12
+*.jks
+*.mobileprovision
+*.orig.*
+.DS_Store
+Thumbs.db
+desktop.ini
+**/.claude/settings.local.json
+
+# ---- From saramobileapp/.gitignore ----
+saramobileapp/ios/
+saramobileapp/android/
