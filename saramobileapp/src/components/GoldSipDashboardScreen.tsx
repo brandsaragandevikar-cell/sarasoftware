@@ -88,6 +88,8 @@ export function GoldSipDashboardScreen() {
   const scrollViewRef = useRef<ScrollView>(null);
   const [calculatorOffsetY, setCalculatorOffsetY] = useState<number>(0);
   const [enrollOffsetY, setEnrollOffsetY] = useState<number>(0);
+  // Set when a button asks to jump to the "open Gold SIP" form; the scroll happens once the form has laid out
+  const pendingScrollToFormRef = useRef(false);
 
   const { width: windowWidth } = useWindowDimensions();
   const bannerWidth = Math.max(280, (windowWidth > 0 ? windowWidth : 360) - 32);
@@ -437,10 +439,21 @@ export function GoldSipDashboardScreen() {
       router.push('/(auth)/login-phone');
       return;
     }
+    openNewSipForm();
+  };
+
+  const scrollToEnrollForm = (y: number) => {
+    scrollViewRef.current?.scrollTo({ y: Math.max(0, y - 12), animated: true });
+  };
+
+  /** Show the "open Gold SIP" form and scroll down to it (waits for layout if it was hidden). */
+  const openNewSipForm = () => {
+    if (showNewSipForm || mySchemes.length === 0) {
+      scrollToEnrollForm(enrollOffsetY);
+      return;
+    }
+    pendingScrollToFormRef.current = true;
     setShowNewSipForm(true);
-    setTimeout(() => {
-      scrollViewRef.current?.scrollTo({ y: Math.max(0, enrollOffsetY - 12), animated: true });
-    }, 80);
   };
 
   const scrollToCalculator = () => {
@@ -529,7 +542,7 @@ export function GoldSipDashboardScreen() {
             </View>
             <TouchableOpacity
               style={styles.addSipBtn}
-              onPress={() => setShowNewSipForm((prev) => !prev)}
+              onPress={() => (showNewSipForm ? setShowNewSipForm(false) : openNewSipForm())}
             >
               <PlusCircle size={15} color={Colors.primary} />
               <Text style={styles.addSipBtnText}>{showNewSipForm ? 'Hide Form' : 'New SIP'}</Text>
@@ -943,7 +956,16 @@ export function GoldSipDashboardScreen() {
 
       {/* Pre-Enrollment / New SIP Form (Shown when unauthenticated, 0 schemes, or + Open New SIP toggled) */}
       {(!isAuthenticated || mySchemes.length === 0 || showNewSipForm) && (
-        <View onLayout={(e) => setEnrollOffsetY(e.nativeEvent.layout.y)}>
+        <View
+          onLayout={(e) => {
+            const y = e.nativeEvent.layout.y;
+            setEnrollOffsetY(y);
+            if (pendingScrollToFormRef.current) {
+              pendingScrollToFormRef.current = false;
+              scrollToEnrollForm(y);
+            }
+          }}
+        >
           <GoldSipEnrollmentSection
             config={config}
             branches={branches}
