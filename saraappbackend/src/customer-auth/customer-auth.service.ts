@@ -19,6 +19,7 @@ import {
   resolveCustomerProfileDetails,
 } from '../common/utils/tax-id.util';
 import { SendOtpDto } from './dto/send-otp.dto';
+import { DEMO_OTP, DEMO_OTP_BLOCKED_MESSAGE, isDemoOtpAllowed } from './demo-otp.util';
 import { VerifyOtpDto } from './dto/verify-otp.dto';
 import { SetPinDto } from './dto/set-pin.dto';
 import { LoginPinDto } from './dto/login-pin.dto';
@@ -64,6 +65,10 @@ export class CustomerAuthService {
     if (!isValidIndianMobile(dto.phone)) {
       throw new BadRequestException(INVALID_MOBILE_MESSAGE);
     }
+    // Testing phase: only QA numbers in DEMO_OTP_PHONES may log in (checked before any record is created)
+    if (!isDemoOtpAllowed(dto.phone)) {
+      throw new ForbiddenException(DEMO_OTP_BLOCKED_MESSAGE);
+    }
     const phone = normalizePhone(dto.phone);
     const variants = getPhoneLookupVariants(dto.phone);
 
@@ -88,8 +93,8 @@ export class CustomerAuthService {
       throw new ForbiddenException('Your customer account is currently inactive. Please contact showroom support.');
     }
 
-    // Demo OTP Mode: fixed 123456
-    const demoOtp = '123456';
+    // Demo OTP Mode: fixed 123456 (QA numbers only)
+    const demoOtp = DEMO_OTP;
     const salt = await bcrypt.genSalt(10);
     const otp_hash = await bcrypt.hash(demoOtp, salt);
     const expires_at = new Date(Date.now() + 10 * 60 * 1000); // 10 minutes
@@ -119,6 +124,9 @@ export class CustomerAuthService {
     if (!isValidIndianMobile(dto.phone)) {
       throw new BadRequestException(INVALID_MOBILE_MESSAGE);
     }
+    if (!isDemoOtpAllowed(dto.phone)) {
+      throw new ForbiddenException(DEMO_OTP_BLOCKED_MESSAGE);
+    }
     const variants = getPhoneLookupVariants(dto.phone);
     const customer = await this.prisma.customer.findFirst({
       where: { OR: variants.map((p) => ({ phone: p })) },
@@ -140,7 +148,7 @@ export class CustomerAuthService {
     }
 
     const enteredOtp = dto.otp.trim();
-    let isValid = enteredOtp === '123456';
+    let isValid = enteredOtp === DEMO_OTP;
 
     if (!isValid && customer.otps.length > 0) {
       isValid = await bcrypt.compare(enteredOtp, customer.otps[0].otp_hash);

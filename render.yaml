@@ -46,6 +46,9 @@ services:
         value: sandbox
       - key: SEED_ADMIN_PASSWORD
         sync: false
+      # Testing phase: only these mobile numbers can log in to the app with demo OTP 123456 (comma-separated)
+      - key: DEMO_OTP_PHONES
+        value: "9510511540"
 
   # CMS / admin panel (Vite static build)
   - type: web
