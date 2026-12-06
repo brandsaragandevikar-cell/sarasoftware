@@ -10,6 +10,7 @@ import {
 } from 'react-native';
 import { Colors } from '../../theme/colors';
 import { Header } from '../../components/Header';
+import { SaraLoader } from '../../components/SaraLoader';
 import { RatesBanner } from '../../components/RatesBanner';
 import { ProductCard } from '../../components/ProductCard';
 import { SignatureCollectionBanner } from '../../components/SignatureCollectionBanner';
@@ -75,6 +76,7 @@ export default function HomeScreen() {
   const {
     data: featuredProductsRaw = [],
     isLoading: featuredLoading,
+    isError: featuredError,
     refetch: refetchFeatured,
   } = useQuery({
     queryKey: ['products', 'featured'],
@@ -164,11 +166,22 @@ export default function HomeScreen() {
           </TouchableOpacity>
         </View>
 
-        <View style={styles.productsGrid3}>
-          {featuredProducts.map((item) => (
-            <ProductCard key={item.id} product={item} viewMode="grid" columns={3} />
-          ))}
-        </View>
+        {featuredLoading ? (
+          <SaraLoader compact message="Curating luxury jewellery..." />
+        ) : featuredError && featuredProducts.length === 0 ? (
+          <SaraLoader
+            compact
+            animated={false}
+            message="Couldn't load jewellery right now."
+            onRetry={onRefresh}
+          />
+        ) : (
+          <View style={styles.productsGrid3}>
+            {featuredProducts.map((item) => (
+              <ProductCard key={item.id} product={item} viewMode="grid" columns={3} />
+            ))}
+          </View>
+        )}
 
         {/* Scheme Banners Auto-Slider (before Royal Heritage section) */}
         <SchemeBannerSlider />

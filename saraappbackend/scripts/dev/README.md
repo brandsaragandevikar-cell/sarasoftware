@@ -7,7 +7,6 @@ Run them from the `backend/` folder so `.env` and `node_modules` are picked up, 
 
 ```powershell
 node scripts/dev/check_db.js
-npx ts-node scripts/dev/seed-mock.ts
 ```
 
 Scripts that write data (`seed-*`, `update-categories`, `cleanup-*`, `test_upsert`, `test_update_import`)

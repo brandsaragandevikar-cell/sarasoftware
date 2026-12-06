@@ -1,6 +1,6 @@
 import { api, BACKEND_URL } from './api';
 import { Product, PriceBreakup, LiveMetalRate } from '../types';
-import { MOCK_PRODUCTS, MOCK_LIVE_RATES, CATEGORIES } from '../data/mockData';
+import { CATEGORIES } from '../data/mockData';
 
 function normalizeCategoryTerm(term: string): string {
   return term
@@ -23,56 +23,6 @@ function getCategorySearchFallback(categoryParam: string): string {
   return categoryParam.replace(/s$/i, '');
 }
 
-function filterMockProducts(params?: {
-  category?: string;
-  search?: string;
-  page?: number;
-  sort?: string;
-}): Product[] {
-  if (params?.page && params.page > 1) {
-    return [];
-  }
-
-  let list = [...MOCK_PRODUCTS];
-
-  if (params?.category && params.category !== 'all') {
-    const catLower = params.category.toLowerCase();
-    const catNorm = normalizeCategoryTerm(params.category);
-    list = list.filter((p) => {
-      const pCatLower = p.category.toLowerCase();
-      const pCatNorm = normalizeCategoryTerm(p.category);
-      const pSlugLower = (p.categorySlug || p.category).toLowerCase();
-      return (
-        p.categoryId?.toLowerCase() === catLower ||
-        pSlugLower === catLower ||
-        pCatLower.includes(catLower) ||
-        catLower.includes(pCatLower) ||
-        pCatNorm.includes(catNorm) ||
-        catNorm.includes(pCatNorm)
-      );
-    });
-  }
-
-  if (params?.search) {
-    const q = params.search.trim().toLowerCase();
-    if (q) {
-      list = list.filter(
-        (p) =>
-          p.name.toLowerCase().includes(q) ||
-          p.sku.toLowerCase().includes(q) ||
-          p.category.toLowerCase().includes(q) ||
-          (p.collection && p.collection.toLowerCase().includes(q)),
-      );
-    }
-  }
-
-  if (params?.sort === 'featured') {
-    const featured = list.filter((p) => p.isFeatured);
-    return featured.length > 0 ? featured : list;
-  }
-
-  return list;
-}
 
 // Maps the raw backend product + price_breakup API responses into the Product type used by the UI.
 function mapBackendProduct(raw: any, priceBreakup: any): Product {
@@ -225,13 +175,12 @@ export const productsApi = {
         mapBackendProduct(raw, raw?.price_breakup ? raw : null),
       );
 
-      if (result.length === 0 && (!params?.page || params.page === 1) && params?.category && params.category !== 'all') {
-        return filterMockProducts(params);
-      }
-
+      // Only real products from the server: an empty result stays empty, and errors reach the screen
+      // (which shows the SARA loader with a retry) instead of sample products.
       return result;
-    } catch {
-      return filterMockProducts(params);
+    } catch (err) {
+      console.warn('[Products] Could not load products', err);
+      throw err;
     }
   },
 
@@ -250,13 +199,11 @@ export const productsApi = {
         return mapBackendProduct(productData, priceData);
       }
 
-      return (
-        MOCK_PRODUCTS.find((p) => p.id === idOrSlug || p.slug === idOrSlug) ?? null
-      );
-    } catch {
-      return (
-        MOCK_PRODUCTS.find((p) => p.id === idOrSlug || p.slug === idOrSlug) ?? null
-      );
+      return null;
+    } catch (err: any) {
+      // A missing product is "not found"; any other failure goes to the screen's retry state
+      if (err?.response?.status === 404) return null;
+      throw err;
     }
   },
 
@@ -266,7 +213,7 @@ export const productsApi = {
       const rawList = res.data?.data ?? res.data ?? [];
       return rawList.map((raw: any) => mapBackendProduct(raw, null));
     } catch {
-      return MOCK_PRODUCTS.filter((p) => p.id !== idOrSlug && p.slug !== idOrSlug).slice(0, 4);
+      return [];
     }
   },
 
@@ -313,9 +260,10 @@ export const productsApi = {
           return rankA - rankB;
         });
       }
-      return MOCK_LIVE_RATES;
+      // No sample prices: if rates can't be loaded, the rates banner simply stays hidden
+      return [];
     } catch {
-      return MOCK_LIVE_RATES;
+      return [];
     }
   },
 

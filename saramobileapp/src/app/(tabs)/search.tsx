@@ -6,11 +6,11 @@ import {
   TextInput,
   TouchableOpacity,
   FlatList,
-  ActivityIndicator,
   ScrollView,
 } from 'react-native';
 import { Colors, FontFamily } from '../../theme/colors';
 import { Header } from '../../components/Header';
+import { SaraLoader } from '../../components/SaraLoader';
 import { ProductCard } from '../../components/ProductCard';
 import { useQuery } from '@tanstack/react-query';
 import { productsApi } from '../../services/productsApi';
@@ -55,7 +55,7 @@ export default function SearchScreen() {
   const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
 
   // Fetch products matching search query
-  const { data: searchResults = [], isLoading } = useQuery({
+  const { data: searchResults = [], isLoading, isError, refetch } = useQuery({
     queryKey: ['products', 'search', search],
     queryFn: () => productsApi.getProducts({ search, category: 'all' }),
     enabled: search.trim().length > 0,
@@ -231,10 +231,13 @@ export default function SearchScreen() {
 
           {/* Results List / Grid */}
           {isLoading ? (
-            <View style={styles.loadingContainer}>
-              <ActivityIndicator size="large" color={Colors.primary} />
-              <Text style={styles.loadingText}>Searching jewellery...</Text>
-            </View>
+            <SaraLoader message="Searching jewellery..." />
+          ) : isError ? (
+            <SaraLoader
+              animated={false}
+              message="Couldn't search right now. Please check your connection."
+              onRetry={() => void refetch()}
+            />
           ) : filteredProducts.length > 0 ? (
             <FlatList
               data={filteredProducts}

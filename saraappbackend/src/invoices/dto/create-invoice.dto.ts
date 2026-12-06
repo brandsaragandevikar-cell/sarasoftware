@@ -33,7 +33,7 @@ export class InvoiceItemDto {
   @IsString()
   product_id?: string;
 
-  @ApiPropertyOptional({ example: 'SG-RG-0104' })
+  @ApiPropertyOptional({ example: 'SKU-0001' })
   @IsOptional()
   @IsString()
   sku?: string;

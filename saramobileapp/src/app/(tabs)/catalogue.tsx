@@ -12,6 +12,7 @@ import {
 } from 'react-native';
 import { Colors, FontFamily } from '../../theme/colors';
 import { Header } from '../../components/Header';
+import { SaraLoader } from '../../components/SaraLoader';
 import { ProductCard } from '../../components/ProductCard';
 import { useQuery, useInfiniteQuery } from '@tanstack/react-query';
 import { productsApi } from '../../services/productsApi';
@@ -84,6 +85,7 @@ export default function CatalogueScreen() {
   const {
     data,
     isLoading,
+    isError,
     refetch,
     fetchNextPage,
     hasNextPage,
@@ -273,10 +275,13 @@ export default function CatalogueScreen() {
 
       {/* Main Listing */}
       {isLoading || (filteredProducts.length === 0 && isFetchingNextPage) ? (
-        <View style={styles.loaderContainer}>
-          <ActivityIndicator size="large" color={Colors.goldDark} />
-          <Text style={styles.loaderText}>Curating luxury jewellery...</Text>
-        </View>
+        <SaraLoader message="Curating luxury jewellery..." />
+      ) : isError && filteredProducts.length === 0 ? (
+        <SaraLoader
+          animated={false}
+          message="Couldn't load jewellery right now. Please check your connection."
+          onRetry={() => void refetch()}
+        />
       ) : filteredProducts.length === 0 ? (
         <View style={styles.emptyContainer}>
           <SlidersHorizontal size={40} color={Colors.goldLight} />

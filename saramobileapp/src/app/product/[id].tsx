@@ -5,7 +5,6 @@ import {
   StyleSheet,
   ScrollView,
   TouchableOpacity,
-  ActivityIndicator,
   Linking,
   FlatList,
   useWindowDimensions,
@@ -13,6 +12,7 @@ import {
 import { Image } from 'expo-image';
 import { useLocalSearchParams, useRouter, Stack } from 'expo-router';
 import { Colors, FontFamily } from '../../theme/colors';
+import { SaraLoader } from '../../components/SaraLoader';
 import { useQuery } from '@tanstack/react-query';
 import { productsApi } from '../../services/productsApi';
 import { useFavouritesStore } from '../../store/useFavouritesStore';
@@ -46,7 +46,7 @@ export default function ProductDetailScreen() {
   const [selectedImageIndex, setSelectedImageIndex] = useState(0);
 
 
-  const { data: product, isLoading } = useQuery({
+  const { data: product, isLoading, isError, refetch } = useQuery({
     queryKey: ['product', id],
     queryFn: () => productsApi.getProductById(id || ''),
     enabled: !!id,
@@ -78,11 +78,17 @@ export default function ProductDetailScreen() {
   });
 
   if (isLoading) {
+    return <SaraLoader message="Fetching certified details..." style={{ backgroundColor: Colors.background }} />;
+  }
+
+  if (isError) {
     return (
-      <View style={styles.loadingContainer}>
-        <ActivityIndicator size="large" color={Colors.goldDark} />
-        <Text style={styles.loadingText}>Fetching certified details...</Text>
-      </View>
+      <SaraLoader
+        animated={false}
+        message="Couldn't load this jewellery right now. Please check your connection."
+        onRetry={() => void refetch()}
+        style={{ backgroundColor: Colors.background }}
+      />
     );
   }
 
