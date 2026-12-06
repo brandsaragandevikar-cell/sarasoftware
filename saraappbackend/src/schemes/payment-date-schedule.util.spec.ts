@@ -85,4 +85,20 @@ describe('PAYMENT_DATE schedule', () => {
     expect(entries[2].dueDate).toEqual(ist('2027-03-17T23:59:59.999'));
     expect(b).toEqual(ist('2027-11-12T00:00:00'));
   });
+
+  it('one installment per month: after paying in January, the next waits for February', () => {
+    const jan15 = ist('2027-01-15T11:00:00'); // 1st installment paid 15 Jan
+    // Same month: the 2nd installment cannot be paid
+    expect(canPayInstallment(jan15, 2, ist('2027-01-28T10:00:00')).allowed).toBe(false);
+    // From 1 Feb it can
+    expect(canPayInstallment(jan15, 2, ist('2027-02-01T09:00:00')).allowed).toBe(true);
+  });
+
+  it('a missed month can be paid together with the current one, but not the next month', () => {
+    const jan15 = ist('2027-01-15T11:00:00');
+    const mar5 = ist('2027-03-05T10:00:00'); // February (2nd) was missed
+    expect(canPayInstallment(jan15, 2, mar5).allowed).toBe(true); // missed February installment
+    expect(canPayInstallment(jan15, 3, mar5).allowed).toBe(true); // current March installment
+    expect(canPayInstallment(jan15, 4, mar5).allowed).toBe(false); // April installment must wait
+  });
 });
