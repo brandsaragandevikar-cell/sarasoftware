@@ -1,0 +1,91 @@
+'use client';
+
+import Image from 'next/image';
+import Link from 'next/link';
+import { useEffect, useRef } from 'react';
+import { CalendarCheck, X } from 'lucide-react';
+import { site } from '@/config/site';
+import { ButtonLink } from '@/components/ui';
+import { metalLinks, moreLinks, type NavData } from './nav';
+
+/** Slide-in drawer with accordion sections (native <details>, keyboard accessible). */
+export function MobileMenu({ nav, open, onClose }: { nav: NavData; open: boolean; onClose: () => void }) {
+  const closeRef = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    closeRef.current?.focus();
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
+    document.addEventListener('keydown', onKey);
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.removeEventListener('keydown', onKey);
+      document.body.style.overflow = prev;
+    };
+  }, [open, onClose]);
+
+  if (!open) return null;
+
+  const group = (title: string, links: { name: string; href: string }[]) => (
+    <details className="group border-b border-line">
+      <summary className="flex cursor-pointer list-none items-center justify-between px-5 py-4 font-medium [&::-webkit-details-marker]:hidden">
+        {title}
+        <span aria-hidden className="text-lg text-primary transition-transform group-open:rotate-45">
+          +
+        </span>
+      </summary>
+      <ul className="space-y-3 px-5 pb-4 text-sm text-ink-soft">
+        {links.length === 0 && <li className="text-ink-muted">Coming soon</li>}
+        {links.map((l) => (
+          <li key={l.href}>
+            <Link href={l.href} onClick={onClose} className="block hover:text-primary">
+              {l.name}
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </details>
+  );
+
+  return (
+    <div className="fixed inset-0 z-50 lg:hidden" role="dialog" aria-modal="true" aria-label="Menu">
+      <button type="button" aria-label="Close menu" className="absolute inset-0 bg-[var(--bg-overlay)]" onClick={onClose} />
+      <div className="absolute inset-y-0 left-0 flex w-[85%] max-w-sm flex-col overflow-y-auto bg-surface shadow-hover">
+        <div className="flex items-center justify-between border-b border-line px-5 py-4">
+          <Image src={site.logo.wide} alt={site.name} width={180} height={36} className="h-7 w-auto" />
+          <button ref={closeRef} type="button" onClick={onClose} aria-label="Close menu" className="rounded-full p-2 text-primary">
+            <X className="h-5 w-5" aria-hidden />
+          </button>
+        </div>
+        {group(
+          'Jewellery',
+          nav.categories.map((c) => ({ name: c.name, href: `/category/${c.slug}` })),
+        )}
+        {group('Shop by Metal', metalLinks)}
+        {group(
+          'Collections',
+          nav.collections.map((c) => ({ name: c.name, href: `/collections/${c.slug}` })),
+        )}
+        {group('Our Stores', [
+          ...nav.branches.map((b) => ({ name: b.name, href: `/stores/${b.slug}` })),
+          { name: 'All stores', href: '/stores' },
+        ])}
+        {[
+          { name: 'Offers & Schemes', href: '/offers' },
+          { name: 'Wishlist', href: '/wishlist' },
+          ...moreLinks,
+        ].map((l) => (
+          <Link key={l.href} href={l.href} onClick={onClose} className="border-b border-line px-5 py-4 font-medium hover:text-primary">
+            {l.name}
+          </Link>
+        ))}
+        <div className="p-5">
+          <ButtonLink href="/book-appointment" className="w-full" onClick={onClose}>
+            <CalendarCheck className="h-4 w-4" aria-hidden /> Book Appointment
+          </ButtonLink>
+        </div>
+      </div>
+    </div>
+  );
+}
