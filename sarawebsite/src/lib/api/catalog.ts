@@ -1,7 +1,7 @@
 import 'server-only';
 import { cache } from 'react';
 import type { Category, Collection, Paginated, ProductDetail, ProductFilters, ProductSummary } from '@/types';
-import { absoluteMediaUrl, apiGet, asList } from './client';
+import { absoluteMediaUrl, apiGet, asList, unwrapData } from './client';
 import { num, str, titleCase } from '@/lib/utils/format';
 
 type Raw = Record<string, unknown>;
@@ -103,7 +103,10 @@ function mapProductDetail(raw: Raw): ProductDetail | null {
     stoneWeight: stone,
     isHallmarked: pieces.some((p) => Boolean(str(p.huid))),
     branches: branchLinks
-      .filter((b) => b.availability_status === 'ACTIVE' && (b.branch as Raw | undefined)?.status !== 'INACTIVE')
+      .filter((b) => {
+        const branch = b.branch as Raw | undefined;
+        return b.availability_status === 'ACTIVE' && Boolean(branch?.name) && branch?.status !== 'INACTIVE';
+      })
       .map((b) => ({ name: String((b.branch as Raw).name), city: str((b.branch as Raw).city) })),
   };
 }
@@ -119,7 +122,8 @@ export const getCategories = cache(async (): Promise<Category[]> => {
 
 export const getCategory = cache(async (slug: string): Promise<Category | null> => {
   const payload = await apiGet<Raw>(`/categories/${encodeURIComponent(slug)}`, { tags: ['categories'] });
-  return payload ? mapCategory(payload) : null;
+  const raw = unwrapData<Raw>(payload);
+  return raw ? mapCategory(raw) : null;
 });
 
 export const getCollections = cache(async (): Promise<Collection[]> => {
@@ -131,13 +135,14 @@ export const getCollections = cache(async (): Promise<Collection[]> => {
 
 export const getCollection = cache(async (slug: string): Promise<Collection | null> => {
   const payload = await apiGet<Raw>(`/collections/${encodeURIComponent(slug)}`, { tags: ['collections'] });
-  return payload ? mapCollection(payload) : null;
+  const raw = unwrapData<Raw>(payload);
+  return raw ? mapCollection(raw) : null;
 });
 
 export async function getProducts(filters: ProductFilters = {}): Promise<Paginated<ProductSummary>> {
   const limit = Math.min(filters.limit ?? 24, 60);
   const page = Math.max(filters.page ?? 1, 1);
-  const payload = await apiGet<{ data?: Raw[]; meta?: Raw }>('/products', {
+  const payload = await apiGet<Raw>('/products', {
     tags: ['products'],
     query: {
       page,
@@ -153,7 +158,8 @@ export async function getProducts(filters: ProductFilters = {}): Promise<Paginat
   const items = asList(payload)
     .map(mapProductSummary)
     .filter((p): p is ProductSummary => p !== null);
-  const meta = (payload?.meta ?? {}) as Raw;
+  const pagePayload = unwrapData<{ meta?: Raw }>(payload);
+  const meta = (pagePayload?.meta ?? {}) as Raw;
   return {
     items,
     total: num(meta.total) ?? items.length,
@@ -164,7 +170,7 @@ export async function getProducts(filters: ProductFilters = {}): Promise<Paginat
 
 export const getProduct = cache(async (slug: string): Promise<ProductDetail | null> => {
   const payload = await apiGet<Raw>(`/products/${encodeURIComponent(slug)}`, { tags: ['products', `product:${slug}`] });
-  const raw = (payload && 'data' in payload && payload.data && !Array.isArray(payload.data) ? payload.data : payload) as Raw | null;
+  const raw = unwrapData<Raw>(payload);
   return raw ? mapProductDetail(raw) : null;
 });
 

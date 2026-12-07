@@ -7,7 +7,7 @@ import { NextResponse } from 'next/server';
  *   Header: x-revalidate-secret: <REVALIDATE_SECRET>
  *   Body:   { "tags": ["products", "product:<slug>", "categories", "collections", "branches", "rates"], "paths": ["/"] }
  */
-const ALLOWED_TAG = /^(products|categories|collections|branches|rates|product:[a-z0-9-]+)$/;
+const ALLOWED_TAG = /^(products|categories|collections|branches|rates|product:[a-zA-Z0-9&._-]+)$/;
 
 export async function POST(request: Request) {
   const secret = process.env.REVALIDATE_SECRET;

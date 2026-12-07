@@ -79,5 +79,9 @@ services:
     envVars:
       - key: NODE_VERSION
         value: "22"
+      - key: NEXT_PUBLIC_SITE_URL
+        value: https://sara-website-nns2.onrender.com
       - key: NEXT_PUBLIC_API_URL
         value: https://sara-backend-ajvk.onrender.com/api
+      - key: IMAGE_HOSTS
+        value: images.unsplash.com
