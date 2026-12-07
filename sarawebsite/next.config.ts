@@ -1,7 +1,59 @@
 import type { NextConfig } from 'next';
 
+/**
+ * Images: product/category photos come from the backend (relative /uploads paths are made
+ * absolute with the API origin). Allow that host plus any extra hosts in IMAGE_HOSTS
+ * (comma separated, e.g. a CDN or Supabase Storage domain).
+ */
+const apiUrl = process.env.API_BASE_URL || process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3000/api';
+const apiHost = (() => {
+  try {
+    return new URL(apiUrl);
+  } catch {
+    return new URL('http://localhost:3000');
+  }
+})();
+const extraHosts = (process.env.IMAGE_HOSTS || '').split(',').map((h) => h.trim()).filter(Boolean);
+
+const remotePatterns = [
+  { protocol: apiHost.protocol.replace(':', '') as 'http' | 'https', hostname: apiHost.hostname, port: apiHost.port, pathname: '/**' },
+  ...extraHosts.map((hostname) => ({ protocol: 'https' as const, hostname, pathname: '/**' })),
+];
+
+const csp = [
+  "default-src 'self'",
+  // Next.js inline bootstrap scripts + Turnstile + Google Analytics
+  "script-src 'self' 'unsafe-inline' https://challenges.cloudflare.com https://www.googletagmanager.com",
+  "style-src 'self' 'unsafe-inline'",
+  `img-src 'self' data: blob: ${apiHost.origin} ${extraHosts.map((h) => `https://${h}`).join(' ')} https://www.google-analytics.com https://www.googletagmanager.com`,
+  "font-src 'self'",
+  `connect-src 'self' ${apiHost.origin} https://challenges.cloudflare.com https://www.google-analytics.com https://region1.google-analytics.com`,
+  'frame-src https://challenges.cloudflare.com https://www.google.com https://maps.google.com',
+  "frame-ancestors 'self'",
+  "base-uri 'self'",
+  "form-action 'self'",
+  "object-src 'none'",
+].join('; ');
+
+const securityHeaders = [
+  { key: 'Content-Security-Policy', value: csp },
+  { key: 'Strict-Transport-Security', value: 'max-age=63072000; includeSubDomains; preload' },
+  { key: 'X-Frame-Options', value: 'SAMEORIGIN' },
+  { key: 'X-Content-Type-Options', value: 'nosniff' },
+  { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
+  { key: 'Permissions-Policy', value: 'camera=(), microphone=(), geolocation=(), payment=()' },
+];
+
 const nextConfig: NextConfig = {
   reactStrictMode: true,
+  poweredByHeader: false,
+  images: {
+    remotePatterns,
+    formats: ['image/avif', 'image/webp'],
+  },
+  async headers() {
+    return [{ source: '/:path*', headers: securityHeaders }];
+  },
 };
 
 export default nextConfig;

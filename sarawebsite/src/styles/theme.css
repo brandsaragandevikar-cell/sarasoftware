@@ -1,0 +1,81 @@
+/*
+ * SARA Gandevikar Jewellers: ALL design values live in this one file.
+ * Change a value here and the whole website follows. Components never hard-code
+ * colours, font sizes, spacing, radii or shadows; they use these variables
+ * (directly, or through the Tailwind tokens mapped in globals.css).
+ */
+:root {
+  /* Brand colours (from the SARA logo) */
+  --color-primary: #662d91; /* Royal Purple */
+  --color-primary-light: #8a55b3;
+  --color-primary-dark: #4a1f6b;
+  --color-secondary: #cc982c; /* Metallic gold sampled from the logo */
+  --color-secondary-light: #e7c66f;
+  --color-secondary-dark: #a07418;
+  --color-accent: #d9b25a;
+  --gradient-gold: linear-gradient(135deg, #a07418 0%, #e7c66f 45%, #cc982c 70%, #a07418 100%);
+
+  /* Backgrounds */
+  --bg-body: #fffdf8;
+  --bg-surface: #ffffff;
+  --bg-muted: #f8f3ea;
+  --bg-tint: #f4eef8; /* very light purple wash */
+  --bg-topbar: var(--color-primary);
+  --bg-footer: #2a1440;
+  --bg-overlay: rgba(42, 20, 64, 0.55);
+
+  /* Text */
+  --text-primary: #2b2420;
+  --text-secondary: #5e534b;
+  --text-muted: #8a7f76;
+  --text-on-primary: #ffffff;
+  --text-on-dark: #f6efe2;
+  --text-on-dark-muted: #c9bcd6;
+  --text-link: var(--color-primary);
+  --text-gold: #8a6410; /* darker gold for small text on light backgrounds (AA contrast) */
+
+  /* Borders and states */
+  --border-color: #eadfcb;
+  --border-strong: #d8c7a6;
+  --color-success: #2e7d32;
+  --color-error: #c62828;
+  --color-warning: #b45309;
+  --color-whatsapp: #1fa855;
+  --focus-ring: #662d91;
+
+  /* Typography */
+  --font-heading: var(--font-playfair), 'Playfair Display', Georgia, serif;
+  --font-body: var(--font-poppins), 'Poppins', system-ui, sans-serif;
+  --fs-xs: 0.75rem;
+  --fs-sm: 0.875rem;
+  --fs-base: 1rem;
+  --fs-lg: 1.125rem;
+  --fs-xl: 1.5rem;
+  --fs-2xl: 2rem;
+  --fs-3xl: 2.75rem;
+  --lh-tight: 1.2;
+  --lh-normal: 1.6;
+  --tracking-wide: 0.08em;
+
+  /* Spacing, radius, shadow */
+  --space-section: 5rem;
+  --space-section-mobile: 3rem;
+  --container-max: 1280px;
+  --container-pad: 1rem;
+  --header-height: 76px;
+  --header-height-compact: 60px;
+  --radius-sm: 4px;
+  --radius-md: 8px;
+  --radius-lg: 16px;
+  --radius-full: 9999px;
+  --shadow-card: 0 4px 20px rgba(43, 36, 32, 0.08);
+  --shadow-hover: 0 8px 30px rgba(43, 36, 32, 0.14);
+  --shadow-header: 0 2px 12px rgba(43, 36, 32, 0.08);
+
+  /* Animation */
+  --transition-fast: 200ms ease;
+  --transition-slow: 600ms ease;
+  --slider-fade-duration: 1000ms;
+  --slider-autoplay-delay: 5000ms;
+  --topbar-rotate-delay: 5000ms;
+}
