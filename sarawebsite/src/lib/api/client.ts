@@ -10,7 +10,8 @@ import 'server-only';
  */
 
 const DEFAULT_REVALIDATE_SECONDS = 300;
-const TIMEOUT_MS = Number(process.env.API_TIMEOUT_MS || 8000);
+const DEFAULT_TIMEOUT_MS = process.env.NEXT_PHASE === 'phase-production-build' ? 45_000 : 25_000;
+const TIMEOUT_MS = Number(process.env.API_TIMEOUT_MS || DEFAULT_TIMEOUT_MS);
 
 export function apiBaseUrl(): string {
   const raw = process.env.API_BASE_URL || process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3000/api';
@@ -56,9 +57,24 @@ export async function apiGet<T = unknown>(path: string, options: FetchOptions = 
   }
 }
 
-/** Backend lists are returned either as an array or as { data: [...] }. */
+/**
+ * Backend lists are returned as an array, `{ data: [...] }`, or `{ success, data: { data: [...] } }`
+ * when paginated endpoints pass through the backend ResponseInterceptor.
+ */
 export function asList(payload: unknown): Record<string, unknown>[] {
   if (Array.isArray(payload)) return payload as Record<string, unknown>[];
   const data = (payload as { data?: unknown } | null)?.data;
-  return Array.isArray(data) ? (data as Record<string, unknown>[]) : [];
+  if (Array.isArray(data)) return data as Record<string, unknown>[];
+  const nested = (data as { data?: unknown } | null | undefined)?.data;
+  return Array.isArray(nested) ? (nested as Record<string, unknown>[]) : [];
+}
+
+/** Unwraps `{ data: T }` response envelopes while leaving unwrapped objects intact. */
+export function unwrapData<T = Record<string, unknown>>(payload: unknown): T | null {
+  if (!payload || typeof payload !== 'object' || Array.isArray(payload)) return null;
+  const record = payload as { data?: unknown };
+  if ('data' in record && record.data && typeof record.data === 'object' && !Array.isArray(record.data)) {
+    return record.data as T;
+  }
+  return payload as T;
 }

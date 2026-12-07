@@ -34,11 +34,13 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     if (page >= res.totalPages || res.items.length === 0) break;
   }
 
+  const xmlUrl = (path: string) => absoluteUrl(path).replace(/&/g, '&amp;');
+
   return [
-    ...STATIC_PATHS.map(([path, priority, changeFrequency]) => ({ url: absoluteUrl(path), lastModified: now, priority, changeFrequency })),
-    ...categories.map((c) => ({ url: absoluteUrl(`/category/${c.slug}`), lastModified: now, priority: 0.8, changeFrequency: 'weekly' as const })),
-    ...collections.map((c) => ({ url: absoluteUrl(`/collections/${c.slug}`), lastModified: now, priority: 0.7, changeFrequency: 'weekly' as const })),
-    ...branches.map((b) => ({ url: absoluteUrl(`/stores/${b.slug}`), lastModified: now, priority: 0.7, changeFrequency: 'monthly' as const })),
-    ...productSlugs.map((slug) => ({ url: absoluteUrl(`/product/${slug}`), lastModified: now, priority: 0.6, changeFrequency: 'weekly' as const })),
+    ...STATIC_PATHS.map(([path, priority, changeFrequency]) => ({ url: xmlUrl(path), lastModified: now, priority, changeFrequency })),
+    ...categories.map((c) => ({ url: xmlUrl(`/category/${c.slug}`), lastModified: now, priority: 0.8, changeFrequency: 'weekly' as const })),
+    ...collections.map((c) => ({ url: xmlUrl(`/collections/${c.slug}`), lastModified: now, priority: 0.7, changeFrequency: 'weekly' as const })),
+    ...branches.map((b) => ({ url: xmlUrl(`/stores/${b.slug}`), lastModified: now, priority: 0.7, changeFrequency: 'monthly' as const })),
+    ...productSlugs.map((slug) => ({ url: xmlUrl(`/product/${slug}`), lastModified: now, priority: 0.6, changeFrequency: 'weekly' as const })),
   ];
 }

@@ -46,7 +46,7 @@ export function ProductGallery({ images, name }: { images: ImageRef[]; name: str
       {images.length > 1 && (
         <ul className="flex gap-2 overflow-x-auto sm:w-20 sm:flex-col" aria-label="Product images">
           {images.map((img, i) => (
-            <li key={img.url} className="shrink-0">
+            <li key={`${img.url}-${i}`} className="shrink-0">
               <button
                 type="button"
                 onClick={() => setActive(i)}

@@ -13,7 +13,13 @@ const apiHost = (() => {
     return new URL('http://localhost:3000');
   }
 })();
-const extraHosts = (process.env.IMAGE_HOSTS || '').split(',').map((h) => h.trim()).filter(Boolean);
+const DEFAULT_IMAGE_HOSTS = ['images.unsplash.com'];
+const extraHosts = Array.from(
+  new Set([
+    ...DEFAULT_IMAGE_HOSTS,
+    ...(process.env.IMAGE_HOSTS || '').split(',').map((h) => h.trim()).filter(Boolean),
+  ]),
+);
 
 const remotePatterns = [
   { protocol: apiHost.protocol.replace(':', '') as 'http' | 'https', hostname: apiHost.hostname, port: apiHost.port, pathname: '/**' },
