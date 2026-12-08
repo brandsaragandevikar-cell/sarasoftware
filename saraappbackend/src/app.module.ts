@@ -24,6 +24,7 @@ import { BarcodeDeptModule } from './barcode-dept/barcode-dept.module';
 import { SellingCountersModule } from './selling-counters/selling-counters.module';
 import { WhatsAppModule } from './whatsapp/whatsapp.module';
 import { PermissionsModule } from './permissions/permissions.module';
+import { WebsiteModule } from './website/website.module';
 
 @Module({
   imports: [
@@ -50,6 +51,7 @@ import { PermissionsModule } from './permissions/permissions.module';
     BarcodeDeptModule,
     SellingCountersModule,
     WhatsAppModule,
+    WebsiteModule,
   ],
   controllers: [AppController],
   providers: [AppService],

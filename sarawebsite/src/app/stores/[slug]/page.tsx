@@ -1,16 +1,18 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
-import { MapPin, MessageCircle, Navigation, Phone } from 'lucide-react';
+import Image from 'next/image';
+import { Clock, Mail, MapPin, MessageCircle, Navigation, Phone } from 'lucide-react';
 import { getBranchBySlug, getBranches } from '@/lib/api/stores';
 import { pageMetadata } from '@/lib/seo/metadata';
 import { branchJsonLd } from '@/lib/seo/jsonld';
-import { offers, site } from '@/config/site';
-import { isActiveWindow, whatsappLink } from '@/lib/utils/format';
+import { site } from '@/config/site';
+import { getWebsiteContent } from '@/lib/api/website';
 import { Container, PageHeader, Section, SectionHeading } from '@/components/layout/primitives';
 import { JsonLd } from '@/components/common/JsonLd';
 import { BookAppointmentForm } from '@/components/forms';
 import { OfferCard } from '@/components/cards';
 import { buttonClasses } from '@/components/ui';
+import { WhatsAppAnchor } from '@/components/common/SiteSettings';
 
 export const revalidate = 3600;
 
@@ -27,19 +29,24 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const place = [branch.name, branch.city ?? site.city].join(', ');
   return pageMetadata({
     title: `Jewellery Showroom: ${place}`,
-    description: `Visit ${site.name} at ${[branch.address, branch.city].filter(Boolean).join(', ') || place}. Gold, diamond and bridal jewellery. Call or WhatsApp for directions.`,
+    description: branch.description?.slice(0, 155) ?? `Visit ${site.name} at ${[branch.address, branch.city].filter(Boolean).join(', ') || place}. Gold, diamond and bridal jewellery. Call or WhatsApp for directions.`,
     path: `/stores/${branch.slug}`,
+    ...(branch.image ? { image: branch.image } : {}),
   });
 }
 
 export default async function StorePage({ params }: Props) {
   const { slug } = await params;
-  const [branch, branches] = await Promise.all([getBranchBySlug(slug), getBranches()]);
+  const [branch, branches, content] = await Promise.all([getBranchBySlug(slug), getBranches(), getWebsiteContent()]);
   if (!branch) notFound();
   const address = [branch.address, branch.city].filter(Boolean).join(', ');
-  const mapQuery = encodeURIComponent([site.name, branch.name, address].filter(Boolean).join(', '));
+  const hasCoords = branch.latitude !== undefined && branch.longitude !== undefined;
+  const mapQuery = hasCoords
+    ? `${branch.latitude},${branch.longitude}`
+    : encodeURIComponent([site.name, branch.name, address].filter(Boolean).join(', '));
+  const directionsUrl = branch.mapUrl ?? `https://www.google.com/maps/search/?api=1&query=${mapQuery}`;
   const phone = branch.phone ? branch.phone.replace(/\D/g, '').slice(-10) : undefined;
-  const branchOffers = offers.filter((o) => isActiveWindow(o.startDate, o.endDate)).slice(0, 3);
+  const branchOffers = content.offers.slice(0, 3);
 
   return (
     <>
@@ -52,6 +59,12 @@ export default async function StorePage({ params }: Props) {
       <Container className="section-y">
         <div className="grid gap-8 lg:grid-cols-2">
           <div className="space-y-5">
+            {branch.image && (
+              <div className="relative aspect-[16/9] overflow-hidden rounded-lg border border-line">
+                <Image src={branch.image} alt={`${site.shortName} ${branch.name} showroom`} fill sizes="(min-width: 1024px) 50vw, 100vw" className="object-cover" priority />
+              </div>
+            )}
+            {branch.description && <p className="whitespace-pre-line text-ink-soft">{branch.description}</p>}
             {address && (
               <p className="flex gap-3 text-ink-soft">
                 <MapPin className="mt-1 h-5 w-5 shrink-0 text-primary" aria-hidden /> {address}
@@ -63,17 +76,30 @@ export default async function StorePage({ params }: Props) {
                 <a href={`tel:+91${phone}`} className="hover:text-primary">+91 {phone}</a>
               </p>
             )}
-            <p className="text-sm text-ink-muted">Please call or WhatsApp us to confirm today’s opening hours.</p>
+            {branch.email && (
+              <p className="flex gap-3 text-ink-soft">
+                <Mail className="mt-1 h-5 w-5 shrink-0 text-primary" aria-hidden />
+                <a href={`mailto:${branch.email}`} className="hover:text-primary">{branch.email}</a>
+              </p>
+            )}
+            {branch.openingHours ? (
+              <div className="flex gap-3 text-ink-soft">
+                <Clock className="mt-1 h-5 w-5 shrink-0 text-primary" aria-hidden />
+                <p className="whitespace-pre-line">{branch.openingHours}</p>
+              </div>
+            ) : (
+              <p className="text-sm text-ink-muted">Please call or WhatsApp us to confirm today’s opening hours.</p>
+            )}
             <div className="flex flex-wrap gap-3">
               {phone && (
                 <a href={`tel:+91${phone}`} className={buttonClasses('outline')}>
                   <Phone className="h-4 w-4" aria-hidden /> Call
                 </a>
               )}
-              <a href={whatsappLink(site.contact.whatsapp, `Hello, I would like to visit your ${branch.name} showroom.`)} target="_blank" rel="noopener noreferrer" className={buttonClasses('whatsapp')}>
+              <WhatsAppAnchor number={branch.whatsapp} message={`Hello, I would like to visit your ${branch.name} showroom.`} className={buttonClasses('whatsapp')}>
                 <MessageCircle className="h-4 w-4" aria-hidden /> WhatsApp
-              </a>
-              <a href={`https://www.google.com/maps/search/?api=1&query=${mapQuery}`} target="_blank" rel="noopener noreferrer" className={buttonClasses('primary')}>
+              </WhatsAppAnchor>
+              <a href={directionsUrl} target="_blank" rel="noopener noreferrer" className={buttonClasses('primary')}>
                 <Navigation className="h-4 w-4" aria-hidden /> Get Directions
               </a>
             </div>

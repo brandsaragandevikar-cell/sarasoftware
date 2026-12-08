@@ -1,4 +1,4 @@
-import { IsArray, IsBoolean, IsEnum, IsInt, IsNotEmpty, IsOptional, IsString, ValidateNested } from 'class-validator';
+import { IsArray, IsBoolean, IsEnum, IsInt, IsNotEmpty, IsOptional, IsString, ValidateIf, ValidateNested } from 'class-validator';
 import { Type } from 'class-transformer';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Status } from '@prisma/client';
@@ -51,6 +51,14 @@ export class CreateCategoryDto {
   @IsOptional()
   @IsInt()
   sort_order?: number;
+
+  @ApiPropertyOptional({
+    description: 'Parent category id to make this a sub-category (website mega menu). null = top-level.',
+    nullable: true,
+  })
+  @ValidateIf((_, v) => v !== null && v !== undefined)
+  @IsString()
+  parent_id?: string | null;
 
   @ApiPropertyOptional({ type: () => CategoryRecommendationRuleDto })
   @IsOptional()

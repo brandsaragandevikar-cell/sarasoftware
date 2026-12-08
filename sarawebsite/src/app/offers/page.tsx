@@ -1,7 +1,6 @@
 import Image from 'next/image';
 import Link from 'next/link';
-import { offers } from '@/config/site';
-import { isActiveWindow } from '@/lib/utils/format';
+import { getWebsiteContent } from '@/lib/api/website';
 import { pageMetadata } from '@/lib/seo/metadata';
 import { Container, PageHeader } from '@/components/layout/primitives';
 import { EmptyState, buttonClasses } from '@/components/ui';
@@ -12,8 +11,10 @@ export const metadata = pageMetadata({
   path: '/offers',
 });
 
-export default function OffersPage() {
-  const active = offers.filter((o) => isActiveWindow(o.startDate, o.endDate));
+export const revalidate = 300;
+
+export default async function OffersPage() {
+  const active = (await getWebsiteContent()).offers;
   return (
     <>
       <PageHeader title="Offers & Schemes" description="Save smartly towards the jewellery you love." crumbs={[{ name: 'Offers' }]} />
@@ -30,11 +31,16 @@ export default function OffersPage() {
                 <p className="mt-2 text-ink-soft">{o.description}</p>
                 {o.terms && <p className="mt-2 text-xs text-ink-muted">Terms: {o.terms}</p>}
               </div>
-              {o.href && (
-                <Link href={o.href} className={buttonClasses('primary')}>
-                  Ask about this
-                </Link>
-              )}
+              {o.href &&
+                (o.href.startsWith('/') ? (
+                  <Link href={o.href} className={buttonClasses('primary')}>
+                    Ask about this
+                  </Link>
+                ) : (
+                  <a href={o.href} target="_blank" rel="noopener noreferrer" className={buttonClasses('primary')}>
+                    Know more
+                  </a>
+                ))}
             </div>
           </article>
         ))}

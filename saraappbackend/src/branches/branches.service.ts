@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException, BadRequestException, ForbiddenException } from '@nestjs/common';
+import { Injectable, NotFoundException, BadRequestException, ForbiddenException, ConflictException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { Status, AssignmentStatus, Role } from '@prisma/client';
 import { CreateBranchDto } from './dto/create-branch.dto';
@@ -42,12 +42,24 @@ export class BranchesService {
       code = `${code.slice(0, 3)}${Math.floor(1 + Math.random() * 9)}`;
     }
 
+    await this.assertSlugAvailable(dto.slug, null);
+
     return this.prisma.branch.create({
       data: {
         ...dto,
         code,
       },
     });
+  }
+
+  /** Branch web addresses (/stores/<slug>) must be unique. */
+  private async assertSlugAvailable(slug: string | null | undefined, branchId: string | null) {
+    if (!slug) return;
+    const clash = await this.prisma.branch.findFirst({
+      where: { slug, ...(branchId ? { NOT: { id: branchId } } : {}) },
+      select: { name: true },
+    });
+    if (clash) throw new ConflictException(`Web address '${slug}' is already used by ${clash.name}`);
   }
 
   async findAll(status?: Status) {
@@ -96,6 +108,16 @@ export class BranchesService {
         phone: b.phone,
         status: b.status,
         createdAt: b.created_at,
+        is_main_hub: b.is_main_hub,
+        slug: b.slug,
+        whatsapp: b.whatsapp,
+        email: b.email,
+        opening_hours: b.opening_hours,
+        map_url: b.map_url,
+        latitude: b.latitude,
+        longitude: b.longitude,
+        image_url: b.image_url,
+        website_description: b.website_description,
         counts: {
           schemes: b._count.schemes,
           payments: b._count.payments,
@@ -133,6 +155,7 @@ export class BranchesService {
 
   async update(id: string, dto: UpdateBranchDto) {
     await this.findOne(id);
+    await this.assertSlugAvailable(dto.slug, id);
 
     return this.prisma.branch.update({
       where: { id },

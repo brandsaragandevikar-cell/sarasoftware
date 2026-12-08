@@ -3,10 +3,19 @@ import Link from 'next/link';
 import { Mail, MapPin, Phone } from 'lucide-react';
 import { site } from '@/config/site';
 import { SocialIcons } from '@/components/common/SocialIcons';
-import { NewsletterForm } from '@/components/forms';
-import { metalLinks, type NavData } from './nav';
+import type { SiteSettings } from '@/lib/api/website';
+import { contentLinks, metalLinks, type NavData } from './nav';
 
-export function Footer({ nav, branches }: { nav: NavData; branches: { name: string; slug: string; city?: string; phone?: string }[] }) {
+export function Footer({
+  nav,
+  branches,
+  settings,
+}: {
+  nav: NavData;
+  branches: { name: string; slug: string; city?: string; phone?: string }[];
+  settings: SiteSettings;
+}) {
+  const { contact } = settings;
   const year = new Date().getFullYear();
   const linkCls = 'text-on-dark-muted transition-colors hover:text-gold-light';
   const heading = 'mb-4 font-heading text-lg text-gold-light';
@@ -19,20 +28,20 @@ export function Footer({ nav, branches }: { nav: NavData; branches: { name: stri
           <div className="inline-block rounded-lg bg-body p-3">
             <Image src={site.logo.full} alt={site.name} width={120} height={94} className="h-20 w-auto" />
           </div>
-          <p className="mt-5 max-w-sm text-sm text-on-dark-muted">{site.tagline}.</p>
+          <p className="mt-5 max-w-sm text-sm text-on-dark-muted">{settings.tagline.replace(/\.$/, '')}.</p>
           <ul className="mt-5 space-y-2 text-sm">
             <li>
-              <a href={`tel:${site.contact.phoneTel}`} className={`flex items-center gap-2 ${linkCls}`}>
-                <Phone className="h-4 w-4" aria-hidden /> {site.contact.phoneDisplay}
+              <a href={`tel:${contact.phoneTel}`} className={`flex items-center gap-2 ${linkCls}`}>
+                <Phone className="h-4 w-4" aria-hidden /> {contact.phoneDisplay}
               </a>
             </li>
             <li>
-              <a href={`mailto:${site.contact.email}`} className={`flex items-center gap-2 ${linkCls}`}>
-                <Mail className="h-4 w-4" aria-hidden /> {site.contact.email}
+              <a href={`mailto:${contact.email}`} className={`flex items-center gap-2 ${linkCls}`}>
+                <Mail className="h-4 w-4" aria-hidden /> {contact.email}
               </a>
             </li>
           </ul>
-          <SocialIcons className="mt-5 text-on-dark" />
+          <SocialIcons social={settings.social} className="mt-5 text-on-dark" />
         </div>
 
         <div className="lg:col-span-2">
@@ -67,6 +76,7 @@ export function Footer({ nav, branches }: { nav: NavData; branches: { name: stri
               ['Custom Jewellery', '/custom-jewellery'],
               ['FAQs', '/faq'],
               ['Contact Us', '/contact'],
+              ...contentLinks(nav).map((l) => [l.name, l.href]),
             ].map(([name, href]) => (
               <li key={href}>
                 <Link href={href} className={linkCls}>
@@ -99,9 +109,6 @@ export function Footer({ nav, branches }: { nav: NavData; branches: { name: stri
               ))}
             </ul>
           )}
-          <div className="mt-6 rounded-lg bg-body p-4 text-ink">
-            <NewsletterForm />
-          </div>
         </div>
       </div>
 

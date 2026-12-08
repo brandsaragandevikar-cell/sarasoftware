@@ -293,6 +293,13 @@ model Category {
   recommendation_targets CategoryRecommendationTarget[]
   purchaseInwardLines PurchaseInwardLine[]
   jewelleryPieces     JewelleryPiece[]
+
+  /// Optional parent for sub-categories (website mega menu). Top-level categories have no parent.
+  parent_id   String?
+  parent      Category?  @relation("CategoryTree", fields: [parent_id], references: [id], onDelete: SetNull)
+  children    Category[] @relation("CategoryTree")
+
+  @@index([parent_id])
 }
 
 model Collection {
@@ -426,6 +433,17 @@ model Branch {
   status      Status   @default(ACTIVE)
   created_at  DateTime @default(now())
   updated_at  DateTime @updatedAt
+
+  // Public website details (all optional)
+  slug                String?  @unique
+  whatsapp            String?
+  email               String?
+  opening_hours       String?
+  map_url             String?
+  latitude            Float?
+  longitude           Float?
+  image_url           String?
+  website_description String?
 
   products                ProductBranch[]
   employeeAssignments     EmployeeBranch[]
@@ -1487,3 +1505,181 @@ model CustomerDeletionRequest {
   @@index([status])
 }
 
+
+// ---------------------------------------------------------------------------
+// Public website content (managed from CMS > Website)
+// ---------------------------------------------------------------------------
+
+/// Single row (id = "default") with site-wide contact and social settings.
+model WebsiteSettings {
+  id              String   @id @default("default")
+  tagline         String?
+  phone_display   String?
+  phone_tel       String?
+  whatsapp_number String?
+  email           String?
+  instagram_url   String?
+  facebook_url    String?
+  youtube_url     String?
+  updated_at      DateTime @updatedAt
+}
+
+model WebsiteAnnouncement {
+  id         String    @id @default(uuid())
+  message    String
+  link       String?
+  start_date DateTime? @db.Date
+  end_date   DateTime? @db.Date
+  sort_order Int       @default(0)
+  status     Status    @default(ACTIVE)
+  created_at DateTime  @default(now())
+  updated_at DateTime  @updatedAt
+
+  @@index([status, sort_order])
+}
+
+model WebsiteBanner {
+  id            String    @id @default(uuid())
+  title         String
+  subtitle      String?
+  eyebrow       String?
+  image_desktop String
+  image_mobile  String?
+  alt_text      String?
+  link          String?
+  button_text   String?
+  position      String    @default("HOME_HERO")
+  start_date    DateTime? @db.Date
+  end_date      DateTime? @db.Date
+  sort_order    Int       @default(0)
+  status        Status    @default(ACTIVE)
+  created_at    DateTime  @default(now())
+  updated_at    DateTime  @updatedAt
+
+  @@index([position, status, sort_order])
+}
+
+model WebsiteOffer {
+  id          String    @id @default(uuid())
+  title       String
+  description String?
+  image_url   String?
+  alt_text    String?
+  link        String?
+  terms       String?
+  start_date  DateTime? @db.Date
+  end_date    DateTime? @db.Date
+  sort_order  Int       @default(0)
+  status      Status    @default(ACTIVE)
+  created_at  DateTime  @default(now())
+  updated_at  DateTime  @updatedAt
+
+  @@index([status, sort_order])
+}
+
+model WebsiteTestimonial {
+  id            String   @id @default(uuid())
+  customer_name String
+  city          String?
+  rating        Int?
+  message       String
+  image_url     String?
+  sort_order    Int      @default(0)
+  status        Status   @default(ACTIVE)
+  created_at    DateTime @default(now())
+  updated_at    DateTime @updatedAt
+
+  @@index([status, sort_order])
+}
+
+model WebsiteFaq {
+  id         String   @id @default(uuid())
+  question   String
+  answer     String
+  category   String?
+  sort_order Int      @default(0)
+  status     Status   @default(ACTIVE)
+  created_at DateTime @default(now())
+  updated_at DateTime @updatedAt
+
+  @@index([status, sort_order])
+}
+
+/// Simple content pages (about, privacy-policy, terms, exchange-policy, ...).
+/// `content` is plain text: blank lines separate paragraphs, lines starting with "## " are headings.
+model WebsitePage {
+  id              String   @id @default(uuid())
+  slug            String   @unique
+  title           String
+  description     String?
+  content         String
+  seo_title       String?
+  seo_description String?
+  status          Status   @default(ACTIVE)
+  created_at      DateTime @default(now())
+  updated_at      DateTime @updatedAt
+}
+
+model WebsiteBlogPost {
+  id              String    @id @default(uuid())
+  title           String
+  slug            String    @unique
+  excerpt         String?
+  cover_image     String?
+  content         String
+  author          String?
+  tags            String[]  @default([])
+  published_at    DateTime?
+  seo_title       String?
+  seo_description String?
+  status          Status    @default(DRAFT)
+  created_at      DateTime  @default(now())
+  updated_at      DateTime  @updatedAt
+
+  @@index([status, published_at])
+}
+
+model WebsiteGalleryItem {
+  id         String   @id @default(uuid())
+  title      String?
+  image_url  String
+  video_url  String?
+  category   String?
+  sort_order Int      @default(0)
+  status     Status   @default(ACTIVE)
+  created_at DateTime @default(now())
+  updated_at DateTime @updatedAt
+
+  @@index([status, sort_order])
+}
+
+enum WebsiteInquiryStatus {
+  NEW
+  CONTACTED
+  CLOSED
+  SPAM
+}
+
+/// Forms submitted on the public website (contact, product inquiry, appointment, custom design, callback).
+model WebsiteInquiry {
+  id           String               @id @default(uuid())
+  type         String
+  name         String?
+  phone        String?
+  email        String?
+  message      String?
+  details      Json?
+  branch_name  String?
+  product_name String?
+  product_sku  String?
+  source_page  String?
+  status       WebsiteInquiryStatus @default(NEW)
+  staff_notes  String?
+  fingerprint  String?
+  ip_hash      String?
+  created_at   DateTime             @default(now())
+  updated_at   DateTime             @updatedAt
+
+  @@index([status, created_at])
+  @@index([fingerprint, created_at])
+}

@@ -2,11 +2,12 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { BadgeCheck, CalendarCheck, MapPin, MessageCircle, ShieldCheck } from 'lucide-react';
-import { faqs, site } from '@/config/site';
+import { site } from '@/config/site';
+import { getWebsiteContent } from '@/lib/api/website';
 import { getProduct, getProducts, getRelatedProducts } from '@/lib/api/catalog';
 import { pageMetadata } from '@/lib/seo/metadata';
 import { absoluteUrl, faqJsonLd, productJsonLd } from '@/lib/seo/jsonld';
-import { formatWeight, whatsappLink } from '@/lib/utils/format';
+import { formatWeight } from '@/lib/utils/format';
 import { Breadcrumb, Container, Section, SectionHeading } from '@/components/layout/primitives';
 import { ProductGallery } from '@/components/slider/ProductGallery';
 import { ProductSlider } from '@/components/slider';
@@ -15,6 +16,7 @@ import { WishlistButton } from '@/components/common/WishlistButton';
 import { RegisterProduct } from '@/components/common/ProductContext';
 import { JsonLd } from '@/components/common/JsonLd';
 import { Accordion, Badge, ButtonLink, buttonClasses } from '@/components/ui';
+import { WhatsAppAnchor } from '@/components/common/SiteSettings';
 
 export const revalidate = 300;
 
@@ -59,11 +61,12 @@ export default async function ProductPage({ params }: Props) {
     ...(product.category ? [{ name: product.category.name, href: `/category/${product.category.slug}` }] : [{ name: 'Jewellery', href: '/search' }]),
     { name: product.name },
   ];
+  const { faqs } = await getWebsiteContent();
   const productFaqs = faqs.filter((f) => ['Pricing', 'Purity', 'Shopping'].includes(f.category ?? ''));
 
   return (
     <>
-      <JsonLd data={[productJsonLd(product), faqJsonLd(productFaqs)]} />
+      <JsonLd data={productFaqs.length ? [productJsonLd(product), faqJsonLd(productFaqs)] : productJsonLd(product)} />
       <RegisterProduct name={product.name} sku={product.sku} />
       <Container>
         <Breadcrumb items={crumbs} />
@@ -91,9 +94,9 @@ export default async function ProductPage({ params }: Props) {
               <p className="mt-1 font-heading text-2xl text-primary">{site.priceLabel}</p>
               <p className="mt-1 text-xs text-ink-muted">Prices change daily with the metal rate. Ask us for today’s price.</p>
               <div className="mt-4 flex flex-wrap gap-3">
-                <a href={whatsappLink(site.contact.whatsapp, waMessage)} target="_blank" rel="noopener noreferrer" className={buttonClasses('whatsapp')}>
+                <WhatsAppAnchor message={waMessage} className={buttonClasses('whatsapp')}>
                   <MessageCircle className="h-4 w-4" aria-hidden /> Ask on WhatsApp
-                </a>
+                </WhatsAppAnchor>
                 <ButtonLink href={`/book-appointment?product=${encodeURIComponent(product.name)}`} variant="outline">
                   <CalendarCheck className="h-4 w-4" aria-hidden /> Book a Visit
                 </ButtonLink>
@@ -170,12 +173,14 @@ export default async function ProductPage({ params }: Props) {
         </Section>
       )}
 
-      <Section>
-        <SectionHeading title="Frequently Asked Questions" />
-        <div className="mx-auto max-w-3xl">
-          <Accordion items={productFaqs} />
-        </div>
-      </Section>
+      {productFaqs.length > 0 && (
+        <Section>
+          <SectionHeading title="Frequently Asked Questions" />
+          <div className="mx-auto max-w-3xl">
+            <Accordion items={productFaqs} />
+          </div>
+        </Section>
+      )}
     </>
   );
 }

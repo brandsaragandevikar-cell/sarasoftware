@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { absoluteMediaUrl, asList, unwrapData } from '../src/lib/api/client.ts';
 import { formatRupees, formatWeight, isActiveWindow, slugify, titleCase, whatsappLink } from '../src/lib/utils/format.ts';
-import { appointmentSchema, contactSchema, indianMobile, newsletterSchema } from '../src/lib/validations/forms.ts';
+import { appointmentSchema, contactSchema, formSchemas, indianMobile } from '../src/lib/validations/forms.ts';
 
 describe('API response envelope helpers', () => {
   it('asList handles arrays, { data: [...] }, and nested paginated { success, data: { data: [...] } }', () => {
@@ -69,7 +69,7 @@ describe('form validation schemas', () => {
     assert.throws(() => indianMobile.parse('1234567890'));
   });
 
-  it('validates contact, appointment, and newsletter payloads', () => {
+  it('validates contact and appointment payloads; newsletter form removed', () => {
     const contact = contactSchema.parse({
       name: 'Aarav Patel',
       phone: '9913387779',
@@ -90,7 +90,6 @@ describe('form validation schemas', () => {
       false,
     );
 
-    assert.equal(newsletterSchema.safeParse({ email: 'customer@example.com' }).success, true);
-    assert.equal(newsletterSchema.safeParse({ email: 'not-an-email' }).success, false);
+    assert.equal('newsletter' in formSchemas, false);
   });
 });

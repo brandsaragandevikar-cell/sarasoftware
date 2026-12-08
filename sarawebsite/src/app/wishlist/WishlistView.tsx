@@ -3,7 +3,7 @@
 import Image from 'next/image';
 import Link from 'next/link';
 import { Heart, MessageCircle, Trash2 } from 'lucide-react';
-import { site } from '@/config/site';
+import { useSiteSettings } from '@/components/common/SiteSettings';
 import { useWishlist } from '@/lib/wishlist';
 import { whatsappLink } from '@/lib/utils/format';
 import { ButtonLink, EmptyState, buttonClasses } from '@/components/ui';
@@ -11,6 +11,7 @@ import { ImagePlaceholder } from '@/components/cards';
 
 export function WishlistView() {
   const { items, remove } = useWishlist();
+  const { contact } = useSiteSettings();
   if (items.length === 0) {
     return (
       <EmptyState
@@ -30,7 +31,7 @@ export function WishlistView() {
     <>
       <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
         <p className="text-sm text-ink-muted">{items.length} saved design{items.length === 1 ? '' : 's'}</p>
-        <a href={whatsappLink(site.contact.whatsapp, share)} target="_blank" rel="noopener noreferrer" className={buttonClasses('whatsapp')}>
+        <a href={whatsappLink(contact.whatsapp, share)} target="_blank" rel="noopener noreferrer" className={buttonClasses('whatsapp')}>
           <MessageCircle className="h-4 w-4" aria-hidden /> Share list on WhatsApp
         </a>
       </div>

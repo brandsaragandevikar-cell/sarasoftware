@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException, ConflictException } from '@nestjs/common';
+import { Injectable, NotFoundException, ConflictException, BadRequestException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { Status } from '@prisma/client';
 import { CreateCategoryDto, CategoryRecommendationRuleDto } from './dto/create-category.dto';
@@ -17,6 +17,28 @@ function slugify(text: string): string {
 export class CategoriesService {
   constructor(private readonly prisma: PrismaService) {}
 
+  /**
+   * Sub-categories are one level deep: a parent must exist, must itself be top-level,
+   * and a category that already has sub-categories cannot be moved under another one.
+   */
+  private async assertValidParent(categoryId: string | null, parentId: string | null | undefined) {
+    if (!parentId) return;
+    if (categoryId && parentId === categoryId) {
+      throw new BadRequestException('A category cannot be its own parent');
+    }
+    const parent = await this.prisma.category.findUnique({ where: { id: parentId } });
+    if (!parent) throw new BadRequestException('Parent category not found');
+    if (parent.parent_id) {
+      throw new BadRequestException(`'${parent.name}' is already a sub-category; choose a top-level category as parent`);
+    }
+    if (categoryId) {
+      const children = await this.prisma.category.count({ where: { parent_id: categoryId } });
+      if (children > 0) {
+        throw new BadRequestException('This category has sub-categories, so it cannot become a sub-category itself');
+      }
+    }
+  }
+
   async create(dto: CreateCategoryDto) {
     const slug = dto.slug || slugify(dto.name);
     const existing = await this.prisma.category.findUnique({
@@ -26,6 +48,7 @@ export class CategoriesService {
       throw new ConflictException(`Category with slug '${slug}' already exists`);
     }
 
+    await this.assertValidParent(null, dto.parent_id);
     const { recommendation_rule, ...rest } = dto;
 
     const category = await this.prisma.category.create({
@@ -152,6 +175,7 @@ export class CategoriesService {
       }
     }
 
+    if (dto.parent_id !== undefined) await this.assertValidParent(id, dto.parent_id);
     const { recommendation_rule, ...categoryData } = dto;
 
     const updated = await this.prisma.category.update({

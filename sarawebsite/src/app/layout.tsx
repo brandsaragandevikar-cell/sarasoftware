@@ -2,18 +2,18 @@ import type { Metadata, Viewport } from 'next';
 import localFont from 'next/font/local';
 import Script from 'next/script';
 import './globals.css';
-import { site, announcements } from '@/config/site';
+import { site } from '@/config/site';
 import { getCategories, getCollections } from '@/lib/api/catalog';
 import { getBranches, getMetalRates } from '@/lib/api/stores';
+import { getBlogPosts, getGallery, getWebsiteContent } from '@/lib/api/website';
 import { organizationJsonLd, siteUrl, websiteJsonLd } from '@/lib/seo/jsonld';
-import { isActiveWindow } from '@/lib/utils/format';
 import { JsonLd } from '@/components/common/JsonLd';
 import { Providers } from '@/components/common/Providers';
 import { FloatingActions } from '@/components/common/FloatingActions';
 import { TopBar } from '@/components/layout/TopBar';
 import { Header } from '@/components/layout/Header';
 import { Footer } from '@/components/layout/Footer';
-import type { NavData } from '@/components/layout/nav';
+import { buildCategoryTree, type NavData } from '@/components/layout/nav';
 
 // Self-hosted fonts through next/font: no layout shift, no request to Google at runtime.
 const playfair = localFont({
@@ -73,36 +73,41 @@ export const viewport: Viewport = {
 const GA_ID = process.env.NEXT_PUBLIC_GA_ID;
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
-  const [categories, collections, branches, rates] = await Promise.all([
+  const [categories, collections, branches, rates, content, blog, gallery] = await Promise.all([
     getCategories(),
     getCollections(),
     getBranches(),
     getMetalRates(),
+    getWebsiteContent(),
+    getBlogPosts(1),
+    getGallery(),
   ]);
 
   const nav: NavData = {
-    categories: categories.map((c) => ({ name: c.name, slug: c.slug, image: c.image })),
+    categories: buildCategoryTree(categories),
+    hasBlog: blog.items.length > 0,
+    hasGallery: gallery.length > 0,
     collections: collections.map((c) => ({ name: c.name, slug: c.slug })),
     branches: branches.map((b) => ({ name: b.name, slug: b.slug })),
     goldRate22k: rates.find((r) => r.metal === 'Gold' && r.purity.startsWith('22'))?.ratePerGram,
   };
 
-  const activeMessages = announcements.filter((a) => isActiveWindow(a.startDate, a.endDate));
+  const settings = { tagline: content.tagline, contact: content.contact, social: content.social };
 
   return (
     <html lang="en-IN" className={`${playfair.variable} ${poppins.variable}`}>
       <body className="flex min-h-screen flex-col">
-        <JsonLd data={[organizationJsonLd(), websiteJsonLd()]} />
+        <JsonLd data={[organizationJsonLd(settings), websiteJsonLd()]} />
         <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-md focus:bg-surface focus:px-4 focus:py-2">
           Skip to content
         </a>
-        <Providers>
-          <TopBar messages={activeMessages.length ? activeMessages : [{ message: site.tagline }]} goldRate22k={nav.goldRate22k} />
+        <Providers settings={settings}>
+          <TopBar messages={content.announcements} goldRate22k={nav.goldRate22k} />
           <Header nav={nav} />
           <main id="main" className="flex-1">
             {children}
           </main>
-          <Footer nav={nav} branches={branches} />
+          <Footer nav={nav} branches={branches} settings={settings} />
           <FloatingActions />
         </Providers>
         {GA_ID && (

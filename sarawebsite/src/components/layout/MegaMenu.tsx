@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { useRef, useState } from 'react';
 import { ChevronDown } from 'lucide-react';
 import { cn } from '@/lib/utils/cn';
-import { metalLinks, moreLinks, type NavData } from './nav';
+import { contentLinks, metalLinks, moreLinks, type NavData } from './nav';
 
 type Panel = 'jewellery' | 'collections' | 'more' | null;
 
@@ -79,6 +79,17 @@ export function MegaMenu({ nav }: { nav: NavData }) {
                         </span>
                         {c.name}
                       </Link>
+                      {c.children && (
+                        <ul className="mt-2 space-y-1.5 pl-14 text-[13px] text-ink-soft">
+                          {c.children.map((child) => (
+                            <li key={child.slug}>
+                              <Link href={`/category/${child.slug}`} className="hover:text-primary">
+                                {child.name}
+                              </Link>
+                            </li>
+                          ))}
+                        </ul>
+                      )}
                     </li>
                   ))}
                 </ul>
@@ -126,7 +137,7 @@ export function MegaMenu({ nav }: { nav: NavData }) {
       {open === 'more' && (
         <div className={panelClass} onMouseEnter={() => show('more')}>
           <div className="container-site flex gap-10 py-6 text-sm">
-            {moreLinks.map((l) => (
+            {[...moreLinks, ...contentLinks(nav)].map((l) => (
               <Link key={l.href} href={l.href} className="hover:text-primary">
                 {l.name}
               </Link>

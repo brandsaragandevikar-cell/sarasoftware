@@ -29,6 +29,16 @@ export interface BranchRecord {
   status: 'ACTIVE' | 'INACTIVE';
   createdAt: string;
   counts?: BranchCounts;
+  // Website details (shown on the public showroom page)
+  slug?: string | null;
+  whatsapp?: string | null;
+  email?: string | null;
+  opening_hours?: string | null;
+  map_url?: string | null;
+  latitude?: number | null;
+  longitude?: number | null;
+  image_url?: string | null;
+  website_description?: string | null;
 }
 
 interface BranchState {

@@ -131,20 +131,3 @@ export function CallbackRequestForm() {
     </Form>
   );
 }
-
-export function NewsletterForm() {
-  return (
-    <Form type="newsletter" submitLabel="Subscribe" compact>
-      {({ register, formState: { errors } }) => (
-        <Input
-          label="Email for new designs & offers"
-          type="email"
-          autoComplete="email"
-          placeholder="you@example.com"
-          error={err(errors.email)}
-          {...register('email')}
-        />
-      )}
-    </Form>
-  );
-}

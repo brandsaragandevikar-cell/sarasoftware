@@ -49,6 +49,14 @@ services:
       # Testing phase: only these mobile numbers can log in to the app with demo OTP 123456 (comma-separated)
       - key: DEMO_OTP_PHONES
         value: "9510511540"
+      # Website CMS (Phase 2): shared key the website uses to save form inquiries (same value on sara-website)
+      - key: WEBSITE_API_KEY
+        sync: false
+      # After each CMS > Website edit the backend asks the website to refresh (secret = website's REVALIDATE_SECRET)
+      - key: WEBSITE_URL
+        value: https://sara-website-nns2.onrender.com
+      - key: WEBSITE_REVALIDATE_SECRET
+        sync: false
 
   # CMS / admin panel (Vite static build)
   - type: web
@@ -66,6 +74,9 @@ services:
         value: "22"
       - key: VITE_BACKEND_URL
         value: https://sara-backend-ajvk.onrender.com
+      # Used for "Open website" / "View on website" links in CMS > Website
+      - key: VITE_WEBSITE_URL
+        value: https://sara-website-nns2.onrender.com
 
   # Public website (Next.js)
   - type: web
@@ -85,3 +96,9 @@ services:
         value: https://sara-backend-ajvk.onrender.com/api
       - key: IMAGE_HOSTS
         value: images.unsplash.com
+      # Same value as WEBSITE_API_KEY on sara-backend (form inquiries are saved through it)
+      - key: WEBSITE_API_KEY
+        sync: false
+      # Same value as WEBSITE_REVALIDATE_SECRET on sara-backend (instant refresh after CMS edits)
+      - key: REVALIDATE_SECRET
+        sync: false
