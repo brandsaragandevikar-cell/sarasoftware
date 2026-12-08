@@ -4,7 +4,7 @@ import Script from 'next/script';
 import './globals.css';
 import { site } from '@/config/site';
 import { getCategories, getCollections } from '@/lib/api/catalog';
-import { getBranches } from '@/lib/api/stores';
+import { getBranches, getMetalRates } from '@/lib/api/stores';
 import { getBlogPosts, getGallery, getWebsiteContent } from '@/lib/api/website';
 import { organizationJsonLd, siteUrl, websiteJsonLd } from '@/lib/seo/jsonld';
 import { JsonLd } from '@/components/common/JsonLd';
@@ -12,6 +12,7 @@ import { Providers } from '@/components/common/Providers';
 import { FloatingActions } from '@/components/common/FloatingActions';
 import { TopBar } from '@/components/layout/TopBar';
 import { Header } from '@/components/layout/Header';
+import { InfoBar } from '@/components/layout/InfoBar';
 import { Footer } from '@/components/layout/Footer';
 import { buildCategoryTree, type NavData } from '@/components/layout/nav';
 
@@ -70,10 +71,11 @@ export const viewport: Viewport = {
 const GA_ID = process.env.NEXT_PUBLIC_GA_ID;
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
-  const [categories, collections, branches, content, blog, gallery] = await Promise.all([
+  const [categories, collections, branches, rates, content, blog, gallery] = await Promise.all([
     getCategories(),
     getCollections(),
     getBranches(),
+    getMetalRates(),
     getWebsiteContent(),
     getBlogPosts(1),
     getGallery(),
@@ -98,6 +100,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         </a>
         <Providers settings={settings}>
           <TopBar messages={content.announcements} />
+          <InfoBar goldRate22k={rates.find((r) => r.metal === 'Gold' && r.purity.startsWith('22'))?.ratePerGram} />
           <Header nav={nav} />
           <main id="main" className="flex-1">
             {children}
