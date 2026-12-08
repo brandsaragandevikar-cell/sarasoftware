@@ -101,16 +101,23 @@
 }
 
 /* Layout helpers built on theme variables */
-.container-site {
-  width: 100%;
-  max-width: calc(var(--page-width) + var(--page-width-extra));
-  margin: var(--page-width-margin) auto;
-  padding: 0 var(--container-pad);
-}
-
-@media (min-width: 750px) {
+/*
+ * Page container. Only the side padding and side margins are set, and the rule sits in the
+ * components layer, so spacing utilities on the same element (py-8, mt-6…) still apply.
+ */
+@layer components {
   .container-site {
-    padding: 0 var(--container-pad-desktop);
+    width: 100%;
+    max-width: calc(var(--page-width) + var(--page-width-extra));
+    margin-inline: auto;
+    margin-block: var(--page-width-margin);
+    padding-inline: var(--container-pad);
+  }
+
+  @media (min-width: 750px) {
+    .container-site {
+      padding-inline: var(--container-pad-desktop);
+    }
   }
 }
 
