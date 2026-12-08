@@ -16,14 +16,10 @@ import { Footer } from '@/components/layout/Footer';
 import { buildCategoryTree, type NavData } from '@/components/layout/nav';
 
 // Self-hosted fonts through next/font: no layout shift, no request to Google at runtime.
-const playfair = localFont({
-  src: [
-    { path: '../fonts/playfair-display-latin-500-normal.woff2', weight: '500', style: 'normal' },
-    { path: '../fonts/playfair-display-latin-600-normal.woff2', weight: '600', style: 'normal' },
-    { path: '../fonts/playfair-display-latin-700-normal.woff2', weight: '700', style: 'normal' },
-    { path: '../fonts/playfair-display-latin-500-italic.woff2', weight: '500', style: 'italic' },
-  ],
-  variable: '--font-playfair',
+// Headings: Italiana (single weight 400). Body: Poppins.
+const italiana = localFont({
+  src: [{ path: '../fonts/italiana-latin-400-normal.woff2', weight: '400', style: 'normal' }],
+  variable: '--font-italiana',
   display: 'swap',
   fallback: ['Georgia', 'serif'],
 });
@@ -33,6 +29,7 @@ const poppins = localFont({
     { path: '../fonts/poppins-latin-400-normal.woff2', weight: '400', style: 'normal' },
     { path: '../fonts/poppins-latin-500-normal.woff2', weight: '500', style: 'normal' },
     { path: '../fonts/poppins-latin-600-normal.woff2', weight: '600', style: 'normal' },
+    { path: '../fonts/poppins-latin-700-normal.woff2', weight: '700', style: 'normal' },
   ],
   variable: '--font-poppins',
   display: 'swap',
@@ -95,7 +92,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   const settings = { tagline: content.tagline, contact: content.contact, social: content.social };
 
   return (
-    <html lang="en-IN" className={`${playfair.variable} ${poppins.variable}`}>
+    <html lang="en-IN" className={`${italiana.variable} ${poppins.variable}`}>
       <body className="flex min-h-screen flex-col">
         <JsonLd data={[organizationJsonLd(settings), websiteJsonLd()]} />
         <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-md focus:bg-surface focus:px-4 focus:py-2">

@@ -79,9 +79,11 @@ export function Header({ nav }: { nav: NavData }) {
           <Link href="/stores" aria-label="Store locator" className="hidden rounded-full p-2 text-ink hover:bg-tint hover:text-primary sm:inline-flex">
             <MapPin className="h-5 w-5" aria-hidden />
           </Link>
-          <ButtonLink href="/book-appointment" size="sm" className="ml-1 hidden md:inline-flex">
-            <CalendarCheck className="h-4 w-4" aria-hidden /> Book Appointment
-          </ButtonLink>
+          <div className="ml-1 hidden md:block">
+            <ButtonLink href="/book-appointment" size="sm">
+              <CalendarCheck className="h-4 w-4" aria-hidden /> Book Appointment
+            </ButtonLink>
+          </div>
         </div>
       </div>
 

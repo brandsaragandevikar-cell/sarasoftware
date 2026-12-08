@@ -54,7 +54,7 @@ export function Card({
         {badge && <div className="absolute left-3 top-3">{badge}</div>}
       </div>
       <div className="p-4">
-        <h3 className="font-heading text-lg text-ink group-hover:text-primary">{title}</h3>
+        <h3 className="text-sm font-medium uppercase tracking-[var(--tracking-wide)] text-ink group-hover:text-primary">{title}</h3>
         {subtitle && <div className="mt-1 text-sm text-ink-soft">{subtitle}</div>}
         {footer}
       </div>

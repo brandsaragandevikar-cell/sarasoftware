@@ -18,7 +18,7 @@ export function Footer({
   const { contact } = settings;
   const year = new Date().getFullYear();
   const linkCls = 'text-on-dark-muted transition-colors hover:text-gold-light';
-  const heading = 'mb-4 font-heading text-lg text-gold-light';
+  const heading = 'mb-4 font-body text-sm font-semibold uppercase tracking-[var(--tracking-wide)] text-gold-light';
 
   return (
     <footer className="bg-footer text-on-dark">

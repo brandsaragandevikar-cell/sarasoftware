@@ -44,8 +44,22 @@
   --focus-ring: #662d91;
 
   /* Typography */
-  --font-heading: var(--font-playfair), 'Playfair Display', Georgia, serif;
-  --font-body: var(--font-poppins), 'Poppins', system-ui, sans-serif;
+  --font-heading-family: var(--font-italiana), 'Italiana', serif;
+  --font-heading-style: normal;
+  --font-heading-weight: 400;
+  --font-heading-scale: 1;
+  --font-body-family: var(--font-poppins), 'Poppins', sans-serif;
+  --font-body-style: normal;
+  --font-body-weight: 400;
+  --font-body-weight-bold: 700;
+  --font-body-scale: 1;
+  /* Defined for later use; Montserrat is not loaded yet. */
+  --font-additional-family: 'Montserrat', sans-serif;
+  --font-additional-heading-style: normal;
+  --font-additional-heading-weight: 400;
+  /* Short names used across the site */
+  --font-heading: var(--font-heading-family);
+  --font-body: var(--font-body-family);
   --fs-xs: 0.75rem;
   --fs-sm: 0.875rem;
   --fs-base: 1rem;
@@ -60,8 +74,17 @@
   /* Spacing, radius, shadow */
   --space-section: 5rem;
   --space-section-mobile: 3rem;
-  --container-max: 1280px;
-  --container-pad: 1rem;
+  /*
+   * Page width, from the reference theme. Its values are written in Shopify's 10px rem
+   * (164rem, 8rem, 1.5rem); this site uses a 16px rem, so they are given in px here.
+   * Widest content area: 1640px (1720px container minus 40px padding each side).
+   */
+  --page-width: 1640px; /* 164rem */
+  --page-width-extra: 80px; /* the "+ 8rem" */
+  --page-full-width-spacing: 4%;
+  --page-width-margin: 0px;
+  --container-pad: 15px; /* phones: 1.5rem */
+  --container-pad-desktop: 40px; /* 750px and wider */
   --header-height: 76px;
   --header-height-compact: 60px;
   --radius-sm: 4px;
