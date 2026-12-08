@@ -12,13 +12,22 @@ const icons = {
   ),
 };
 
-export function SocialIcons({ className, social = site.social }: { className?: string; social?: Record<string, string> }) {
+/** `circled`: icons in light circles (footer). */
+export function SocialIcons({
+  className,
+  social = site.social,
+  circled = false,
+}: {
+  className?: string;
+  social?: Record<string, string>;
+  circled?: boolean;
+}) {
   const links = (Object.entries(social) as [keyof typeof icons, string][]).filter(([, url]) => url);
   if (links.length === 0) return null;
   return (
     <div className={cn('flex items-center gap-3', className)}>
       {links.map(([name, url]) => (
-        <a key={name} href={url} target="_blank" rel="noopener noreferrer" aria-label={`SARA on ${name}`} className="opacity-90 hover:opacity-100">
+        <a key={name} href={url} target="_blank" rel="noopener noreferrer" aria-label={`SARA on ${name}`} className={circled ? 'flex h-9 w-9 items-center justify-center rounded-full bg-on-dark text-footer transition-colors hover:bg-gold-light' : 'opacity-90 hover:opacity-100'}>
           <svg viewBox="0 0 24 24" className="h-4 w-4 fill-current" aria-hidden>
             {icons[name]}
           </svg>

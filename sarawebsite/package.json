@@ -9,7 +9,7 @@
     "test": "node --conditions=react-server --test tests/*.test.ts"
   },
   "dependencies": {
-    "@fontsource/italiana": "^5.3.1",
+    "@fontsource/outfit": "^5.3.1",
     "@fontsource/poppins": "^5.3.1",
     "@hookform/resolvers": "^7.0.12",
     "@tanstack/react-query": "^5.108.6",

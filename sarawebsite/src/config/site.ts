@@ -189,7 +189,7 @@ export const faqs: Faq[] = [
  * the store's actual terms.
  */
 export type ContentPage = { title: string; description: string; body: { heading?: string; paragraphs: string[] }[] };
-export const contentPages: Record<'about' | 'privacy-policy' | 'terms' | 'exchange-policy', ContentPage> = {
+export const contentPages: Record<'about' | 'privacy-policy' | 'terms' | 'exchange-policy' | 'cookies', ContentPage> = {
   about: {
     title: 'About SARA Gandevikar Jewellers',
     description: 'Our story: serving Vadodara with trust, excellence and progress since 1927.',
@@ -214,7 +214,7 @@ export const contentPages: Record<'about' | 'privacy-policy' | 'terms' | 'exchan
     body: [
       {
         paragraphs: [
-          'When you send an inquiry, book an appointment or subscribe to updates, we collect the details you enter (such as name, phone number, email and message) only to respond to you and serve you better.',
+          'When you send an inquiry or book an appointment, we collect the details you enter (such as name, phone number, email and message) only to respond to you and serve you better.',
           'We do not sell your personal information. We share it only with our staff and service providers who help us respond to you, or when required by law.',
           'To contact us about your information, email info@saragandevikaronline.com.',
         ],
@@ -241,6 +241,35 @@ export const contentPages: Record<'about' | 'privacy-policy' | 'terms' | 'exchan
         paragraphs: [
           'Exchange and buy-back of jewellery purchased from SARA is done as per the terms printed on your invoice and the rules applicable on the day of exchange.',
           'Please bring the original invoice. Our showroom team will explain the current terms before any exchange.',
+        ],
+      },
+    ],
+  },
+  cookies: {
+    title: 'Cookie Policy',
+    description: 'How the SARA Gandevikar Jewellers website uses cookies and browser storage.',
+    body: [
+      {
+        paragraphs: [
+          'This website does not use advertising cookies and does not sell or share your browsing data.',
+        ],
+      },
+      {
+        heading: 'What we store in your browser',
+        paragraphs: [
+          'Your wishlist, a short pause after you send a form (so it is not sent twice), and whether you closed the announcement bar. These stay on your device and are not sent to us.',
+        ],
+      },
+      {
+        heading: 'Analytics and security',
+        paragraphs: [
+          'If website analytics is switched on, Google Analytics sets cookies to count visits and see which pages are popular. Our forms may use Cloudflare Turnstile, which can use a cookie to check that a real person is sending the form.',
+        ],
+      },
+      {
+        heading: 'Your choices',
+        paragraphs: [
+          'You can block or delete cookies in your browser settings. The website still works, but your wishlist will be cleared. Questions: email info@saragandevikaronline.com.',
         ],
       },
     ],

@@ -43,7 +43,7 @@ const startDate: FieldDef = { name: 'start_date', label: 'Show from', type: 'dat
 const endDate: FieldDef = { name: 'end_date', label: 'Show until', type: 'date', help: 'Optional. Leave empty to keep showing' };
 
 /** Pages with their own short address on the website; any other slug lives at /pages/<slug>. */
-const BUILT_IN_PAGES = ['about', 'privacy-policy', 'terms', 'exchange-policy'];
+const BUILT_IN_PAGES = ['about', 'privacy-policy', 'terms', 'exchange-policy', 'cookies'];
 
 export const RESOURCES: ResourceDef[] = [
   {
@@ -165,7 +165,7 @@ export const RESOURCES: ResourceDef[] = [
     },
     fields: [
       { name: 'title', label: 'Title', type: 'text', required: true, max: 160 },
-      { name: 'slug', label: 'Web address', type: 'slug', required: true, placeholder: 'about', help: 'Use about, privacy-policy, terms or exchange-policy to replace those pages. Any other address opens at /pages/<address>' },
+      { name: 'slug', label: 'Web address', type: 'slug', required: true, placeholder: 'about', help: 'Use about, privacy-policy, terms, exchange-policy or cookies to replace those pages. Any other address opens at /pages/<address>' },
       { name: 'description', label: 'Short description', type: 'textarea', max: 300 },
       { name: 'content', label: 'Content', type: 'longtext', required: true, help: 'Leave a blank line between paragraphs. Start a line with "## " for a heading.' },
       { name: 'seo_title', label: 'SEO title (optional)', type: 'text', max: 160 },

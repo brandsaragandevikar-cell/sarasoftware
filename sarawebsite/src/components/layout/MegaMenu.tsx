@@ -59,7 +59,27 @@ export function MegaMenu({ nav }: { nav: NavData }) {
             Our Stores
           </Link>
         </li>
-        <li onMouseEnter={() => show('more')}>{trigger('more', 'More')}</li>
+        <li className="relative" onMouseEnter={() => show('more')}>
+          {trigger('more', 'More')}
+          {/* Small dropdown under "More" (the padding bridges the gap so hover is not lost). */}
+          {open === 'more' && (
+            <div className="absolute left-1/2 top-full z-50 -translate-x-1/2 pt-5" onMouseEnter={() => show('more')}>
+              <ul className="min-w-56 rounded-lg border border-line bg-surface py-2 shadow-hover">
+                {[...moreLinks, ...contentLinks(nav)].map((l) => (
+                  <li key={l.href}>
+                    <Link
+                      href={l.href}
+                      onClick={() => setOpen(null)}
+                      className="block whitespace-nowrap px-5 py-2.5 text-sm transition-colors hover:bg-tint hover:text-primary"
+                    >
+                      {l.name}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+        </li>
       </ul>
 
       {open === 'jewellery' && (
@@ -134,17 +154,6 @@ export function MegaMenu({ nav }: { nav: NavData }) {
         </div>
       )}
 
-      {open === 'more' && (
-        <div className={panelClass} onMouseEnter={() => show('more')}>
-          <div className="container-site flex gap-10 py-6 text-sm">
-            {[...moreLinks, ...contentLinks(nav)].map((l) => (
-              <Link key={l.href} href={l.href} className="hover:text-primary">
-                {l.name}
-              </Link>
-            ))}
-          </div>
-        </div>
-      )}
     </nav>
   );
 }

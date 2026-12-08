@@ -66,7 +66,7 @@
     -webkit-font-smoothing: antialiased;
   }
 
-  /* Large headings: Italiana. Small headings (h3, h4): Poppins, for readability. */
+  /* Large headings: Outfit. Small headings (h3, h4): Poppins, for readability. */
   h1,
   h2 {
     font-family: var(--font-heading);
@@ -101,16 +101,23 @@
 }
 
 /* Layout helpers built on theme variables */
-.container-site {
-  width: 100%;
-  max-width: calc(var(--page-width) + var(--page-width-extra));
-  margin: var(--page-width-margin) auto;
-  padding: 0 var(--container-pad);
-}
-
-@media (min-width: 750px) {
+/*
+ * Page container. Only the side padding and side margins are set, and the rule sits in the
+ * components layer, so spacing utilities on the same element (py-8, mt-6…) still apply.
+ */
+@layer components {
   .container-site {
-    padding: 0 var(--container-pad-desktop);
+    width: 100%;
+    max-width: calc(var(--page-width) + var(--page-width-extra));
+    margin-inline: auto;
+    margin-block: var(--page-width-margin);
+    padding-inline: var(--container-pad);
+  }
+
+  @media (min-width: 750px) {
+    .container-site {
+      padding-inline: var(--container-pad-desktop);
+    }
   }
 }
 
@@ -165,6 +172,53 @@
 
 .swiper-pagination-bullet-active {
   background: var(--color-primary) !important;
+}
+
+/* Top bar: continuous right-to-left scroll (two copies make the loop seamless). */
+.marquee {
+  --marquee-gap: 3rem;
+  display: flex;
+  gap: var(--marquee-gap);
+  overflow: hidden;
+  user-select: none;
+  mask-image: linear-gradient(to right, transparent, #000 4%, #000 96%, transparent);
+}
+
+.marquee__content {
+  display: flex;
+  flex-shrink: 0;
+  min-width: 100%;
+  justify-content: space-around;
+  gap: var(--marquee-gap);
+  animation: marquee-scroll var(--marquee-duration, 25s) linear infinite;
+}
+
+.marquee:hover .marquee__content,
+.marquee:focus-within .marquee__content {
+  animation-play-state: paused;
+}
+
+@keyframes marquee-scroll {
+  to {
+    transform: translateX(calc(-100% - var(--marquee-gap)));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .marquee {
+    justify-content: center;
+    mask-image: none;
+  }
+  .marquee__content {
+    animation: none;
+    min-width: 0;
+    flex-wrap: wrap;
+    justify-content: center;
+    white-space: normal;
+  }
+  .marquee__content[aria-hidden] {
+    display: none;
+  }
 }
 
 .fade-swap {
