@@ -4,16 +4,17 @@ import { formSchemas, formTitles, guardFields, type FormType } from '@/lib/valid
 import { clientIp, rateLimit, rateLimitAll } from '@/lib/security/rateLimit';
 import { MAX_FORM_AGE_MS, MIN_FILL_MS, verifyTurnstile } from '@/lib/security/turnstile';
 import { claimOnce, fingerprint } from '@/lib/security/idempotency';
-import { site } from '@/config/site';
+import { getWebsiteContent } from '@/lib/api/website';
+import { buildInquiry, saveInquiry } from '@/lib/api/inquiries';
 import { whatsappLink } from '@/lib/utils/format';
 
 /**
  * One endpoint for every public form (contact, product inquiry, appointment, custom design,
- * callback, newsletter).
+ * callback).
  *
- * Phase 1 delivery: after all checks pass, the customer's details are turned into a WhatsApp
- * message to the store number (returned as a link the browser opens). If FORM_WEBHOOK_URL is
- * set, the submission is also POSTed there as JSON (e.g. a future backend /inquiries endpoint).
+ * Delivery: after all checks pass, the submission is saved in the backend (CMS > Website >
+ * Inquiries) and the customer is also offered a ready WhatsApp message to the store number.
+ * If FORM_WEBHOOK_URL is set, the submission is additionally POSTed there as JSON.
  */
 
 export const runtime = 'nodejs';
@@ -125,6 +126,10 @@ export async function POST(request: Request) {
   }
 
   const message = buildMessage(type, data);
+  const [stored, websiteContent] = await Promise.all([
+    saveInquiry(buildInquiry(type, data, { ip, sourcePage: request.headers.get('referer') ?? undefined })),
+    getWebsiteContent(),
+  ]);
 
   if (process.env.FORM_WEBHOOK_URL) {
     try {
@@ -138,17 +143,16 @@ export async function POST(request: Request) {
         signal: AbortSignal.timeout(5000),
       });
     } catch {
-      // Delivery by WhatsApp below still works; the webhook is best-effort in Phase 1.
+      // Best-effort: the inquiry is already saved in the CMS and offered on WhatsApp.
     }
   }
 
-  // Without a webhook there is no list to store newsletter emails in, so they go by WhatsApp too.
-  const viaWhatsapp = type !== 'newsletter' || !process.env.FORM_WEBHOOK_URL;
   return NextResponse.json({
     ok: true,
-    message: viaWhatsapp
-      ? 'Thank you! Tap “Send on WhatsApp” to share your request with our team.'
-      : 'Thank you for subscribing!',
-    whatsappUrl: viaWhatsapp ? whatsappLink(site.contact.whatsapp, message) : undefined,
+    saved: stored.saved,
+    message: stored.saved
+      ? 'Thank you! We have received your request and our team will contact you soon. For a faster reply, you can also send it on WhatsApp.'
+      : 'Thank you! Tap “Send on WhatsApp” to share your request with our team.',
+    whatsappUrl: whatsappLink(websiteContent.contact.whatsapp, message),
   });
 }

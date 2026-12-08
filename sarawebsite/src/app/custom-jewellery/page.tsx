@@ -23,7 +23,7 @@ export default function CustomJewelleryPage() {
         <ol className="space-y-5">
           {steps.map((s, i) => (
             <li key={s.title} className="flex gap-4">
-              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-primary font-heading text-lg text-on-primary">{i + 1}</span>
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-primary font-body text-lg font-medium text-on-primary">{i + 1}</span>
               <div>
                 <h2 className="text-lg">{s.title}</h2>
                 <p className="mt-1 text-sm text-ink-soft">{s.text}</p>

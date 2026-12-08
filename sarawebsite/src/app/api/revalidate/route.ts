@@ -5,9 +5,9 @@ import { NextResponse } from 'next/server';
  * On-demand refresh webhook for the CMS / backend.
  *   POST /api/revalidate
  *   Header: x-revalidate-secret: <REVALIDATE_SECRET>
- *   Body:   { "tags": ["products", "product:<slug>", "categories", "collections", "branches", "rates"], "paths": ["/"] }
+ *   Body:   { "tags": ["products", "product:<slug>", "categories", "collections", "branches", "rates", "website"], "paths": ["/"] }
  */
-const ALLOWED_TAG = /^(products|categories|collections|branches|rates|product:[a-zA-Z0-9&._-]+)$/;
+const ALLOWED_TAG = /^(products|categories|collections|branches|rates|website|product:[a-zA-Z0-9&._-]+)$/;
 
 export async function POST(request: Request) {
   const secret = process.env.REVALIDATE_SECRET;

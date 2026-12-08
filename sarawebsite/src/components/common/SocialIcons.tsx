@@ -12,8 +12,8 @@ const icons = {
   ),
 };
 
-export function SocialIcons({ className }: { className?: string }) {
-  const links = (Object.entries(site.social) as [keyof typeof icons, string][]).filter(([, url]) => url);
+export function SocialIcons({ className, social = site.social }: { className?: string; social?: Record<string, string> }) {
+  const links = (Object.entries(social) as [keyof typeof icons, string][]).filter(([, url]) => url);
   if (links.length === 0) return null;
   return (
     <div className={cn('flex items-center gap-3', className)}>

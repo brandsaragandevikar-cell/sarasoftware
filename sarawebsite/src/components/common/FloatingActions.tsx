@@ -8,6 +8,7 @@ import { whatsappLink } from '@/lib/utils/format';
 import { cn } from '@/lib/utils/cn';
 import { trackEvent } from '@/lib/analytics';
 import { useProductContext } from './ProductContext';
+import { useSiteSettings } from './SiteSettings';
 
 const WhatsAppIcon = () => (
   <svg viewBox="0 0 24 24" className="h-7 w-7 fill-current" aria-hidden>
@@ -20,6 +21,7 @@ export function FloatingActions() {
   const [showTop, setShowTop] = useState(false);
   const pathname = usePathname();
   const product = useProductContext();
+  const { contact } = useSiteSettings();
 
   useEffect(() => {
     const onScroll = () => setShowTop(window.scrollY > 400);
@@ -47,7 +49,7 @@ export function FloatingActions() {
         <ArrowUp className="h-5 w-5" aria-hidden />
       </button>
       <a
-        href={whatsappLink(site.contact.whatsapp, message)}
+        href={whatsappLink(contact.whatsapp, message)}
         target="_blank"
         rel="noopener noreferrer"
         aria-label="Chat with us on WhatsApp"

@@ -11,6 +11,7 @@ interface Category {
   name: string;
   description: string;
   image_url: string;
+  parent_id?: string | null;
   _count?: {
     products?: number;
   };
@@ -29,6 +30,7 @@ export default function Categories() {
     name: '', 
     description: '', 
     image_url: '',
+    parent_id: '',
     recommendation_rule: { is_enabled: true, max_products: 8, targets: [] as string[] }
   });
   const [saving, setSaving] = useState(false);
@@ -64,6 +66,7 @@ export default function Categories() {
           name: fullCat.name, 
           description: fullCat.description || '', 
           image_url: fullCat.image_url || '',
+          parent_id: fullCat.parent_id || '',
           recommendation_rule: {
             is_enabled: rule ? rule.is_enabled : true,
             max_products: rule ? rule.max_products : 8,
@@ -71,11 +74,11 @@ export default function Categories() {
           }
         });
       } catch (err) {
-        setFormData({ name: category.name, description: category.description || '', image_url: category.image_url || '', recommendation_rule: { is_enabled: true, max_products: 8, targets: [] } });
+        setFormData({ name: category.name, description: category.description || '', image_url: category.image_url || '', parent_id: category.parent_id || '', recommendation_rule: { is_enabled: true, max_products: 8, targets: [] } });
       }
     } else {
       setEditingId(null);
-      setFormData({ name: '', description: '', image_url: '', recommendation_rule: { is_enabled: true, max_products: 8, targets: [] } });
+      setFormData({ name: '', description: '', image_url: '', parent_id: '', recommendation_rule: { is_enabled: true, max_products: 8, targets: [] } });
     }
     setIsModalOpen(true);
   };
@@ -92,9 +95,9 @@ export default function Categories() {
       
       const method = editingId ? 'PUT' : 'POST';
 
-      const payload = { ...formData };
+      const payload: Record<string, unknown> = { ...formData, parent_id: formData.parent_id || null };
       if (!payload.image_url) {
-        delete (payload as any).image_url;
+        delete payload.image_url;
       }
 
       const res = await fetch(url, {
@@ -210,7 +213,15 @@ export default function Categories() {
     {
       accessorKey: 'name',
       header: 'Name',
-      cell: ({ row }) => <span className="font-bold text-white">{row.original.name}</span>,
+      cell: ({ row }) => {
+        const parent = row.original.parent_id ? categories.find(c => c.id === row.original.parent_id) : undefined;
+        return (
+          <div>
+            <span className="font-bold text-white">{row.original.name}</span>
+            {parent && <p className="text-xs text-gray-500">Under {parent.name}</p>}
+          </div>
+        );
+      },
     },
     {
       accessorKey: 'description',
@@ -231,7 +242,7 @@ export default function Categories() {
         </div>
       ),
     },
-  ], []);
+  ], [categories]);
 
   return (
     <div className="max-w-6xl mx-auto pb-8">
@@ -297,6 +308,21 @@ export default function Categories() {
                   className="w-full bg-[#0a0a0a] border border-white/10 rounded-lg px-3 py-2 text-[14px] text-white focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 outline-none transition"
                   placeholder="e.g. Rings"
                 />
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-gray-400 mb-2">Parent Category</label>
+                <select
+                  value={formData.parent_id}
+                  onChange={e => setFormData({...formData, parent_id: e.target.value})}
+                  className="w-full bg-[#0a0a0a] border border-white/10 rounded-lg px-3 py-2 text-[14px] text-white focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 outline-none transition"
+                >
+                  <option value="">None (main category)</option>
+                  {categories
+                    .filter(c => c.id !== editingId && !c.parent_id && !(editingId && categories.some(x => x.parent_id === editingId)))
+                    .map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
+                </select>
+                <p className="mt-1 text-xs text-gray-500">Sub-categories appear under their parent in the website menu.</p>
               </div>
 
               <div>

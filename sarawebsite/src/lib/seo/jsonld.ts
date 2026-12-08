@@ -11,11 +11,15 @@ export function absoluteUrl(path = '/'): string {
   return `${siteUrl()}${path.startsWith('/') ? '' : '/'}${path}`;
 }
 
-function sameAs(): string[] {
-  return Object.values(site.social).filter(Boolean);
+type ContactSettings = { contact: { phoneTel: string; email: string }; social: Record<string, string> };
+
+function sameAs(social: Record<string, string>): string[] {
+  return Object.values(social).filter(Boolean);
 }
 
-export function organizationJsonLd() {
+/** Pass the CMS settings so structured data matches the contact details shown on the page. */
+export function organizationJsonLd(settings: ContactSettings = site) {
+  const links = sameAs(settings.social);
   return {
     '@context': 'https://schema.org',
     '@type': 'JewelryStore',
@@ -27,10 +31,10 @@ export function organizationJsonLd() {
     image: absoluteUrl('/images/og-default.jpg'),
     description: site.description,
     foundingDate: String(site.foundingYear),
-    telephone: site.contact.phoneTel,
-    email: site.contact.email,
+    telephone: settings.contact.phoneTel,
+    email: settings.contact.email,
     address: { '@type': 'PostalAddress', addressLocality: site.city, addressRegion: site.region, addressCountry: site.country },
-    ...(sameAs().length ? { sameAs: sameAs() } : {}),
+    ...(links.length ? { sameAs: links } : {}),
   };
 }
 
@@ -68,8 +72,14 @@ export function branchJsonLd(branch: Branch) {
     '@id': `${siteUrl()}/stores/${branch.slug}#store`,
     name: `${site.name} - ${branch.name}`,
     url: absoluteUrl(`/stores/${branch.slug}`),
-    image: absoluteUrl('/images/og-default.jpg'),
+    image: branch.image ?? absoluteUrl('/images/og-default.jpg'),
     telephone: branch.phone ? `+91${branch.phone.replace(/\D/g, '').slice(-10)}` : site.contact.phoneTel,
+    ...(branch.email ? { email: branch.email } : {}),
+    ...(branch.description ? { description: branch.description } : {}),
+    ...(branch.mapUrl ? { hasMap: branch.mapUrl } : {}),
+    ...(branch.latitude !== undefined && branch.longitude !== undefined
+      ? { geo: { '@type': 'GeoCoordinates', latitude: branch.latitude, longitude: branch.longitude } }
+      : {}),
     parentOrganization: { '@id': `${siteUrl()}/#organization` },
     address: {
       '@type': 'PostalAddress',

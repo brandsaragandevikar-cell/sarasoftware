@@ -1,4 +1,4 @@
-import { faqs } from '@/config/site';
+import { getWebsiteContent } from '@/lib/api/website';
 import { pageMetadata } from '@/lib/seo/metadata';
 import { faqJsonLd } from '@/lib/seo/jsonld';
 import { Container, PageHeader } from '@/components/layout/primitives';
@@ -11,7 +11,10 @@ export const metadata = pageMetadata({
   path: '/faq',
 });
 
-export default function FaqPage() {
+export const revalidate = 300;
+
+export default async function FaqPage() {
+  const { faqs } = await getWebsiteContent();
   return (
     <>
       <JsonLd data={faqJsonLd(faqs)} />

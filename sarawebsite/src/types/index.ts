@@ -8,6 +8,7 @@ export type ImageRef = { url: string; alt: string };
 
 export type Category = {
   id: string;
+  parentId?: string;
   name: string;
   slug: string;
   description?: string;
@@ -60,6 +61,15 @@ export type Branch = {
   city?: string;
   phone?: string;
   isMain: boolean;
+  // Website details from CMS > Branches (all optional)
+  whatsapp?: string;
+  email?: string;
+  openingHours?: string;
+  mapUrl?: string;
+  latitude?: number;
+  longitude?: number;
+  image?: string;
+  description?: string;
 };
 
 export type MetalRate = {

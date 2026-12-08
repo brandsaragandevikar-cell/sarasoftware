@@ -18,6 +18,7 @@ import {
   Store,
   Layers,
   Truck,
+  Globe,
 } from 'lucide-react';
 import { NavLink, Routes, Route, Navigate } from 'react-router-dom';
 import { ProductUploader } from './components/ProductUploader';
@@ -25,6 +26,7 @@ import Login from './pages/Login';
 import { useAuthStore } from './store/authStore';
 import { getRolePermissionSpec } from './config/rolePermissions';
 import { API_BASE } from './utils/api';
+import { WEBSITE_INQUIRY_ROLES } from './pages/website/websiteConfig';
 
 // Pages are loaded on demand so the first screen does not download the whole admin panel.
 const LiveRates = lazy(() => import('./pages/LiveRates'));
@@ -40,6 +42,7 @@ const Users = lazy(() => import('./pages/Users'));
 const Customers = lazy(() => import('./pages/Customers'));
 const Invoices = lazy(() => import('./pages/Invoices'));
 const Settings = lazy(() => import('./pages/Settings'));
+const WebsiteContent = lazy(() => import('./pages/WebsiteContent'));
 const Masters = lazy(() => import('./pages/Masters'));
 const PurchaseInwards = lazy(() => import('./pages/PurchaseInwards'));
 const BarcodeDept = lazy(() => import('./pages/BarcodeDept'));
@@ -88,6 +91,8 @@ function App() {
   const perms = getRolePermissionSpec(role);
   const hasSpecialDayBilling =
     role === 'SALES_EXECUTIVE' && Boolean(user?.specialPermissions?.includes('SPECIAL_DAY_BILLING'));
+  // Website content: admins + product managers; managers see the inquiries inbox only.
+  const canOpenWebsite = WEBSITE_INQUIRY_ROLES.includes(role);
   const canAccessCustomers =
     perms.canViewCustomers360 || role === 'CASHIER' || role === 'MANAGER' || hasSpecialDayBilling;
 
@@ -231,6 +236,13 @@ function App() {
             <NavLink to="/branches" className={navLinkClass}>
               <MapPin className="w-5 h-5" />
               <span className="font-medium">Branches</span>
+            </NavLink>
+          )}
+
+          {canOpenWebsite && (
+            <NavLink to="/website" className={navLinkClass}>
+              <Globe className="w-5 h-5" />
+              <span className="font-medium">Website</span>
             </NavLink>
           )}
 
@@ -382,6 +394,7 @@ function App() {
               }
             />
             <Route path="/settings" element={<Settings />} />
+            <Route path="/website" element={canOpenWebsite ? <WebsiteContent /> : <Navigate to="/" replace />} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
           </Suspense>

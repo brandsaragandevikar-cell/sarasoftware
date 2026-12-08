@@ -2,6 +2,7 @@ import { getBranches } from '@/lib/api/stores';
 import { pageMetadata } from '@/lib/seo/metadata';
 import { branchJsonLd } from '@/lib/seo/jsonld';
 import { site } from '@/config/site';
+import { getWebsiteContent } from '@/lib/api/website';
 import { Container, PageHeader } from '@/components/layout/primitives';
 import { BranchCard } from '@/components/cards';
 import { JsonLd } from '@/components/common/JsonLd';
@@ -18,7 +19,7 @@ export const metadata = pageMetadata({
 type Props = { searchParams: Promise<{ city?: string }> };
 
 export default async function StoresPage({ searchParams }: Props) {
-  const branches = await getBranches();
+  const [branches, { contact }] = await Promise.all([getBranches(), getWebsiteContent()]);
   const { city } = await searchParams;
   const cities = [...new Set(branches.map((b) => b.city).filter(Boolean))] as string[];
   const shown = city ? branches.filter((b) => b.city?.toLowerCase() === city.toLowerCase()) : branches;
@@ -40,7 +41,7 @@ export default async function StoresPage({ searchParams }: Props) {
           </nav>
         )}
         {shown.length === 0 ? (
-          <EmptyState title="Showroom details coming soon" description={`Call ${site.contact.phoneDisplay} or WhatsApp us for directions.`} />
+          <EmptyState title="Showroom details coming soon" description={`Call ${contact.phoneDisplay} or WhatsApp us for directions.`} />
         ) : (
           <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
             {shown.map((b) => (

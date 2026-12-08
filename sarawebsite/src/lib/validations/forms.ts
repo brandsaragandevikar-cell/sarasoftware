@@ -82,17 +82,12 @@ export const callbackSchema = z.object({
   preferredTime: clean(40).optional(),
 });
 
-export const newsletterSchema = z.object({
-  email: z.string().trim().max(120).pipe(z.email('Enter a valid email address')),
-});
-
 export const formSchemas = {
   contact: contactSchema,
   'product-inquiry': productInquirySchema,
   appointment: appointmentSchema,
   'custom-design': customDesignSchema,
   callback: callbackSchema,
-  newsletter: newsletterSchema,
 } as const;
 
 export type FormType = keyof typeof formSchemas;
@@ -104,5 +99,4 @@ export const formTitles: Record<FormType, string> = {
   appointment: 'Showroom appointment request',
   'custom-design': 'Custom jewellery request',
   callback: 'Callback request',
-  newsletter: 'Newsletter subscription',
 };

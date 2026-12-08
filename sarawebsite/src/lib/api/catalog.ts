@@ -17,6 +17,7 @@ function mapCategory(raw: Raw): Category | null {
   const count = (raw._count as Raw | undefined)?.products;
   return {
     id: String(raw.id),
+    parentId: str(raw.parent_id),
     name,
     slug,
     description: str(raw.description),

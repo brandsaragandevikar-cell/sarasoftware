@@ -25,6 +25,11 @@ import { DataTable } from '../components/DataTable/DataTable';
 import { SummaryCards } from '../components/DataTable/SummaryCards';
 import { API_BASE } from '../utils/api';
 import { PasswordInput } from '../components/PasswordInput';
+import { ImageField } from './website/ImageField';
+
+const EMPTY_WEB = { slug: '', whatsapp: '', email: '', opening_hours: '', map_url: '', latitude: '', longitude: '', image_url: '', website_description: '' };
+type WebFields = typeof EMPTY_WEB;
+const webInput = 'w-full bg-[#0a0a0a] border border-white/10 rounded-lg px-3 py-2 text-[14px] text-white focus:border-yellow-500 outline-none';
 
 interface BranchStaffMember {
   assignmentId: string;
@@ -135,6 +140,8 @@ export default function Branches() {
     phone: '',
     status: 'ACTIVE',
   });
+  const [webData, setWebData] = useState<WebFields>(EMPTY_WEB);
+  const [showWeb, setShowWeb] = useState(false);
   const [saving, setSaving] = useState(false);
 
   // Branch Staff Roster Modal
@@ -189,10 +196,17 @@ export default function Branches() {
         phone: branch.phone || '',
         status: branch.status || 'ACTIVE',
       });
+      setWebData(
+        Object.fromEntries(
+          (Object.keys(EMPTY_WEB) as (keyof WebFields)[]).map((k) => [k, branch[k] === null || branch[k] === undefined ? '' : String(branch[k])]),
+        ) as WebFields,
+      );
     } else {
       setEditingId(null);
       setFormData({ code: '', name: '', address: '', city: '', phone: '', status: 'ACTIVE' });
+      setWebData(EMPTY_WEB);
     }
+    setShowWeb(false);
     setIsModalOpen(true);
   };
 
@@ -214,7 +228,12 @@ export default function Branches() {
           'Content-Type': 'application/json',
           Authorization: `Bearer ${token}`,
         },
-        body: JSON.stringify(formData),
+        body: JSON.stringify({
+          ...formData,
+          ...webData,
+          latitude: webData.latitude.trim() === '' ? null : Number(webData.latitude),
+          longitude: webData.longitude.trim() === '' ? null : Number(webData.longitude),
+        }),
       });
 
       if (!res.ok) {
@@ -599,7 +618,7 @@ export default function Branches() {
       {/* MODAL 1: Add/Edit Branch */}
       {isModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm">
-          <div className="bg-[#141414] border border-white/10 rounded-2xl w-full max-w-lg overflow-hidden shadow-2xl">
+          <div className="bg-[#141414] border border-white/10 rounded-2xl w-full max-w-lg overflow-hidden shadow-2xl flex flex-col max-h-[92vh]">
             <div className="flex justify-between items-center p-6 border-b border-white/5 bg-[#1a1a1a]">
               <h3 className="text-xl font-bold text-white">{editingId ? 'Edit Branch' : 'New Branch'}</h3>
               <button onClick={() => setIsModalOpen(false)} className="text-gray-400 hover:text-white transition text-2xl">
@@ -607,7 +626,7 @@ export default function Branches() {
               </button>
             </div>
 
-            <form onSubmit={handleSave} className="p-6 space-y-5">
+            <form onSubmit={handleSave} className="p-6 space-y-5 overflow-y-auto">
               <div className="grid grid-cols-2 gap-4">
                 <div>
                   <label className="block text-xs font-bold text-gray-400 uppercase mb-1">
@@ -676,6 +695,59 @@ export default function Branches() {
                     className="w-full bg-[#0a0a0a] border border-white/10 rounded-lg px-3 py-2 text-[14px] text-white h-20 resize-none focus:border-yellow-500 outline-none"
                   />
                 </div>
+              </div>
+
+              <div className="rounded-xl border border-white/10">
+                <button
+                  type="button"
+                  onClick={() => setShowWeb((v) => !v)}
+                  className="flex w-full items-center justify-between px-4 py-3 text-left text-sm font-semibold text-white"
+                >
+                  <span>Website details (showroom page)</span>
+                  <span className="text-gray-400">{showWeb ? '−' : '+'}</span>
+                </button>
+                {showWeb && (
+                  <div className="grid grid-cols-2 gap-4 border-t border-white/10 p-4">
+                    <div className="col-span-2">
+                      <label className="block text-xs font-bold text-gray-400 uppercase mb-1">Page address</label>
+                      <input className={webInput} placeholder="e.g. alkapuri-vadodara" value={webData.slug}
+                        onChange={(e) => setWebData({ ...webData, slug: e.target.value.toLowerCase().replace(/\s+/g, '-') })} />
+                      <p className="mt-1 text-xs text-gray-500">Website page: /stores/{webData.slug || '<page-address>'}. Leave empty to use the branch code.</p>
+                    </div>
+                    <div>
+                      <label className="block text-xs font-bold text-gray-400 uppercase mb-1">WhatsApp</label>
+                      <input className={webInput} placeholder="919913387779" value={webData.whatsapp} onChange={(e) => setWebData({ ...webData, whatsapp: e.target.value.replace(/\D/g, '') })} />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-bold text-gray-400 uppercase mb-1">Email</label>
+                      <input type="email" className={webInput} value={webData.email} onChange={(e) => setWebData({ ...webData, email: e.target.value })} />
+                    </div>
+                    <div className="col-span-2">
+                      <label className="block text-xs font-bold text-gray-400 uppercase mb-1">Opening hours</label>
+                      <textarea className={`${webInput} h-16 resize-none`} placeholder={'Mon–Sat 11:00 AM – 8:00 PM\nSunday closed'} value={webData.opening_hours} onChange={(e) => setWebData({ ...webData, opening_hours: e.target.value })} />
+                    </div>
+                    <div className="col-span-2">
+                      <label className="block text-xs font-bold text-gray-400 uppercase mb-1">Google Maps link</label>
+                      <input className={webInput} placeholder="https://maps.app.goo.gl/…" value={webData.map_url} onChange={(e) => setWebData({ ...webData, map_url: e.target.value })} />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-bold text-gray-400 uppercase mb-1">Latitude</label>
+                      <input inputMode="decimal" className={webInput} placeholder="22.3106" value={webData.latitude} onChange={(e) => setWebData({ ...webData, latitude: e.target.value })} />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-bold text-gray-400 uppercase mb-1">Longitude</label>
+                      <input inputMode="decimal" className={webInput} placeholder="73.1700" value={webData.longitude} onChange={(e) => setWebData({ ...webData, longitude: e.target.value })} />
+                    </div>
+                    <div className="col-span-2">
+                      <label className="block text-xs font-bold text-gray-400 uppercase mb-1">Showroom photo</label>
+                      <ImageField value={webData.image_url} onChange={(v) => setWebData({ ...webData, image_url: v })} />
+                    </div>
+                    <div className="col-span-2">
+                      <label className="block text-xs font-bold text-gray-400 uppercase mb-1">About this showroom</label>
+                      <textarea className={`${webInput} h-20 resize-none`} value={webData.website_description} onChange={(e) => setWebData({ ...webData, website_description: e.target.value })} />
+                    </div>
+                  </div>
+                )}
               </div>
 
               <div className="flex justify-end space-x-3 pt-4 border-t border-white/5">

@@ -1,7 +1,7 @@
 import 'server-only';
 import { cache } from 'react';
 import type { Branch, MetalRate } from '@/types';
-import { apiGet, asList } from './client';
+import { absoluteMediaUrl, apiGet, asList } from './client';
 import { num, slugify, str, titleCase } from '@/lib/utils/format';
 
 type Raw = Record<string, unknown>;
@@ -14,15 +14,28 @@ function mapBranch(raw: Raw): Branch | null {
   const name = str(raw.name);
   if (!name || (raw.status && raw.status !== 'ACTIVE')) return null;
   const city = str(raw.city);
+  const lat = num(raw.latitude);
+  const lng = num(raw.longitude);
+  const mapUrl = str(raw.map_url);
+  const whatsapp = str(raw.whatsapp)?.replace(/\D/g, '');
   return {
     id: String(raw.id),
     code: str(raw.code) ?? '',
-    slug: slugify(city && !name.toLowerCase().includes(city.toLowerCase()) ? `${name} ${city}` : name),
+    // A page address set in the CMS wins; otherwise it is built from the name and city.
+    slug: str(raw.slug) ?? slugify(city && !name.toLowerCase().includes(city.toLowerCase()) ? `${name} ${city}` : name),
     name,
     address: str(raw.address),
     city,
     phone: str(raw.phone),
     isMain: raw.is_main_hub === true,
+    whatsapp: whatsapp && whatsapp.length >= 10 ? whatsapp : undefined,
+    email: str(raw.email),
+    openingHours: str(raw.opening_hours),
+    mapUrl: mapUrl && /^https:\/\//i.test(mapUrl) ? mapUrl : undefined,
+    latitude: lat !== undefined && Math.abs(lat) <= 90 ? lat : undefined,
+    longitude: lng !== undefined && Math.abs(lng) <= 180 ? lng : undefined,
+    image: absoluteMediaUrl(str(raw.image_url)),
+    description: str(raw.website_description),
   };
 }
 

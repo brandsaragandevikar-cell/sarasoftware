@@ -3,12 +3,17 @@
 import Image from 'next/image';
 import Link from 'next/link';
 import { useEffect, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import { CalendarCheck, X } from 'lucide-react';
 import { site } from '@/config/site';
 import { ButtonLink } from '@/components/ui';
-import { metalLinks, moreLinks, type NavData } from './nav';
+import { contentLinks, metalLinks, moreLinks, type NavData } from './nav';
 
-/** Slide-in drawer with accordion sections (native <details>, keyboard accessible). */
+/**
+ * Slide-in drawer with accordion sections (native <details>, keyboard accessible).
+ * Rendered into <body> through a portal: the sticky header's backdrop blur would otherwise
+ * confine this fixed overlay to the header's own height.
+ */
 export function MobileMenu({ nav, open, onClose }: { nav: NavData; open: boolean; onClose: () => void }) {
   const closeRef = useRef<HTMLButtonElement>(null);
 
@@ -48,7 +53,7 @@ export function MobileMenu({ nav, open, onClose }: { nav: NavData; open: boolean
     </details>
   );
 
-  return (
+  return createPortal(
     <div className="fixed inset-0 z-50 lg:hidden" role="dialog" aria-modal="true" aria-label="Menu">
       <button type="button" aria-label="Close menu" className="absolute inset-0 bg-[var(--bg-overlay)]" onClick={onClose} />
       <div className="absolute inset-y-0 left-0 flex w-[85%] max-w-sm flex-col overflow-y-auto bg-surface shadow-hover">
@@ -60,7 +65,10 @@ export function MobileMenu({ nav, open, onClose }: { nav: NavData; open: boolean
         </div>
         {group(
           'Jewellery',
-          nav.categories.map((c) => ({ name: c.name, href: `/category/${c.slug}` })),
+          nav.categories.flatMap((c) => [
+            { name: c.name, href: `/category/${c.slug}` },
+            ...(c.children ?? []).map((child) => ({ name: `\u00a0\u00a0– ${child.name}`, href: `/category/${child.slug}` })),
+          ]),
         )}
         {group('Shop by Metal', metalLinks)}
         {group(
@@ -75,6 +83,7 @@ export function MobileMenu({ nav, open, onClose }: { nav: NavData; open: boolean
           { name: 'Offers & Schemes', href: '/offers' },
           { name: 'Wishlist', href: '/wishlist' },
           ...moreLinks,
+          ...contentLinks(nav),
         ].map((l) => (
           <Link key={l.href} href={l.href} onClick={onClose} className="border-b border-line px-5 py-4 font-medium hover:text-primary">
             {l.name}
@@ -86,6 +95,7 @@ export function MobileMenu({ nav, open, onClose }: { nav: NavData; open: boolean
           </ButtonLink>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }

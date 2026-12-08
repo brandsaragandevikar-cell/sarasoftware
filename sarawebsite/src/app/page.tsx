@@ -1,32 +1,35 @@
 import Image from 'next/image';
 import Link from 'next/link';
 import { Award, CalendarCheck, Gem, MessageCircle, RefreshCw, ShieldCheck, Sparkles } from 'lucide-react';
-import { heroBanners, offers, site, testimonials, whyChooseUs } from '@/config/site';
+import { site, whyChooseUs } from '@/config/site';
 import { getCategories, getCollections, getProducts } from '@/lib/api/catalog';
 import { getBranches, getMetalRates } from '@/lib/api/stores';
-import { isActiveWindow, whatsappLink } from '@/lib/utils/format';
+import { getWebsiteContent } from '@/lib/api/website';
 import { Section, SectionHeading } from '@/components/layout/primitives';
 import { HeroSlider, CategorySlider, ProductSlider, Slider } from '@/components/slider';
 import { BranchCard, CollectionCard, OfferCard } from '@/components/cards';
 import { GoldRateWidget } from '@/components/common/GoldRateWidget';
 import { ButtonLink, buttonClasses } from '@/components/ui';
 import { CallbackRequestForm } from '@/components/forms';
+import { WhatsAppAnchor } from '@/components/common/SiteSettings';
 
 export const revalidate = 300;
 
 const whyIcons = { shield: ShieldCheck, gem: Gem, refresh: RefreshCw, award: Award } as const;
 
 export default async function HomePage() {
-  const [categories, collections, newest, featured, rates, branches] = await Promise.all([
+  const [categories, collections, newest, featured, rates, branches, content] = await Promise.all([
     getCategories(),
     getCollections(),
     getProducts({ sort: 'newest', limit: 12 }),
     getProducts({ sort: 'featured', limit: 12 }),
     getMetalRates(),
     getBranches(),
+    getWebsiteContent(),
   ]);
+  const { heroBanners, testimonials } = content;
   const featuredItems = featured.items.filter((p) => p.isFeatured);
-  const activeOffers = offers.filter((o) => isActiveWindow(o.startDate, o.endDate));
+  const activeOffers = content.offers;
   const yearsOfTrust = new Date().getFullYear() - site.foundingYear;
 
   return (
@@ -65,14 +68,9 @@ export default async function HomePage() {
                 or visit a showroom.
               </p>
               <div className="mt-6 flex flex-wrap gap-3">
-                <a
-                  href={whatsappLink(site.contact.whatsapp, site.whatsappDefaultMessage)}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className={buttonClasses('whatsapp')}
-                >
+                <WhatsAppAnchor message={site.whatsappDefaultMessage} className={buttonClasses('whatsapp')}>
                   <MessageCircle className="h-4 w-4" aria-hidden /> WhatsApp Us
-                </a>
+                </WhatsAppAnchor>
                 <ButtonLink href="/book-appointment" variant="outline">
                   <CalendarCheck className="h-4 w-4" aria-hidden /> Book a Visit
                 </ButtonLink>
@@ -168,6 +166,12 @@ export default async function HomePage() {
           <Slider ariaLabel="Customer testimonials" dots autoplay loop slidesPerView={1} breakpoints={{ 768: { slidesPerView: 2 }, 1200: { slidesPerView: 3 } }} spaceBetween={20} className="!pb-10">
             {testimonials.map((t) => (
               <figure key={t.name + t.message.slice(0, 20)} className="h-full rounded-lg border border-line bg-surface p-6">
+                {t.rating ? (
+                  <p className="mb-3 text-gold" aria-label={`Rated ${t.rating} out of 5`}>
+                    {'★'.repeat(t.rating)}
+                    <span className="text-line">{'★'.repeat(5 - t.rating)}</span>
+                  </p>
+                ) : null}
                 <blockquote className="text-ink-soft">“{t.message}”</blockquote>
                 <figcaption className="mt-4 text-sm font-medium text-ink">
                   {t.name}

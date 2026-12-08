@@ -1,13 +1,8 @@
-import { contentPages } from '@/config/site';
-import { pageMetadata } from '@/lib/seo/metadata';
-import { ContentPageView } from '@/components/common/ContentPage';
+import { contentRoute } from '@/components/common/ContentPage';
 
-export const metadata = pageMetadata({
-  title: contentPages['about'].title,
-  description: contentPages['about'].description,
-  path: '/about',
-});
+// Content comes from CMS > Website > Pages (slug "about"), with the built-in text as fallback.
+export const revalidate = 300;
 
-export default function Page() {
-  return <ContentPageView slug="about" />;
-}
+const route = contentRoute('about');
+export const generateMetadata = route.generateMetadata;
+export default route.Page;

@@ -1,13 +1,8 @@
-import { contentPages } from '@/config/site';
-import { pageMetadata } from '@/lib/seo/metadata';
-import { ContentPageView } from '@/components/common/ContentPage';
+import { contentRoute } from '@/components/common/ContentPage';
 
-export const metadata = pageMetadata({
-  title: contentPages['exchange-policy'].title,
-  description: contentPages['exchange-policy'].description,
-  path: '/exchange-policy',
-});
+// Content comes from CMS > Website > Pages (slug "exchange-policy"), with the built-in text as fallback.
+export const revalidate = 300;
 
-export default function Page() {
-  return <ContentPageView slug="exchange-policy" />;
-}
+const route = contentRoute('exchange-policy');
+export const generateMetadata = route.generateMetadata;
+export default route.Page;

@@ -7,8 +7,9 @@ import type { Offer } from '@/config/site';
 import { site } from '@/config/site';
 import { Badge, buttonClasses } from '@/components/ui';
 import { WishlistButton } from '@/components/common/WishlistButton';
-import { formatWeight, whatsappLink } from '@/lib/utils/format';
+import { formatWeight } from '@/lib/utils/format';
 import { cn } from '@/lib/utils/cn';
+import { WhatsAppAnchor } from '@/components/common/SiteSettings';
 
 /* ---------- Base card ---------- */
 
@@ -53,7 +54,7 @@ export function Card({
         {badge && <div className="absolute left-3 top-3">{badge}</div>}
       </div>
       <div className="p-4">
-        <h3 className="font-heading text-lg text-ink group-hover:text-primary">{title}</h3>
+        <h3 className="text-sm font-medium uppercase tracking-[var(--tracking-wide)] text-ink group-hover:text-primary">{title}</h3>
         {subtitle && <div className="mt-1 text-sm text-ink-soft">{subtitle}</div>}
         {footer}
       </div>
@@ -117,18 +118,13 @@ export function ProductCard({ product, priority }: { product: ProductSummary; pr
         <p className="mt-1 text-xs text-ink-muted">{[meta, weight].filter(Boolean).join(' · ') || ' '}</p>
         <div className="mt-auto flex items-center justify-between gap-2 pt-3">
           <span className="text-sm font-medium text-gold-text">{site.priceLabel}</span>
-          <a
-            href={whatsappLink(
-              site.contact.whatsapp,
-              `Hello, I would like to inquire about ${product.name}${product.sku ? ` (SKU: ${product.sku})` : ''}.`,
-            )}
-            target="_blank"
-            rel="noopener noreferrer"
+          <WhatsAppAnchor
+            message={`Hello, I would like to inquire about ${product.name}${product.sku ? ` (SKU: ${product.sku})` : ''}.`}
             aria-label={`Inquire about ${product.name} on WhatsApp`}
             className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline"
           >
             <MessageCircle className="h-3.5 w-3.5" aria-hidden /> Inquire
-          </a>
+          </WhatsAppAnchor>
         </div>
       </div>
     </article>
@@ -172,7 +168,10 @@ export function CollectionCard({ collection }: { collection: Collection }) {
 /* ---------- Branch ---------- */
 
 export function BranchCard({ branch }: { branch: Branch }) {
-  const mapQuery = encodeURIComponent([site.name, branch.name, branch.address, branch.city].filter(Boolean).join(', '));
+  const mapQuery =
+    branch.latitude !== undefined && branch.longitude !== undefined
+      ? `${branch.latitude},${branch.longitude}`
+      : encodeURIComponent([site.name, branch.name, branch.address, branch.city].filter(Boolean).join(', '));
   const phone = branch.phone ? branch.phone.replace(/\D/g, '').slice(-10) : undefined;
   return (
     <article className="flex flex-col rounded-lg border border-line bg-surface p-5 shadow-card">
@@ -192,7 +191,7 @@ export function BranchCard({ branch }: { branch: Branch }) {
       )}
       <p className="mt-2 flex gap-2 text-sm text-ink-soft">
         <Clock className="mt-0.5 h-4 w-4 shrink-0 text-primary" aria-hidden />
-        Call to confirm today’s timings
+        <span className="line-clamp-2 whitespace-pre-line">{branch.openingHours ?? 'Call to confirm today’s timings'}</span>
       </p>
       <div className="mt-5 flex flex-wrap gap-2">
         {phone && (
@@ -200,16 +199,11 @@ export function BranchCard({ branch }: { branch: Branch }) {
             <Phone className="h-4 w-4" aria-hidden /> Call
           </a>
         )}
-        <a
-          href={whatsappLink(site.contact.whatsapp, `Hello, I would like to visit your ${branch.name} showroom.`)}
-          target="_blank"
-          rel="noopener noreferrer"
-          className={buttonClasses('whatsapp', 'sm')}
-        >
+        <WhatsAppAnchor number={branch.whatsapp} message={`Hello, I would like to visit your ${branch.name} showroom.`} className={buttonClasses('whatsapp', 'sm')}>
           <MessageCircle className="h-4 w-4" aria-hidden /> WhatsApp
-        </a>
+        </WhatsAppAnchor>
         <a
-          href={`https://www.google.com/maps/search/?api=1&query=${mapQuery}`}
+          href={branch.mapUrl ?? `https://www.google.com/maps/search/?api=1&query=${mapQuery}`}
           target="_blank"
           rel="noopener noreferrer"
           className={buttonClasses('ghost', 'sm')}

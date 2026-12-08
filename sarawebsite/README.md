@@ -36,15 +36,17 @@ details. The mappers in `src/lib/api/catalog.ts` and `src/lib/api/stores.ts` kee
 (name, images, metal, purity, weights, branch name/address/phone), so none of that data is ever sent to
 the browser. Products always show **"Price on Request"**.
 
-## Forms (contact, product inquiry, appointment, custom design, callback, newsletter)
+## Forms (contact, product inquiry, appointment, custom design, callback)
 
 All forms post to `/api/forms`, which applies, in order: request-flood limit → honeypot → minimum fill
 time (3 s) → Cloudflare Turnstile (when keys are set) → Zod validation → duplicate protection
 (idempotency key + same-content check, 15 min) → 3 submissions per 10 minutes per IP and per phone/email.
 The browser also disables the button while sending and locks the form for 5 minutes after success.
 
-**Phase 1 delivery:** a valid submission returns a pre-filled WhatsApp message to +91 99133 87779
-("Send on WhatsApp"). Set `FORM_WEBHOOK_URL` to also POST every submission as JSON to a backend endpoint.
+**Delivery:** a valid submission is saved in the backend and appears in **CMS → Website → Inquiries**
+(sent server-to-server with the shared key `WEBSITE_API_KEY`, which must match the backend's). The customer
+is also offered a pre-filled WhatsApp message to the store number ("Send on WhatsApp"). Set
+`FORM_WEBHOOK_URL` to additionally POST every submission as JSON elsewhere.
 
 ### Switching on Turnstile and Upstash
 
@@ -58,16 +60,22 @@ Until then, the honeypot, time check, in-memory rate limits, cooldown and valida
 
 ## Refreshing content from the CMS
 
-Pages cache API data for 5–60 minutes. To refresh immediately, set `REVALIDATE_SECRET` and call:
+Pages cache API data for 5–60 minutes. The backend refreshes website content automatically after every
+CMS > Website edit when `WEBSITE_URL` and `WEBSITE_REVALIDATE_SECRET` are set on the backend (the secret
+must equal this site's `REVALIDATE_SECRET`). To refresh by hand:
 
 ```bash
 curl -X POST https://<site>/api/revalidate -H "x-revalidate-secret: <secret>" \
-     -H "content-type: application/json" -d '{"tags":["products","categories"]}'
+     -H "content-type: application/json" -d '{"tags":["products","categories","website"]}'
 ```
 
-## Phase 2 (planned, not in this build)
+## Website content from the CMS (Phase 2)
 
-CMS screens and backend endpoints for banners, top bar, offers, testimonials, FAQs, pages, blog, gallery,
-inquiries/appointments/newsletter storage, sub-categories (mega menu) and richer branch details
-(slug, hours, map, photos). The website's API layer is ready to switch each section from
-`src/config/site.ts` to the API.
+Top bar messages, hero banners, offers, testimonials, FAQs, About and policy pages, blog, gallery and
+contact settings are managed in **CMS → Website** and read through `src/lib/api/website.ts`.
+Any section with no CMS content falls back to `src/config/site.ts`, so the site never shows empty blocks.
+Sub-categories (CMS → Categories → Parent Category) appear under their parent in the menus, and branch
+pages show the page address, hours, map, coordinates and photo set in CMS → Branches.
+
+New routes: `/blog`, `/blog/<slug>`, `/gallery`, `/pages/<slug>` (other CMS pages).
+Blog and Gallery links appear in the menus once they have content.
