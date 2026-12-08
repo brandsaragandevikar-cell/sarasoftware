@@ -44,7 +44,7 @@
   --focus-ring: #662d91;
 
   /* Typography */
-  --font-heading-family: var(--font-italiana), 'Italiana', serif;
+  --font-heading-family: var(--font-outfit), 'Outfit', sans-serif;
   --font-heading-style: normal;
   --font-heading-weight: 400;
   --font-heading-scale: 1;

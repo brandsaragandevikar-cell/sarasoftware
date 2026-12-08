@@ -16,12 +16,12 @@ import { Footer } from '@/components/layout/Footer';
 import { buildCategoryTree, type NavData } from '@/components/layout/nav';
 
 // Self-hosted fonts through next/font: no layout shift, no request to Google at runtime.
-// Headings: Italiana (single weight 400). Body: Poppins.
-const italiana = localFont({
-  src: [{ path: '../fonts/italiana-latin-400-normal.woff2', weight: '400', style: 'normal' }],
-  variable: '--font-italiana',
+// Headings: Outfit (400). Body: Poppins.
+const outfit = localFont({
+  src: [{ path: '../fonts/outfit-latin-400-normal.woff2', weight: '400', style: 'normal' }],
+  variable: '--font-outfit',
   display: 'swap',
-  fallback: ['Georgia', 'serif'],
+  fallback: ['sans-serif'],
 });
 
 const poppins = localFont({
@@ -92,7 +92,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   const settings = { tagline: content.tagline, contact: content.contact, social: content.social };
 
   return (
-    <html lang="en-IN" className={`${italiana.variable} ${poppins.variable}`}>
+    <html lang="en-IN" className={`${outfit.variable} ${poppins.variable}`}>
       <body className="flex min-h-screen flex-col">
         <JsonLd data={[organizationJsonLd(settings), websiteJsonLd()]} />
         <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-md focus:bg-surface focus:px-4 focus:py-2">
