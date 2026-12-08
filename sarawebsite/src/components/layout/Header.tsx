@@ -4,10 +4,9 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useState } from 'react';
-import { CalendarCheck, Heart, MapPin, Menu, Search } from 'lucide-react';
+import { Heart, Menu, Search } from 'lucide-react';
 import { site } from '@/config/site';
 import { cn } from '@/lib/utils/cn';
-import { ButtonLink } from '@/components/ui';
 import { MegaMenu } from './MegaMenu';
 import { MobileMenu } from './MobileMenu';
 import { SearchBar } from './SearchBar';
@@ -76,14 +75,6 @@ export function Header({ nav }: { nav: NavData }) {
           <Link href="/wishlist" aria-label="Wishlist" className="rounded-full p-2 text-ink hover:bg-tint hover:text-primary">
             <Heart className="h-5 w-5" aria-hidden />
           </Link>
-          <Link href="/stores" aria-label="Store locator" className="hidden rounded-full p-2 text-ink hover:bg-tint hover:text-primary sm:inline-flex">
-            <MapPin className="h-5 w-5" aria-hidden />
-          </Link>
-          <div className="ml-1 hidden md:block">
-            <ButtonLink href="/book-appointment" size="sm">
-              <CalendarCheck className="h-4 w-4" aria-hidden /> Book Appointment
-            </ButtonLink>
-          </div>
         </div>
       </div>
 

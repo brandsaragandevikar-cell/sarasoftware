@@ -7,7 +7,6 @@ export type NavData = {
   hasGallery?: boolean;
   collections: { name: string; slug: string }[];
   branches: { name: string; slug: string }[];
-  goldRate22k?: number;
 };
 
 export const metalLinks = [

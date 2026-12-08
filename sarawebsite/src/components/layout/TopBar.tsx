@@ -2,18 +2,20 @@
 
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
-import { Phone, X } from 'lucide-react';
+import { X } from 'lucide-react';
 import type { Announcement } from '@/config/site';
 import { useSiteSettings } from '@/components/common/SiteSettings';
 import { SocialIcons } from '@/components/common/SocialIcons';
 
 const DISMISS_KEY = 'sara-topbar-dismissed';
 
-export function TopBar({ messages, goldRate22k }: { messages: Announcement[]; goldRate22k?: number }) {
-  const { contact, social } = useSiteSettings();
-  const [index, setIndex] = useState(0);
+/**
+ * Announcement bar: the messages scroll continuously from right to left (pauses on hover;
+ * static for visitors who prefer reduced motion). Messages come from CMS > Website > Top Bar.
+ */
+export function TopBar({ messages }: { messages: Announcement[] }) {
+  const { social } = useSiteSettings();
   const [hidden, setHidden] = useState(false);
-  const [paused, setPaused] = useState(false);
 
   useEffect(() => {
     try {
@@ -23,44 +25,38 @@ export function TopBar({ messages, goldRate22k }: { messages: Announcement[]; go
     }
   }, []);
 
-  useEffect(() => {
-    if (messages.length < 2 || paused) return;
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    const delay = parseInt(getComputedStyle(document.documentElement).getPropertyValue('--topbar-rotate-delay')) || 5000;
-    const id = window.setInterval(() => setIndex((i) => (i + 1) % messages.length), delay);
-    return () => window.clearInterval(id);
-  }, [messages.length, paused]);
-
   if (hidden || messages.length === 0) return null;
-  const current = messages[index % messages.length];
+
+  // Speed stays similar whatever the text length: about 0.18 s per character, at least 18 s.
+  const chars = messages.reduce((n, m) => n + m.message.length, 0);
+  const duration = `${Math.max(18, Math.round(chars * 0.18))}s`;
+
+  const items = (copy: number) =>
+    messages.map((m, i) => (
+      <span key={`${copy}-${i}`} className="flex items-center gap-[var(--marquee-gap)] whitespace-nowrap">
+        {m.href ? (
+          <Link href={m.href} tabIndex={copy ? -1 : undefined} className="underline-offset-4 hover:underline">
+            {m.message}
+          </Link>
+        ) : (
+          m.message
+        )}
+        <span aria-hidden className="text-gold-light">
+          ✦
+        </span>
+      </span>
+    ));
 
   return (
-    <div
-      className="bg-primary text-on-primary"
-      onMouseEnter={() => setPaused(true)}
-      onMouseLeave={() => setPaused(false)}
-    >
-      <div className="container-site flex min-h-9 items-center justify-between gap-4 py-1.5 text-xs sm:text-sm">
-        <div className="hidden items-center gap-3 lg:flex">
-          <a href={`tel:${contact.phoneTel}`} className="flex items-center gap-1.5 hover:text-gold-light">
-            <Phone className="h-3.5 w-3.5" aria-hidden /> {contact.phoneDisplay}
-          </a>
+    <div className="bg-primary text-on-primary">
+      <div className="container-site flex min-h-9 items-center gap-4 py-1.5 text-xs sm:text-sm">
+        <div className="marquee flex-1" style={{ ['--marquee-duration' as string]: duration }} aria-label="Announcements">
+          <div className="marquee__content">{items(0)}</div>
+          <div className="marquee__content" aria-hidden>
+            {items(1)}
+          </div>
         </div>
-        <p key={index} className="fade-swap flex-1 text-center" aria-live="polite">
-          {current.href ? (
-            <Link href={current.href} className="underline-offset-4 hover:underline">
-              {current.message}
-            </Link>
-          ) : (
-            current.message
-          )}
-        </p>
         <div className="flex items-center gap-3">
-          {goldRate22k ? (
-            <Link href="/gold-rate-today" className="hidden whitespace-nowrap hover:text-gold-light md:inline">
-              Gold 22K: ₹{goldRate22k.toLocaleString('en-IN')}/g
-            </Link>
-          ) : null}
           <SocialIcons social={social} className="hidden text-on-primary lg:flex" />
           <button
             type="button"

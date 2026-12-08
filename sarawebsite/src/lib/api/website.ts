@@ -152,7 +152,11 @@ export const getWebsiteContent = cache(async (): Promise<WebsiteContent> => {
 
   return {
     ...settings,
-    announcements: announcements.length ? announcements : [{ message: settings.tagline }],
+    // The tagline always leads the top bar; CMS messages (or the defaults) follow.
+    announcements: [
+      { message: settings.tagline },
+      ...announcements.filter((a) => a.message.trim().toLowerCase() !== settings.tagline.trim().toLowerCase()),
+    ],
     heroBanners: orDefault(mapped(data?.banners, mapBanner), defaultBanners),
     offers: orDefault(
       mapped(data?.offers, mapOffer),

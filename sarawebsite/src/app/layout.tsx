@@ -4,7 +4,7 @@ import Script from 'next/script';
 import './globals.css';
 import { site } from '@/config/site';
 import { getCategories, getCollections } from '@/lib/api/catalog';
-import { getBranches, getMetalRates } from '@/lib/api/stores';
+import { getBranches } from '@/lib/api/stores';
 import { getBlogPosts, getGallery, getWebsiteContent } from '@/lib/api/website';
 import { organizationJsonLd, siteUrl, websiteJsonLd } from '@/lib/seo/jsonld';
 import { JsonLd } from '@/components/common/JsonLd';
@@ -70,11 +70,10 @@ export const viewport: Viewport = {
 const GA_ID = process.env.NEXT_PUBLIC_GA_ID;
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
-  const [categories, collections, branches, rates, content, blog, gallery] = await Promise.all([
+  const [categories, collections, branches, content, blog, gallery] = await Promise.all([
     getCategories(),
     getCollections(),
     getBranches(),
-    getMetalRates(),
     getWebsiteContent(),
     getBlogPosts(1),
     getGallery(),
@@ -86,7 +85,6 @@ export default async function RootLayout({ children }: { children: React.ReactNo
     hasGallery: gallery.length > 0,
     collections: collections.map((c) => ({ name: c.name, slug: c.slug })),
     branches: branches.map((b) => ({ name: b.name, slug: b.slug })),
-    goldRate22k: rates.find((r) => r.metal === 'Gold' && r.purity.startsWith('22'))?.ratePerGram,
   };
 
   const settings = { tagline: content.tagline, contact: content.contact, social: content.social };
@@ -99,7 +97,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           Skip to content
         </a>
         <Providers settings={settings}>
-          <TopBar messages={content.announcements} goldRate22k={nav.goldRate22k} />
+          <TopBar messages={content.announcements} />
           <Header nav={nav} />
           <main id="main" className="flex-1">
             {children}
