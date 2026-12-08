@@ -5,9 +5,9 @@ import Link from 'next/link';
 import { useRef, useState } from 'react';
 import { ChevronDown } from 'lucide-react';
 import { cn } from '@/lib/utils/cn';
-import { contentLinks, metalLinks, moreLinks, type NavData } from './nav';
+import { metalLinks, type NavData } from './nav';
 
-type Panel = 'jewellery' | 'collections' | 'more' | null;
+type Panel = 'jewellery' | 'collections' | null;
 
 /** Desktop navigation with mega-menu panels (keyboard: Enter/Space toggles, Escape closes). */
 export function MegaMenu({ nav }: { nav: NavData }) {
@@ -58,27 +58,6 @@ export function MegaMenu({ nav }: { nav: NavData }) {
           <Link href="/stores" className="py-2 text-sm font-medium tracking-wide hover:text-primary">
             Our Stores
           </Link>
-        </li>
-        <li className="relative" onMouseEnter={() => show('more')}>
-          {trigger('more', 'More')}
-          {/* Small dropdown under "More" (the padding bridges the gap so hover is not lost). */}
-          {open === 'more' && (
-            <div className="absolute left-1/2 top-full z-50 -translate-x-1/2 pt-5" onMouseEnter={() => show('more')}>
-              <ul className="min-w-56 rounded-lg border border-line bg-surface py-2 shadow-hover">
-                {[...moreLinks, ...contentLinks(nav)].map((l) => (
-                  <li key={l.href}>
-                    <Link
-                      href={l.href}
-                      onClick={() => setOpen(null)}
-                      className="block whitespace-nowrap px-5 py-2.5 text-sm transition-colors hover:bg-tint hover:text-primary"
-                    >
-                      {l.name}
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          )}
         </li>
       </ul>
 
