@@ -176,7 +176,7 @@
 
 /* Top bar: continuous right-to-left scroll (two copies make the loop seamless). */
 .marquee {
-  --marquee-gap: 3rem;
+  --marquee-gap: 1rem;
   display: flex;
   gap: var(--marquee-gap);
   overflow: hidden;

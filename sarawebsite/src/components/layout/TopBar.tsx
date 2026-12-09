@@ -1,25 +1,32 @@
 'use client';
 
 import Link from 'next/link';
+import { usePathname } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { X } from 'lucide-react';
 import type { Announcement } from '@/config/site';
 import { useSiteSettings } from '@/components/common/SiteSettings';
 import { SocialIcons } from '@/components/common/SocialIcons';
 
-const DISMISS_KEY = 'sara-topbar-dismissed';
+/** Older versions remembered a closed bar for the whole browser session; that key is cleared. */
+const OLD_DISMISS_KEY = 'sara-topbar-dismissed';
 
 /**
  * Announcement bar: the messages scroll continuously from right to left (pauses on hover;
  * static for visitors who prefer reduced motion). Messages come from CMS > Website > Top Bar.
+ * Closing it hides it on the current page only; it shows again on the next page or refresh.
  */
 export function TopBar({ messages }: { messages: Announcement[] }) {
   const { social } = useSiteSettings();
   const [hidden, setHidden] = useState(false);
+  const pathname = usePathname();
+
+  // Show the bar again whenever the visitor opens another page.
+  useEffect(() => setHidden(false), [pathname]);
 
   useEffect(() => {
     try {
-      if (sessionStorage.getItem(DISMISS_KEY) === '1') setHidden(true);
+      sessionStorage.removeItem(OLD_DISMISS_KEY);
     } catch {
       /* storage unavailable */
     }
@@ -60,14 +67,7 @@ export function TopBar({ messages }: { messages: Announcement[] }) {
           <SocialIcons social={social} className="hidden text-on-primary lg:flex" />
           <button
             type="button"
-            onClick={() => {
-              setHidden(true);
-              try {
-                sessionStorage.setItem(DISMISS_KEY, '1');
-              } catch {
-                /* ignore */
-              }
-            }}
+            onClick={() => setHidden(true)}
             aria-label="Close announcement"
             className="rounded-full p-1 hover:bg-primary-dark"
           >
