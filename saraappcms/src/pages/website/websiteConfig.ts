@@ -223,10 +223,10 @@ export const RESOURCES: ResourceDef[] = [
 ];
 
 export const INQUIRY_STATUS = [
-  { value: 'NEW', label: 'New', className: 'bg-amber-500/10 text-amber-300 border-amber-500/20' },
-  { value: 'CONTACTED', label: 'Contacted', className: 'bg-indigo-500/10 text-indigo-300 border-indigo-500/20' },
-  { value: 'CLOSED', label: 'Closed', className: 'bg-emerald-500/10 text-emerald-300 border-emerald-500/20' },
-  { value: 'SPAM', label: 'Spam', className: 'bg-red-500/10 text-red-300 border-red-500/20' },
+  { value: 'NEW', label: 'New', className: 'bg-warning-500/10 text-warning-300 border-warning-500/20' },
+  { value: 'CONTACTED', label: 'Contacted', className: 'bg-info-500/10 text-info-300 border-info-500/20' },
+  { value: 'CLOSED', label: 'Closed', className: 'bg-success-500/10 text-success-300 border-success-500/20' },
+  { value: 'SPAM', label: 'Spam', className: 'bg-danger-500/10 text-danger-300 border-danger-500/20' },
 ];
 
 export const INQUIRY_TYPES: Record<string, string> = {

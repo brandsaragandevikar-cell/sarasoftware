@@ -331,11 +331,11 @@ export default function SellingCounter() {
     <div className="max-w-7xl mx-auto pb-8 space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h2 className="text-[20px] font-semibold text-white tracking-tight flex items-center gap-2">
-            <Store className="w-5 h-5 text-yellow-400" />
+          <h2 className="text-[20px] font-semibold text-heading tracking-tight flex items-center gap-2">
+            <Store className="w-5 h-5 text-gold-400" />
             <span>Branch Selling Counter</span>
           </h2>
-          <p className="text-sm text-gray-400 mt-1">
+          <p className="text-sm text-ink-400 mt-1">
             Select Branch Unit & Selling Counter to receive MAIN dispatches, hand over pieces to Cashier, and confirm return handovers.
           </p>
         </div>
@@ -344,7 +344,7 @@ export default function SellingCounter() {
           <select
             value={effectiveBranchId}
             onChange={(e) => setSelectedBranchId(e.target.value)}
-            className="bg-[#141414] border border-white/10 rounded-xl px-3 py-2 text-sm text-white"
+            className="bg-surface border border-fg/10 rounded-xl px-3 py-2 text-sm text-heading"
           >
             {branches.map((b) => (
               <option key={b.id} value={b.id}>
@@ -355,7 +355,7 @@ export default function SellingCounter() {
           <select
             value={effectiveCounterId}
             onChange={(e) => setSelectedCounterId(e.target.value)}
-            className="bg-[#141414] border border-white/10 rounded-xl px-3 py-2 text-sm text-white"
+            className="bg-surface border border-fg/10 rounded-xl px-3 py-2 text-sm text-heading"
           >
             {branchCounters.map((c) => (
               <option key={c.id} value={c.id}>
@@ -378,8 +378,8 @@ export default function SellingCounter() {
             onClick={() => setActiveTab(t.id)}
             className={`px-4 py-2 rounded-xl text-sm font-semibold border ${
               activeTab === t.id
-                ? 'bg-yellow-500 text-black border-yellow-500'
-                : 'bg-[#141414] text-gray-300 border-white/10'
+                ? 'bg-gold-500 text-on-accent border-gold-500'
+                : 'bg-surface text-ink-300 border-fg/10'
             }`}
           >
             {t.label}
@@ -389,7 +389,7 @@ export default function SellingCounter() {
 
       {loading ? (
         <div className="flex justify-center py-20">
-          <Loader2 className="w-8 h-8 text-yellow-500 animate-spin" />
+          <Loader2 className="w-8 h-8 text-gold-500 animate-spin" />
         </div>
       ) : activeTab === 'INWARD' ? (
         <div className="space-y-4">
@@ -397,11 +397,11 @@ export default function SellingCounter() {
             const pendingItems = d.items.filter((i) => i.receiptStatus === 'PENDING');
             const chosen = selectedAcceptBarcodes[d.id] || [];
             return (
-              <div key={d.id} className="bg-[#141414] border border-white/10 rounded-2xl p-5 space-y-4">
+              <div key={d.id} className="bg-surface border border-fg/10 rounded-2xl p-5 space-y-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
-                    <span className="font-mono font-bold text-yellow-400 text-lg">{d.voucherNumber}</span>
-                    <p className="text-xs text-gray-400">
+                    <span className="font-mono font-bold text-gold-400 text-lg">{d.voucherNumber}</span>
+                    <p className="text-xs text-ink-400">
                       From {d.fromBranch?.code || 'MAIN'} → {d.toBranch.name} ({d.toCounter.code}) •{' '}
                       {d.receivedPieces}/{d.expectedPieces} received ({d.pendingPieces} pending)
                     </p>
@@ -418,12 +418,12 @@ export default function SellingCounter() {
                           handleBarcodeQuickSelect(d);
                         }
                       }}
-                      className="bg-[#0a0a0a] border border-white/10 rounded-lg px-3 py-1.5 text-xs text-white font-mono"
+                      className="bg-canvas border border-fg/10 rounded-lg px-3 py-1.5 text-xs text-heading font-mono"
                     />
                     <button
                       type="button"
                       onClick={() => handleBarcodeQuickSelect(d)}
-                      className="px-3 py-1.5 bg-indigo-600 text-white rounded-lg text-xs font-bold"
+                      className="px-3 py-1.5 bg-info-600 text-on-color rounded-lg text-xs font-bold"
                     >
                       Scan
                     </button>
@@ -438,8 +438,8 @@ export default function SellingCounter() {
                         key={item.pieceId}
                         className={`flex items-center justify-between p-3 rounded-xl border cursor-pointer text-xs ${
                           checked
-                            ? 'bg-emerald-500/10 border-emerald-500/40 text-white'
-                            : 'bg-[#0a0a0a] border-white/10 text-gray-300'
+                            ? 'bg-success-500/10 border-success-500/40 text-heading'
+                            : 'bg-canvas border-fg/10 text-ink-300'
                         }`}
                       >
                         <div className="flex items-center gap-2">
@@ -457,7 +457,7 @@ export default function SellingCounter() {
                                 };
                               })
                             }
-                            className="accent-emerald-500"
+                            className="accent-success-500"
                           />
                           <span className="font-mono font-bold text-cyan-300">{item.barcode}</span>
                           <span>{item.itemName}</span>
@@ -472,7 +472,7 @@ export default function SellingCounter() {
                   <button
                     type="button"
                     onClick={() => handleReceive(d)}
-                    className="px-4 py-2 bg-yellow-500 hover:bg-yellow-400 text-black font-bold rounded-xl text-xs inline-flex items-center gap-1.5"
+                    className="px-4 py-2 bg-gold-500 hover:bg-gold-400 text-on-accent font-bold rounded-xl text-xs inline-flex items-center gap-1.5"
                   >
                     <CheckCircle2 className="w-4 h-4" />
                     <span>Accept {chosen.length} Scanned Piece(s) into Counter</span>
@@ -482,27 +482,27 @@ export default function SellingCounter() {
             );
           })}
           {pendingInwards.length === 0 && (
-            <div className="bg-[#141414] border border-white/10 rounded-2xl p-12 text-center text-gray-500">
+            <div className="bg-surface border border-fg/10 rounded-2xl p-12 text-center text-ink-500">
               No pending Barcode Outward transfers for this branch.
             </div>
           )}
         </div>
       ) : activeTab === 'HANDOVER' ? (
-        <div className="bg-[#141414] border border-white/10 rounded-2xl p-6 space-y-4">
+        <div className="bg-surface border border-fg/10 rounded-2xl p-6 space-y-4">
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <input
               type="text"
               placeholder="Customer Name (Optional)"
               value={custName}
               onChange={(e) => setCustName(e.target.value)}
-              className="bg-[#0a0a0a] border border-white/10 rounded-xl px-4 py-2.5 text-sm text-white"
+              className="bg-canvas border border-fg/10 rounded-xl px-4 py-2.5 text-sm text-heading"
             />
             <input
               type="tel"
               placeholder="Customer Phone (Optional)"
               value={custPhone}
               onChange={(e) => setCustPhone(e.target.value)}
-              className="bg-[#0a0a0a] border border-white/10 rounded-xl px-4 py-2.5 text-sm text-white"
+              className="bg-canvas border border-fg/10 rounded-xl px-4 py-2.5 text-sm text-heading"
             />
             <div className="flex gap-2">
               <input
@@ -516,7 +516,7 @@ export default function SellingCounter() {
                     handleHandoverScanAdd();
                   }
                 }}
-                className="flex-1 bg-[#0a0a0a] border border-white/10 rounded-xl px-4 py-2.5 text-sm text-white font-mono"
+                className="flex-1 bg-canvas border border-fg/10 rounded-xl px-4 py-2.5 text-sm text-heading font-mono"
               />
               <button
                 type="button"
@@ -528,23 +528,23 @@ export default function SellingCounter() {
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-3 p-3 rounded-xl bg-[#0a0a0a] border border-white/10 text-xs">
-            <span className="text-gray-400 font-semibold">Custody Mode:</span>
-            <label className="inline-flex items-center gap-2 cursor-pointer text-gray-200">
+          <div className="flex flex-wrap items-center gap-3 p-3 rounded-xl bg-canvas border border-fg/10 text-xs">
+            <span className="text-ink-400 font-semibold">Custody Mode:</span>
+            <label className="inline-flex items-center gap-2 cursor-pointer text-ink-200">
               <input
                 type="radio"
                 checked={immediateHandover}
                 onChange={() => setImmediateHandover(true)}
-                className="accent-yellow-500"
+                className="accent-gold-500"
               />
               <span>Immediate Handover (Custody moves to Cashier now)</span>
             </label>
-            <label className="inline-flex items-center gap-2 cursor-pointer text-gray-200">
+            <label className="inline-flex items-center gap-2 cursor-pointer text-ink-200">
               <input
                 type="radio"
                 checked={!immediateHandover}
                 onChange={() => setImmediateHandover(false)}
-                className="accent-yellow-500"
+                className="accent-gold-500"
               />
               <span>Deferred Receipt (Cashier must scan & confirm receipt before billing)</span>
             </label>
@@ -558,8 +558,8 @@ export default function SellingCounter() {
                   key={p.id}
                   className={`flex items-center justify-between p-3 rounded-xl border cursor-pointer text-sm ${
                     checked
-                      ? 'bg-yellow-500/10 border-yellow-500/40 text-white'
-                      : 'bg-[#0a0a0a] border-white/10 text-gray-300'
+                      ? 'bg-gold-500/10 border-gold-500/40 text-heading'
+                      : 'bg-canvas border-fg/10 text-ink-300'
                   }`}
                 >
                   <div className="flex items-center gap-3">
@@ -571,18 +571,18 @@ export default function SellingCounter() {
                           prev.includes(p.id) ? prev.filter((id) => id !== p.id) : [...prev, p.id],
                         )
                       }
-                      className="accent-yellow-500"
+                      className="accent-gold-500"
                     />
                     <span className="font-mono font-bold text-cyan-300">{p.barcode || p.pieceCode}</span>
                     <span>{p.itemName}</span>
-                    <span className="text-xs text-gray-400">({p.purity})</span>
+                    <span className="text-xs text-ink-400">({p.purity})</span>
                   </div>
                   <span className="font-mono text-xs">{p.netGoldWeightGm}g</span>
                 </label>
               );
             })}
             {availableStock.length === 0 && (
-              <p className="text-center text-gray-500 py-6">No Available pieces at this Selling Counter.</p>
+              <p className="text-center text-ink-500 py-6">No Available pieces at this Selling Counter.</p>
             )}
           </div>
 
@@ -591,7 +591,7 @@ export default function SellingCounter() {
               type="button"
               disabled={selectedHandoverIds.length === 0}
               onClick={handleCreateHandover}
-              className="px-5 py-2.5 bg-yellow-500 hover:bg-yellow-400 disabled:opacity-40 text-black font-bold rounded-xl text-sm inline-flex items-center gap-2"
+              className="px-5 py-2.5 bg-gold-500 hover:bg-gold-400 disabled:opacity-40 text-on-accent font-bold rounded-xl text-sm inline-flex items-center gap-2"
             >
               <ArrowRightLeft className="w-4 h-4" />
               <span>
@@ -603,9 +603,9 @@ export default function SellingCounter() {
           </div>
         </div>
       ) : (
-        <div className="bg-[#141414] border border-white/10 rounded-2xl overflow-hidden">
+        <div className="bg-surface border border-fg/10 rounded-2xl overflow-hidden">
           <table className="w-full text-left text-sm">
-            <thead className="bg-[#1a1a1a] text-xs uppercase text-gray-400">
+            <thead className="bg-surface-2 text-xs uppercase text-ink-400">
               <tr>
                 <th className="px-4 py-3">Outward #</th>
                 <th className="px-4 py-3">Counter & Customer</th>
@@ -614,7 +614,7 @@ export default function SellingCounter() {
                 <th className="px-4 py-3 text-right">Actions</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-white/5">
+            <tbody className="divide-y divide-fg/5">
               {outwards.map((o) => {
                 const selectedBarcodes = selectedOutwardBarcodes[o.id] || [];
                 const hasAwaiting = o.items.some((i) => i.item_status === 'AWAITING_CASHIER_RECEIPT');
@@ -632,14 +632,14 @@ export default function SellingCounter() {
                 return (
                   <tr key={o.id}>
                     <td className="px-4 py-3 align-top">
-                      <div className="font-mono font-bold text-yellow-400">{o.voucher_number}</div>
-                      <div className="text-[11px] text-gray-500 mt-0.5">
+                      <div className="font-mono font-bold text-gold-400">{o.voucher_number}</div>
+                      <div className="text-[11px] text-ink-500 mt-0.5">
                         {o.immediate_handover ? 'Immediate Handover' : 'Deferred Receipt'}
                       </div>
                     </td>
-                    <td className="px-4 py-3 text-gray-300 align-top">
+                    <td className="px-4 py-3 text-ink-300 align-top">
                       <div>{o.counter.name} ({o.counter.code})</div>
-                      <div className="text-xs text-gray-500">
+                      <div className="text-xs text-ink-500">
                         {o.customer_name || 'Walk-in'} {o.customer_phone || ''}
                       </div>
                     </td>
@@ -653,27 +653,27 @@ export default function SellingCounter() {
                         return (
                           <div
                             key={item.id}
-                            className="flex flex-wrap items-center gap-2 text-xs bg-[#0a0a0a] border border-white/10 rounded-lg px-2.5 py-1.5"
+                            className="flex flex-wrap items-center gap-2 text-xs bg-canvas border border-fg/10 rounded-lg px-2.5 py-1.5"
                           >
                             {actionable && (
                               <input
                                 type="checkbox"
                                 checked={checked}
                                 onChange={() => toggleOutwardBarcode(o.id, item.barcode_snapshot)}
-                                className="accent-yellow-500"
+                                className="accent-gold-500"
                               />
                             )}
                             <span className="font-mono font-bold text-cyan-300">{item.barcode_snapshot}</span>
-                            <span className="px-1.5 py-0.5 rounded bg-white/10 text-[10px] font-mono text-gray-200">
+                            <span className="px-1.5 py-0.5 rounded bg-fg/10 text-[10px] font-mono text-ink-200">
                               {item.item_status}
                             </span>
                             {linkedInv && (
-                              <span className="text-[10px] font-mono text-emerald-400">
+                              <span className="text-[10px] font-mono text-success-400">
                                 Inv: {linkedInv}
                               </span>
                             )}
                             {item.return_receipt_number && (
-                              <span className="text-[10px] font-mono text-amber-300">
+                              <span className="text-[10px] font-mono text-warning-300">
                                 Return: {item.return_receipt_number}
                               </span>
                             )}
@@ -681,7 +681,7 @@ export default function SellingCounter() {
                         );
                       })}
                     </td>
-                    <td className="px-4 py-3 font-mono text-xs text-white align-top">{o.status}</td>
+                    <td className="px-4 py-3 font-mono text-xs text-heading align-top">{o.status}</td>
                     <td className="px-4 py-3 text-right align-top">
                       <div className="flex flex-col items-end gap-1.5">
                         {hasAwaiting && (
@@ -697,7 +697,7 @@ export default function SellingCounter() {
                           <button
                             type="button"
                             onClick={() => handleRequestReturn(o)}
-                            className="px-2.5 py-1.5 bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 rounded-lg text-xs inline-flex items-center gap-1"
+                            className="px-2.5 py-1.5 bg-warning-500/15 hover:bg-warning-500/25 text-warning-300 rounded-lg text-xs inline-flex items-center gap-1"
                           >
                             <RotateCcw className="w-3.5 h-3.5" /> Record Return Handover
                           </button>
@@ -706,7 +706,7 @@ export default function SellingCounter() {
                           <button
                             type="button"
                             onClick={() => handleConfirmReturn(o)}
-                            className="px-2.5 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-semibold inline-flex items-center gap-1"
+                            className="px-2.5 py-1.5 bg-success-600 hover:bg-success-700 text-on-color rounded-lg text-xs font-semibold inline-flex items-center gap-1"
                           >
                             <CheckCircle2 className="w-3.5 h-3.5" /> Confirm Physical Return
                           </button>

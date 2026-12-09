@@ -208,12 +208,12 @@ export default function Recommendations() {
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
           <div className="flex items-center space-x-3">
-            <div className="p-2.5 rounded-xl bg-indigo-500/10 border border-indigo-500/20 text-indigo-400">
+            <div className="p-2.5 rounded-xl bg-info-500/10 border border-info-500/20 text-info-400">
               <Sparkles className="w-6 h-6" />
             </div>
             <div>
-              <h2 className="text-[20px] font-semibold text-white tracking-tight">Recommendations Engine</h2>
-              <p className="text-sm text-gray-400">
+              <h2 className="text-[20px] font-semibold text-heading tracking-tight">Recommendations Engine</h2>
+              <p className="text-sm text-ink-400">
                 Configure dynamic "You May Also Like" cross-category relationships and priority rules
               </p>
             </div>
@@ -223,57 +223,57 @@ export default function Recommendations() {
 
       {/* Summary Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <div className="p-5 rounded-2xl bg-[#141414] border border-white/5 flex items-center space-x-4">
-          <div className="p-3 rounded-xl bg-blue-500/10 text-blue-400">
+        <div className="p-5 rounded-2xl bg-surface border border-fg/5 flex items-center space-x-4">
+          <div className="p-3 rounded-xl bg-info-500/10 text-info-400">
             <Layers className="w-6 h-6" />
           </div>
           <div>
-            <div className="text-2xl font-bold text-white">{categories.length}</div>
-            <div className="text-xs text-gray-400">Total Categories</div>
+            <div className="text-2xl font-bold text-heading">{categories.length}</div>
+            <div className="text-xs text-ink-400">Total Categories</div>
           </div>
         </div>
 
-        <div className="p-5 rounded-2xl bg-[#141414] border border-white/5 flex items-center space-x-4">
-          <div className="p-3 rounded-xl bg-emerald-500/10 text-emerald-400">
+        <div className="p-5 rounded-2xl bg-surface border border-fg/5 flex items-center space-x-4">
+          <div className="p-3 rounded-xl bg-success-500/10 text-success-400">
             <Check className="w-6 h-6" />
           </div>
           <div>
-            <div className="text-2xl font-bold text-white">{totalWithRules}</div>
-            <div className="text-xs text-gray-400">Rules Configured</div>
+            <div className="text-2xl font-bold text-heading">{totalWithRules}</div>
+            <div className="text-xs text-ink-400">Rules Configured</div>
           </div>
         </div>
 
-        <div className="p-5 rounded-2xl bg-[#141414] border border-white/5 flex items-center space-x-4">
+        <div className="p-5 rounded-2xl bg-surface border border-fg/5 flex items-center space-x-4">
           <div className="p-3 rounded-xl bg-purple-500/10 text-purple-400">
             <Sparkles className="w-6 h-6" />
           </div>
           <div>
-            <div className="text-2xl font-bold text-white">Automated</div>
-            <div className="text-xs text-gray-400">Smart Fallback System</div>
+            <div className="text-2xl font-bold text-heading">Automated</div>
+            <div className="text-xs text-ink-400">Smart Fallback System</div>
           </div>
         </div>
       </div>
 
       {/* Search Bar */}
       <div className="relative">
-        <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
+        <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-ink-400" />
         <input
           type="text"
           placeholder="Search categories..."
           value={search}
           onChange={(e) => setSearch(e.target.value)}
-          className="w-full h-10 pl-10 pr-3 bg-[#141414] border border-white/5 rounded-lg text-[14px] text-white placeholder-gray-500 focus:outline-none focus:border-indigo-500/50 transition-colors"
+          className="w-full h-10 pl-10 pr-3 bg-surface border border-fg/5 rounded-lg text-[14px] text-heading placeholder-ink-500 focus:outline-none focus:border-info-500/50 transition-colors"
         />
       </div>
 
       {/* Content / Categories Grid */}
       {loading ? (
-        <div className="flex items-center justify-center py-20 text-gray-400">
-          <Loader2 className="w-8 h-8 animate-spin text-indigo-400 mr-3" />
+        <div className="flex items-center justify-center py-20 text-ink-400">
+          <Loader2 className="w-8 h-8 animate-spin text-info-400 mr-3" />
           <span>Loading recommendation rules...</span>
         </div>
       ) : error ? (
-        <div className="p-6 rounded-2xl bg-red-500/10 border border-red-500/20 text-red-400 flex items-center space-x-3">
+        <div className="p-6 rounded-2xl bg-danger-500/10 border border-danger-500/20 text-danger-400 flex items-center space-x-3">
           <AlertCircle className="w-6 h-6 flex-shrink-0" />
           <span>{error}</span>
         </div>
@@ -288,29 +288,29 @@ export default function Recommendations() {
             return (
               <div 
                 key={category.id} 
-                className="p-5 rounded-2xl bg-[#141414] border border-white/5 hover:border-white/10 transition-all flex flex-col justify-between"
+                className="p-5 rounded-2xl bg-surface border border-fg/5 hover:border-fg/10 transition-all flex flex-col justify-between"
               >
                 <div>
                   <div className="flex items-start justify-between mb-3">
                     <div>
-                      <h3 className="text-lg font-semibold text-white">{category.name}</h3>
-                      <span className="text-xs text-gray-500">
+                      <h3 className="text-lg font-semibold text-heading">{category.name}</h3>
+                      <span className="text-xs text-ink-500">
                         {category._count?.products ?? 0} Products
                       </span>
                     </div>
                     <span className={`px-2.5 py-1 text-xs rounded-full font-medium ${
                       isRuleEnabled 
-                        ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20' 
-                        : 'bg-gray-500/10 text-gray-400 border border-gray-500/20'
+                        ? 'bg-success-500/10 text-success-400 border border-success-500/20' 
+                        : 'bg-ink-500/10 text-ink-400 border border-ink-500/20'
                     }`}>
                       {isRuleEnabled ? 'Active' : 'Disabled'}
                     </span>
                   </div>
 
                   <div className="mb-4">
-                    <div className="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-2 flex items-center justify-between">
+                    <div className="text-xs font-semibold text-ink-400 uppercase tracking-wider mb-2 flex items-center justify-between">
                       <span>Priority Targets</span>
-                      <span className="text-gray-500 lowercase">max {maxCount} items</span>
+                      <span className="text-ink-500 lowercase">max {maxCount} items</span>
                     </div>
 
                     {targets.length > 0 ? (
@@ -323,16 +323,16 @@ export default function Recommendations() {
                             return (
                               <span 
                                 key={t.id || t.target_category_id}
-                                className="inline-flex items-center space-x-1.5 px-2.5 py-1 rounded-lg bg-indigo-500/10 border border-indigo-500/20 text-xs text-indigo-300 font-medium"
+                                className="inline-flex items-center space-x-1.5 px-2.5 py-1 rounded-lg bg-info-500/10 border border-info-500/20 text-xs text-info-300 font-medium"
                               >
-                                <span className="text-[10px] text-indigo-400/70 font-mono">#{idx + 1}</span>
+                                <span className="text-[10px] text-info-400/70 font-mono">#{idx + 1}</span>
                                 <span>{targetName}</span>
                               </span>
                             );
                           })}
                       </div>
                     ) : (
-                      <div className="text-xs text-gray-500 italic py-2">
+                      <div className="text-xs text-ink-500 italic py-2">
                         No custom targets configured (uses automatic fallback)
                       </div>
                     )}
@@ -341,9 +341,9 @@ export default function Recommendations() {
 
                 <button
                   onClick={() => openConfigModal(category)}
-                  className="mt-2 w-full flex items-center justify-center space-x-2 px-4 py-2.5 bg-white/5 hover:bg-white/10 text-gray-200 text-sm font-medium rounded-xl border border-white/5 transition-colors"
+                  className="mt-2 w-full flex items-center justify-center space-x-2 px-4 py-2.5 bg-fg/5 hover:bg-fg/10 text-ink-200 text-sm font-medium rounded-xl border border-fg/5 transition-colors"
                 >
-                  <Settings2 className="w-4 h-4 text-indigo-400" />
+                  <Settings2 className="w-4 h-4 text-info-400" />
                   <span>Configure Rules</span>
                 </button>
               </div>
@@ -354,27 +354,27 @@ export default function Recommendations() {
 
       {/* Configuration Modal */}
       {isModalOpen && selectedCategory && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm animate-fade-in">
-          <div className="bg-[#141414] border border-white/10 rounded-2xl w-full max-w-xl overflow-hidden shadow-2xl flex flex-col max-h-[90vh]">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-scrim/80 backdrop-blur-sm animate-fade-in">
+          <div className="bg-surface border border-fg/10 rounded-2xl w-full max-w-xl overflow-hidden shadow-2xl flex flex-col max-h-[90vh]">
             
             {/* Modal Header */}
-            <div className="p-6 border-b border-white/5 flex items-center justify-between">
+            <div className="p-6 border-b border-fg/5 flex items-center justify-between">
               <div className="flex items-center space-x-3">
-                <div className="p-2 rounded-xl bg-indigo-500/10 text-indigo-400">
+                <div className="p-2 rounded-xl bg-info-500/10 text-info-400">
                   <Sparkles className="w-5 h-5" />
                 </div>
                 <div>
-                  <h3 className="text-lg font-bold text-white">
-                    Recommendations for <span className="text-indigo-400">{selectedCategory.name}</span>
+                  <h3 className="text-lg font-bold text-heading">
+                    Recommendations for <span className="text-info-400">{selectedCategory.name}</span>
                   </h3>
-                  <p className="text-xs text-gray-400">
+                  <p className="text-xs text-ink-400">
                     Define which categories to show under "You May Also Like"
                   </p>
                 </div>
               </div>
               <button
                 onClick={() => setIsModalOpen(false)}
-                className="text-gray-400 hover:text-white p-2 rounded-lg hover:bg-white/5 transition-colors"
+                className="text-ink-400 hover:text-heading p-2 rounded-lg hover:bg-fg/5 transition-colors"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -384,21 +384,21 @@ export default function Recommendations() {
             <div className="p-6 space-y-6 overflow-y-auto flex-1 custom-scrollbar">
               {/* Enabled Toggle & Max Products */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div className="p-4 rounded-xl bg-white/5 border border-white/5 flex items-center justify-between">
+                <div className="p-4 rounded-xl bg-fg/5 border border-fg/5 flex items-center justify-between">
                   <div>
-                    <div className="text-sm font-medium text-white">Enable Feature</div>
-                    <div className="text-xs text-gray-400">Show "You May Also Like"</div>
+                    <div className="text-sm font-medium text-heading">Enable Feature</div>
+                    <div className="text-xs text-ink-400">Show "You May Also Like"</div>
                   </div>
                   <input
                     type="checkbox"
                     checked={isEnabled}
                     onChange={(e) => setIsEnabled(e.target.checked)}
-                    className="w-5 h-5 rounded border-white/10 bg-black/40 text-indigo-500 focus:ring-indigo-500 focus:ring-offset-0 cursor-pointer"
+                    className="w-5 h-5 rounded border-fg/10 bg-scrim/40 text-info-500 focus:ring-info-500 focus:ring-offset-0 cursor-pointer"
                   />
                 </div>
 
-                <div className="p-4 rounded-xl bg-white/5 border border-white/5">
-                  <div className="text-sm font-medium text-white mb-1">Max Products</div>
+                <div className="p-4 rounded-xl bg-fg/5 border border-fg/5">
+                  <div className="text-sm font-medium text-heading mb-1">Max Products</div>
                   <div className="flex items-center space-x-2">
                     <input
                       type="number"
@@ -406,9 +406,9 @@ export default function Recommendations() {
                       max={20}
                       value={maxProducts}
                       onChange={(e) => setMaxProducts(Number(e.target.value))}
-                      className="w-full px-3 py-1.5 bg-black/40 border border-white/10 rounded-lg text-white text-sm focus:outline-none focus:border-indigo-500"
+                      className="w-full px-3 py-1.5 bg-scrim/40 border border-fg/10 rounded-lg text-heading text-sm focus:outline-none focus:border-info-500"
                     />
-                    <span className="text-xs text-gray-400">items</span>
+                    <span className="text-xs text-ink-400">items</span>
                   </div>
                 </div>
               </div>
@@ -416,22 +416,22 @@ export default function Recommendations() {
               {/* Priority Targets List */}
               <div>
                 <div className="flex items-center justify-between mb-2">
-                  <label className="text-sm font-semibold text-gray-300">
+                  <label className="text-sm font-semibold text-ink-300">
                     Recommended Categories (Priority Order)
                   </label>
-                  <span className="text-xs text-gray-500">
+                  <span className="text-xs text-ink-500">
                     {targetCategoryIds.length} categories selected
                   </span>
                 </div>
 
-                <p className="text-xs text-gray-400 mb-3">
+                <p className="text-xs text-ink-400 mb-3">
                   Products will be drawn starting with priority #1. Use the arrows to change recommendation order.
                 </p>
 
                 {/* Ordered Items */}
                 <div className="space-y-2 mb-4">
                   {targetCategoryIds.length === 0 ? (
-                    <div className="p-4 rounded-xl bg-white/5 border border-white/5 text-center text-xs text-gray-500 italic">
+                    <div className="p-4 rounded-xl bg-fg/5 border border-fg/5 text-center text-xs text-ink-500 italic">
                       No categories added yet. Add categories below to establish priority.
                     </div>
                   ) : (
@@ -440,13 +440,13 @@ export default function Recommendations() {
                       return (
                         <div
                           key={targetId}
-                          className="flex items-center justify-between px-3 py-2.5 rounded-xl bg-white/5 border border-white/5 hover:border-white/10 transition-colors"
+                          className="flex items-center justify-between px-3 py-2.5 rounded-xl bg-fg/5 border border-fg/5 hover:border-fg/10 transition-colors"
                         >
                           <div className="flex items-center space-x-3">
-                            <span className="w-6 h-6 rounded-md bg-indigo-500/20 text-indigo-400 font-mono text-xs font-semibold flex items-center justify-center">
+                            <span className="w-6 h-6 rounded-md bg-info-500/20 text-info-400 font-mono text-xs font-semibold flex items-center justify-center">
                               #{index + 1}
                             </span>
-                            <span className="text-sm font-medium text-white">
+                            <span className="text-sm font-medium text-heading">
                               {cat ? cat.name : 'Unknown Category'}
                             </span>
                           </div>
@@ -456,7 +456,7 @@ export default function Recommendations() {
                               type="button"
                               onClick={() => handleMoveUp(index)}
                               disabled={index === 0}
-                              className="p-1 rounded-lg text-gray-400 hover:text-white hover:bg-white/10 disabled:opacity-30 disabled:hover:bg-transparent"
+                              className="p-1 rounded-lg text-ink-400 hover:text-heading hover:bg-fg/10 disabled:opacity-30 disabled:hover:bg-transparent"
                               title="Move Up"
                             >
                               <ArrowUp className="w-4 h-4" />
@@ -465,7 +465,7 @@ export default function Recommendations() {
                               type="button"
                               onClick={() => handleMoveDown(index)}
                               disabled={index === targetCategoryIds.length - 1}
-                              className="p-1 rounded-lg text-gray-400 hover:text-white hover:bg-white/10 disabled:opacity-30 disabled:hover:bg-transparent"
+                              className="p-1 rounded-lg text-ink-400 hover:text-heading hover:bg-fg/10 disabled:opacity-30 disabled:hover:bg-transparent"
                               title="Move Down"
                             >
                               <ArrowDown className="w-4 h-4" />
@@ -473,7 +473,7 @@ export default function Recommendations() {
                             <button
                               type="button"
                               onClick={() => handleRemoveTarget(targetId)}
-                              className="p-1 rounded-lg text-red-400 hover:text-red-300 hover:bg-red-500/10 ml-1"
+                              className="p-1 rounded-lg text-danger-400 hover:text-danger-300 hover:bg-danger-500/10 ml-1"
                               title="Remove"
                             >
                               <Trash2 className="w-4 h-4" />
@@ -490,7 +490,7 @@ export default function Recommendations() {
                   <select
                     value={selectedToAdd}
                     onChange={(e) => setSelectedToAdd(e.target.value)}
-                    className="flex-1 px-3 py-2 bg-black/40 border border-white/10 rounded-xl text-white text-sm focus:outline-none focus:border-indigo-500"
+                    className="flex-1 px-3 py-2 bg-scrim/40 border border-fg/10 rounded-xl text-heading text-sm focus:outline-none focus:border-info-500"
                   >
                     <option value="">Select a category to add...</option>
                     {availableToAdd.map((cat) => (
@@ -503,7 +503,7 @@ export default function Recommendations() {
                     type="button"
                     onClick={handleAddTarget}
                     disabled={!selectedToAdd}
-                    className="px-4 py-2 bg-indigo-600 hover:bg-indigo-500 disabled:opacity-40 text-white rounded-xl text-sm font-medium flex items-center space-x-1.5 transition-colors"
+                    className="px-4 py-2 bg-info-600 hover:bg-info-500 disabled:opacity-40 text-on-color rounded-xl text-sm font-medium flex items-center space-x-1.5 transition-colors"
                   >
                     <Plus className="w-4 h-4" />
                     <span>Add</span>
@@ -512,23 +512,23 @@ export default function Recommendations() {
               </div>
 
               {/* Informational Box */}
-              <div className="p-4 rounded-xl bg-indigo-500/10 border border-indigo-500/20 text-xs text-indigo-300 space-y-1.5">
-                <div className="flex items-center space-x-1.5 font-semibold text-indigo-200">
+              <div className="p-4 rounded-xl bg-info-500/10 border border-info-500/20 text-xs text-info-300 space-y-1.5">
+                <div className="flex items-center space-x-1.5 font-semibold text-info-200">
                   <HelpCircle className="w-4 h-4" />
                   <span>Automatic Multi-Level Fallback</span>
                 </div>
-                <p className="leading-relaxed text-indigo-300/80">
+                <p className="leading-relaxed text-info-300/80">
                   If the configured categories do not have enough published, active products in stock, the engine will automatically fill remaining slots using related categories and popular products.
                 </p>
               </div>
             </div>
 
             {/* Modal Footer */}
-            <div className="p-6 border-t border-white/5 flex items-center justify-between bg-black/20">
+            <div className="p-6 border-t border-fg/5 flex items-center justify-between bg-scrim/20">
               <button
                 type="button"
                 onClick={() => setIsModalOpen(false)}
-                className="px-4 py-2.5 rounded-xl text-sm text-gray-400 hover:text-white hover:bg-white/5 transition-colors"
+                className="px-4 py-2.5 rounded-xl text-sm text-ink-400 hover:text-heading hover:bg-fg/5 transition-colors"
               >
                 Cancel
               </button>
@@ -537,7 +537,7 @@ export default function Recommendations() {
                 type="button"
                 onClick={handleSave}
                 disabled={saving}
-                className="px-6 py-2.5 rounded-xl text-sm font-semibold bg-gradient-to-r from-indigo-500 to-purple-600 hover:from-indigo-600 hover:to-purple-700 text-white flex items-center space-x-2 transition-all shadow-lg shadow-indigo-500/20 disabled:opacity-50"
+                className="px-6 py-2.5 rounded-xl text-sm font-semibold bg-gradient-to-r from-info-500 to-purple-600 hover:from-info-600 hover:to-purple-700 text-on-color flex items-center space-x-2 transition-all shadow-lg shadow-info-500/20 disabled:opacity-50"
               >
                 {saving ? (
                   <>
@@ -546,7 +546,7 @@ export default function Recommendations() {
                   </>
                 ) : saveSuccess ? (
                   <>
-                    <Check className="w-4 h-4 text-emerald-300" />
+                    <Check className="w-4 h-4 text-success-300" />
                     <span>Saved!</span>
                   </>
                 ) : (

@@ -261,10 +261,10 @@ export default function LiveRates() {
         header: 'Material / Purity',
         cell: ({ row }) => (
           <div>
-            <p className="font-bold text-white text-[14px] tracking-wide">
+            <p className="font-bold text-heading text-[14px] tracking-wide">
               {row.original.material}
             </p>
-            <div className="inline-flex items-center px-2 py-0.5 mt-1 rounded text-xs font-medium bg-white/10 text-gray-300">
+            <div className="inline-flex items-center px-2 py-0.5 mt-1 rounded text-xs font-medium bg-fg/10 text-ink-300">
               {PURITY_LABELS[rateKey(row.original)] ?? row.original.purity}
             </div>
           </div>
@@ -279,10 +279,10 @@ export default function LiveRates() {
           if (!canEditRates) {
             return (
               <div className="flex items-center space-x-2">
-                <span className="font-semibold text-white text-[14px]">
+                <span className="font-semibold text-heading text-[14px]">
                   ₹{Number(row.original.rate).toLocaleString('en-IN')}
                 </span>
-                <span className="text-gray-400 text-[14px]">/ {unitLabel}</span>
+                <span className="text-ink-400 text-[14px]">/ {unitLabel}</span>
               </div>
             );
           }
@@ -294,7 +294,7 @@ export default function LiveRates() {
           return (
             <div className="flex items-center space-x-3">
               <div className="relative">
-                <span className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 text-[14px]">
+                <span className="absolute left-3 top-1/2 -translate-y-1/2 text-ink-400 text-[14px]">
                   ₹
                 </span>
                 <input
@@ -302,10 +302,10 @@ export default function LiveRates() {
                   aria-label={`${row.original.material} ${row.original.purity} rate`}
                   value={displayVal}
                   onChange={(e) => meta?.handleRateChange(row.original, e.target.value)}
-                  className="w-32 bg-[#0a0a0a] border border-white/10 rounded-lg pl-8 pr-3 py-2 text-[14px] text-white focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 outline-none transition"
+                  className="w-32 bg-canvas border border-fg/10 rounded-lg pl-8 pr-3 py-2 text-[14px] text-heading focus:border-info-500 focus:ring-1 focus:ring-info-500 outline-none transition"
                 />
               </div>
-              <span className="text-gray-400 text-[14px]">/ {unitLabel}</span>
+              <span className="text-ink-400 text-[14px]">/ {unitLabel}</span>
             </div>
           );
         },
@@ -314,7 +314,7 @@ export default function LiveRates() {
         accessorKey: 'effective_from',
         header: 'Last Updated',
         cell: ({ row }) => (
-          <span className="text-gray-400 text-[14px]">
+          <span className="text-ink-400 text-[14px]">
             {new Date(row.original.effective_from).toLocaleString()}
           </span>
         ),
@@ -336,8 +336,8 @@ export default function LiveRates() {
               disabled={!hasEdit}
               className={`px-4 py-2 rounded-lg text-[14px] font-medium transition ${
                 hasEdit
-                  ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 hover:bg-emerald-500/30'
-                  : 'bg-white/5 text-gray-500 cursor-not-allowed'
+                  ? 'bg-success-500/20 text-success-400 border border-success-500/30 hover:bg-success-500/30'
+                  : 'bg-fg/5 text-ink-500 cursor-not-allowed'
               }`}
             >
               Update Rate
@@ -354,10 +354,10 @@ export default function LiveRates() {
     <div className="max-w-5xl mx-auto pb-8">
       <div className="flex items-center justify-between mb-8">
         <div>
-          <h2 className="text-[20px] font-semibold text-white mb-2">
+          <h2 className="text-[20px] font-semibold text-heading mb-2">
             Live Bullion Rates {!canEditRates ? '(View)' : ''}
           </h2>
-          <p className="text-gray-400 text-[14px]">
+          <p className="text-ink-400 text-[14px]">
             {canEditRates
               ? 'Manage and update active metal rates across the platform.'
               : 'View current active metal and diamond rates across the platform.'}
@@ -369,7 +369,7 @@ export default function LiveRates() {
               type="button"
               onClick={() => void handleUpdateAll()}
               disabled={Object.keys(edits).length === 0 || loading}
-              className="flex items-center space-x-2 px-4 py-2 bg-indigo-600 text-white rounded-lg border border-transparent hover:bg-indigo-700 transition disabled:opacity-50 disabled:hover:bg-indigo-600 text-[14px]"
+              className="flex items-center space-x-2 px-4 py-2 bg-info-600 text-on-color rounded-lg border border-transparent hover:bg-info-700 transition disabled:opacity-50 disabled:hover:bg-info-600 text-[14px]"
             >
               <Save className="w-4 h-4" />
               <span>Update All</span>
@@ -378,7 +378,7 @@ export default function LiveRates() {
           <button
             type="button"
             onClick={() => void fetchRates()}
-            className="flex items-center space-x-2 px-4 py-2 bg-[#1a1a1a] text-white rounded-lg border border-white/10 hover:bg-[#2a2a2a] transition text-[14px]"
+            className="flex items-center space-x-2 px-4 py-2 bg-surface-2 text-heading rounded-lg border border-fg/10 hover:bg-surface-3 transition text-[14px]"
           >
             <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
             <span>Refresh</span>
@@ -387,38 +387,38 @@ export default function LiveRates() {
       </div>
 
       <SummaryCards
-        cards={[{ label: 'Active Rates', value: rates.length, color: 'text-amber-400' }]}
+        cards={[{ label: 'Active Rates', value: rates.length, color: 'text-warning-400' }]}
       />
 
       {!canEditRates && (
-        <div className="bg-amber-500/10 border border-amber-500/20 p-4 rounded-xl mb-6 text-amber-300 text-[14px]">
+        <div className="bg-warning-500/10 border border-warning-500/20 p-4 rounded-xl mb-6 text-warning-300 text-[14px]">
           Read-only view: Only Super Admin, Price Manager, or Branch Manager can modify live bullion
           rates.
         </div>
       )}
 
       {canEditRates && gold24Rate && (
-        <div className="bg-[#111] border border-amber-500/20 rounded-xl p-5 mb-6">
-          <label htmlFor="gold24-incl-gst" className="block text-[14px] font-semibold text-amber-300 mb-1">
+        <div className="bg-inset border border-warning-500/20 rounded-xl p-5 mb-6">
+          <label htmlFor="gold24-incl-gst" className="block text-[14px] font-semibold text-warning-300 mb-1">
             Gold 24K rate (incl. {gstRate}% GST)
           </label>
-          <p className="text-gray-400 text-[13px] mb-3">
+          <p className="text-ink-400 text-[13px] mb-3">
             Type today's 24K price with GST. It is saved without GST, and 22K, 20K, 18K, 14K and 9K are
             calculated from it. GST is added once, on the bill.
           </p>
           <div className="flex flex-wrap items-center gap-4">
             <div className="relative">
-              <span className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 text-[14px]">₹</span>
+              <span className="absolute left-3 top-1/2 -translate-y-1/2 text-ink-400 text-[14px]">₹</span>
               <input
                 id="gold24-incl-gst"
                 type="number"
                 value={gold24Inclusive}
                 onChange={(e) => handleGold24InclusiveChange(e.target.value)}
                 placeholder={String(addGst(gold24Rate.rate, gstRate))}
-                className="w-40 bg-[#0a0a0a] border border-white/10 rounded-lg pl-8 pr-3 py-2 text-[14px] text-white focus:border-amber-500 focus:ring-1 focus:ring-amber-500 outline-none transition"
+                className="w-40 bg-canvas border border-fg/10 rounded-lg pl-8 pr-3 py-2 text-[14px] text-heading focus:border-warning-500 focus:ring-1 focus:ring-warning-500 outline-none transition"
               />
             </div>
-            <span className="text-gray-400 text-[13px]">
+            <span className="text-ink-400 text-[13px]">
               Saved now: ₹{Number(gold24Rate.rate).toLocaleString('en-IN')} excl. GST = ₹
               {addGst(gold24Rate.rate, gstRate).toLocaleString('en-IN')} incl. GST
             </span>
@@ -427,7 +427,7 @@ export default function LiveRates() {
       )}
 
       {error && (
-        <div className="bg-red-500/10 border border-red-500/20 p-4 rounded-xl mb-8 flex items-start space-x-3 text-red-400">
+        <div className="bg-danger-500/10 border border-danger-500/20 p-4 rounded-xl mb-8 flex items-start space-x-3 text-danger-400">
           <AlertCircle className="w-5 h-5 flex-shrink-0 mt-0.5" />
           <p>{error}</p>
         </div>
@@ -435,7 +435,7 @@ export default function LiveRates() {
 
       {loading ? (
         <div className="flex justify-center py-20">
-          <Loader2 className="w-8 h-8 text-indigo-500 animate-spin" />
+          <Loader2 className="w-8 h-8 text-info-500 animate-spin" />
         </div>
       ) : (
         <DataTable

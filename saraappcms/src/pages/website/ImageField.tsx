@@ -36,17 +36,17 @@ export function ImageField({ value, onChange, required }: { value: string; onCha
   return (
     <div className="space-y-2">
       <div className="flex items-start gap-3">
-        <div className="relative h-20 w-32 shrink-0 overflow-hidden rounded-lg border border-white/10 bg-[#0a0a0a]">
+        <div className="relative h-20 w-32 shrink-0 overflow-hidden rounded-lg border border-fg/10 bg-canvas">
           {src ? (
             <img src={src} alt="" className="h-full w-full object-cover" />
           ) : (
-            <div className="flex h-full items-center justify-center text-xs text-gray-600">No image</div>
+            <div className="flex h-full items-center justify-center text-xs text-ink-600">No image</div>
           )}
           {value && (
             <button
               type="button"
               onClick={() => onChange('')}
-              className="absolute right-1 top-1 rounded-full bg-black/70 p-0.5 text-gray-300 hover:text-white"
+              className="absolute right-1 top-1 rounded-full bg-scrim/70 p-0.5 text-ink-300 hover:text-heading"
               aria-label="Remove image"
             >
               <X className="h-3.5 w-3.5" />
@@ -58,7 +58,7 @@ export function ImageField({ value, onChange, required }: { value: string; onCha
             type="button"
             onClick={() => fileRef.current?.click()}
             disabled={uploading}
-            className="inline-flex items-center gap-2 rounded-lg border border-white/10 bg-[#1a1a1a] px-3 py-2 text-[13px] text-white hover:bg-[#2a2a2a] disabled:opacity-50"
+            className="inline-flex items-center gap-2 rounded-lg border border-fg/10 bg-surface-2 px-3 py-2 text-[13px] text-heading hover:bg-surface-3 disabled:opacity-50"
           >
             {uploading ? <Loader2 className="h-4 w-4 animate-spin" /> : <ImagePlus className="h-4 w-4" />}
             {uploading ? 'Uploading…' : 'Upload image'}
@@ -79,7 +79,7 @@ export function ImageField({ value, onChange, required }: { value: string; onCha
           />
         </div>
       </div>
-      {error && <p className="text-xs text-red-400">{error}</p>}
+      {error && <p className="text-xs text-danger-400">{error}</p>}
     </div>
   );
 }

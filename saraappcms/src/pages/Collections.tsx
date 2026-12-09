@@ -138,7 +138,7 @@ export default function Collections() {
       header: ({ table }) => (
         <input
           type="checkbox"
-          className="w-4 h-4 rounded border-gray-600 text-indigo-600 focus:ring-indigo-500 bg-[#0a0a0a]"
+          className="w-4 h-4 rounded border-ink-600 text-info-600 focus:ring-info-500 bg-canvas"
           checked={table.getIsAllPageRowsSelected()}
           onChange={table.getToggleAllPageRowsSelectedHandler()}
         />
@@ -146,7 +146,7 @@ export default function Collections() {
       cell: ({ row }) => (
         <input
           type="checkbox"
-          className="w-4 h-4 rounded border-gray-600 text-indigo-600 focus:ring-indigo-500 bg-[#0a0a0a]"
+          className="w-4 h-4 rounded border-ink-600 text-info-600 focus:ring-info-500 bg-canvas"
           checked={row.getIsSelected()}
           onChange={row.getToggleSelectedHandler()}
         />
@@ -158,9 +158,9 @@ export default function Collections() {
       header: 'Image',
       cell: ({ row }) => (
         row.original.image_url ? (
-          <img src={row.original.image_url} alt={row.original.name} className="w-10 h-10 rounded-lg object-cover bg-[#0a0a0a]" />
+          <img src={row.original.image_url} alt={row.original.name} className="w-10 h-10 rounded-lg object-cover bg-canvas" />
         ) : (
-          <div className="w-10 h-10 rounded-lg bg-[#0a0a0a] flex items-center justify-center text-xs text-gray-500 font-medium border border-white/5">
+          <div className="w-10 h-10 rounded-lg bg-canvas flex items-center justify-center text-xs text-ink-500 font-medium border border-fg/5">
             N/A
           </div>
         )
@@ -169,22 +169,22 @@ export default function Collections() {
     {
       accessorKey: 'name',
       header: 'Name',
-      cell: ({ row }) => <span className="font-bold text-white">{row.original.name}</span>,
+      cell: ({ row }) => <span className="font-bold text-heading">{row.original.name}</span>,
     },
     {
       accessorKey: 'description',
       header: 'Description',
-      cell: ({ row }) => <span className="text-gray-400">{row.original.description || '-'}</span>,
+      cell: ({ row }) => <span className="text-ink-400">{row.original.description || '-'}</span>,
     },
     {
       id: 'actions',
       header: 'Actions',
       cell: ({ row }) => (
         <div className="flex items-center space-x-3">
-          <button onClick={() => handleOpenModal(row.original)} className="p-2 text-gray-400 hover:text-white hover:bg-white/5 rounded-lg transition">
+          <button onClick={() => handleOpenModal(row.original)} className="p-2 text-ink-400 hover:text-heading hover:bg-fg/5 rounded-lg transition">
             <Edit2 className="w-4 h-4" />
           </button>
-          <button onClick={() => handleDelete(row.original.id)} className="p-2 text-gray-400 hover:text-red-400 hover:bg-red-500/10 rounded-lg transition">
+          <button onClick={() => handleDelete(row.original.id)} className="p-2 text-ink-400 hover:text-danger-400 hover:bg-danger-500/10 rounded-lg transition">
             <Trash2 className="w-4 h-4" />
           </button>
         </div>
@@ -196,12 +196,12 @@ export default function Collections() {
     <div className="max-w-6xl mx-auto pb-8">
       <div className="flex items-center justify-between mb-8">
         <div>
-          <h2 className="text-[20px] font-semibold text-white mb-2">Collections</h2>
-          <p className="text-gray-400">Manage your product collections.</p>
+          <h2 className="text-[20px] font-semibold text-heading mb-2">Collections</h2>
+          <p className="text-ink-400">Manage your product collections.</p>
         </div>
         <button 
           onClick={() => handleOpenModal()}
-          className="flex items-center space-x-2 px-4 py-2 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 transition"
+          className="flex items-center space-x-2 px-4 py-2 bg-info-600 text-on-color rounded-lg hover:bg-info-700 transition"
         >
           <Plus className="w-4 h-4" />
           <span>Add Collection</span>
@@ -210,12 +210,12 @@ export default function Collections() {
 
       <SummaryCards 
         cards={[
-          { label: 'Total Collections', value: collections.length, color: 'text-indigo-400' }
+          { label: 'Total Collections', value: collections.length, color: 'text-info-400' }
         ]} 
       />
 
       {error && (
-        <div className="bg-red-500/10 border border-red-500/20 p-4 rounded-xl mb-8 flex items-start space-x-3 text-red-400">
+        <div className="bg-danger-500/10 border border-danger-500/20 p-4 rounded-xl mb-8 flex items-start space-x-3 text-danger-400">
           <AlertCircle className="w-5 h-5" />
           <p>{error}</p>
         </div>
@@ -223,7 +223,7 @@ export default function Collections() {
 
       {loading ? (
         <div className="flex justify-center py-20">
-          <Loader2 className="w-8 h-8 text-indigo-500 animate-spin" />
+          <Loader2 className="w-8 h-8 text-info-500 animate-spin" />
         </div>
       ) : (
         <DataTable 
@@ -236,61 +236,61 @@ export default function Collections() {
 
       {/* Modal for Add/Edit Collection */}
       {isModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm">
-          <div className="bg-[#141414] border border-white/10 rounded-2xl w-full max-w-md overflow-hidden shadow-2xl">
-            <div className="flex justify-between items-center p-6 border-b border-white/5 bg-[#1a1a1a]">
-              <h3 className="text-xl font-bold text-white">{editingId ? 'Edit Collection' : 'New Collection'}</h3>
-              <button onClick={() => setIsModalOpen(false)} className="text-gray-400 hover:text-white transition">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-scrim/80 backdrop-blur-sm">
+          <div className="bg-surface border border-fg/10 rounded-2xl w-full max-w-md overflow-hidden shadow-2xl">
+            <div className="flex justify-between items-center p-6 border-b border-fg/5 bg-surface-2">
+              <h3 className="text-xl font-bold text-heading">{editingId ? 'Edit Collection' : 'New Collection'}</h3>
+              <button onClick={() => setIsModalOpen(false)} className="text-ink-400 hover:text-heading transition">
                 &times;
               </button>
             </div>
             
             <form onSubmit={handleSave} className="p-6 space-y-6">
               <div>
-                <label className="block text-sm font-medium text-gray-400 mb-2">Collection Name *</label>
+                <label className="block text-sm font-medium text-ink-400 mb-2">Collection Name *</label>
                 <input 
                   type="text" 
                   required
                   value={formData.name}
                   onChange={e => setFormData({...formData, name: e.target.value})}
-                  className="w-full bg-[#0a0a0a] border border-white/10 rounded-lg px-3 py-2 text-[14px] text-white focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 outline-none transition"
+                  className="w-full bg-canvas border border-fg/10 rounded-lg px-3 py-2 text-[14px] text-heading focus:border-info-500 focus:ring-1 focus:ring-info-500 outline-none transition"
                   placeholder="e.g. Bridal 2026"
                 />
               </div>
 
               <div>
-                <label className="block text-sm font-medium text-gray-400 mb-2">Description</label>
+                <label className="block text-sm font-medium text-ink-400 mb-2">Description</label>
                 <textarea 
                   value={formData.description}
                   onChange={e => setFormData({...formData, description: e.target.value})}
-                  className="w-full bg-[#0a0a0a] border border-white/10 rounded-lg px-3 py-2 text-[14px] text-white h-24 resize-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 outline-none transition"
+                  className="w-full bg-canvas border border-fg/10 rounded-lg px-3 py-2 text-[14px] text-heading h-24 resize-none focus:border-info-500 focus:ring-1 focus:ring-info-500 outline-none transition"
                   placeholder="Optional description"
                 />
               </div>
 
               <div>
-                <label className="block text-sm font-medium text-gray-400 mb-2">Image URL</label>
+                <label className="block text-sm font-medium text-ink-400 mb-2">Image URL</label>
                 <input 
                   type="url" 
                   value={formData.image_url}
                   onChange={e => setFormData({...formData, image_url: e.target.value})}
-                  className="w-full bg-[#0a0a0a] border border-white/10 rounded-lg px-3 py-2 text-[14px] text-white focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 outline-none transition"
+                  className="w-full bg-canvas border border-fg/10 rounded-lg px-3 py-2 text-[14px] text-heading focus:border-info-500 focus:ring-1 focus:ring-info-500 outline-none transition"
                   placeholder="https://..."
                 />
               </div>
 
-              <div className="flex justify-end space-x-3 pt-4 border-t border-white/5">
+              <div className="flex justify-end space-x-3 pt-4 border-t border-fg/5">
                 <button 
                   type="button" 
                   onClick={() => setIsModalOpen(false)}
-                  className="px-5 py-2.5 text-gray-400 hover:text-white transition font-medium"
+                  className="px-5 py-2.5 text-ink-400 hover:text-heading transition font-medium"
                 >
                   Cancel
                 </button>
                 <button 
                   type="submit" 
                   disabled={saving}
-                  className="px-5 py-2.5 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 transition font-medium disabled:opacity-50"
+                  className="px-5 py-2.5 bg-info-600 text-on-color rounded-lg hover:bg-info-700 transition font-medium disabled:opacity-50"
                 >
                   {saving ? 'Saving...' : 'Save Collection'}
                 </button>

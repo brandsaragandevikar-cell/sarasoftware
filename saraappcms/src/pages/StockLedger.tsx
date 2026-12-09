@@ -101,10 +101,10 @@ export default function StockLedger() {
   return (
     <div className="max-w-7xl mx-auto pb-8 space-y-6">
       <div>
-        <h2 className="text-[20px] font-semibold text-white tracking-tight">
+        <h2 className="text-[20px] font-semibold text-heading tracking-tight">
           Stock Ledger & Piece Traceability
         </h2>
-        <p className="text-sm text-gray-400 mt-1">
+        <p className="text-sm text-ink-400 mt-1">
           One piece, one current location & status. Sold pieces are excluded from live stock totals.
         </p>
       </div>
@@ -120,13 +120,13 @@ export default function StockLedger() {
                 onClick={() => setStatusFilter(statusFilter === b.key ? '' : b.key)}
                 className={`text-left p-4 rounded-2xl border transition ${
                   statusFilter === b.key
-                    ? 'bg-yellow-500/15 border-yellow-500/50'
-                    : 'bg-[#141414] border-white/10 hover:border-white/25'
+                    ? 'bg-gold-500/15 border-gold-500/50'
+                    : 'bg-surface border-fg/10 hover:border-fg/25'
                 }`}
               >
-                <div className="text-[11px] uppercase font-bold text-gray-400">{b.label}</div>
-                <div className="text-2xl font-extrabold text-white mt-1">{stat.pieces}</div>
-                <div className="text-xs text-yellow-400 font-mono">{stat.netGoldWeightGm}g net</div>
+                <div className="text-[11px] uppercase font-bold text-ink-400">{b.label}</div>
+                <div className="text-2xl font-extrabold text-heading mt-1">{stat.pieces}</div>
+                <div className="text-xs text-gold-400 font-mono">{stat.netGoldWeightGm}g net</div>
               </button>
             );
           })}
@@ -135,21 +135,21 @@ export default function StockLedger() {
 
       <div className="flex flex-wrap items-center gap-3">
         <div className="relative flex-1 min-w-[240px]">
-          <Search className="w-4 h-4 text-gray-500 absolute left-3 top-3" />
+          <Search className="w-4 h-4 text-ink-500 absolute left-3 top-3" />
           <input
             type="text"
             placeholder="Search by Barcode, Piece ID, Item, or HUID..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            className="w-full bg-[#141414] border border-white/10 rounded-xl pl-9 pr-4 py-2 text-sm text-white"
+            className="w-full bg-surface border border-fg/10 rounded-xl pl-9 pr-4 py-2 text-sm text-heading"
           />
         </div>
-        <label className="flex items-center gap-2 text-xs text-gray-300 bg-[#141414] border border-white/10 rounded-xl px-3 py-2.5">
+        <label className="flex items-center gap-2 text-xs text-ink-300 bg-surface border border-fg/10 rounded-xl px-3 py-2.5">
           <input
             type="checkbox"
             checked={includeSold}
             onChange={(e) => setIncludeSold(e.target.checked)}
-            className="accent-yellow-500"
+            className="accent-gold-500"
           />
           <span>Include Sold ({summary?.soldPiecesExcludedFromLiveStock ?? 0})</span>
         </label>
@@ -157,12 +157,12 @@ export default function StockLedger() {
 
       {loading ? (
         <div className="flex justify-center py-20">
-          <Loader2 className="w-8 h-8 text-yellow-500 animate-spin" />
+          <Loader2 className="w-8 h-8 text-gold-500 animate-spin" />
         </div>
       ) : (
-        <div className="bg-[#141414] border border-white/10 rounded-2xl overflow-hidden">
+        <div className="bg-surface border border-fg/10 rounded-2xl overflow-hidden">
           <table className="w-full text-left text-sm">
-            <thead className="bg-[#1a1a1a] text-xs uppercase text-gray-400">
+            <thead className="bg-surface-2 text-xs uppercase text-ink-400">
               <tr>
                 <th className="px-4 py-3">Barcode / Piece ID</th>
                 <th className="px-4 py-3">Item & Purity</th>
@@ -171,24 +171,24 @@ export default function StockLedger() {
                 <th className="px-4 py-3 text-right">History</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-white/5">
+            <tbody className="divide-y divide-fg/5">
               {pieces.map((p) => (
-                <tr key={p.id} className="hover:bg-white/[0.02]">
+                <tr key={p.id} className="hover:bg-fg/[0.02]">
                   <td className="px-4 py-3">
                     <div className="font-mono font-bold text-cyan-300">{p.barcode || p.pieceCode}</div>
-                    <div className="font-mono text-xs text-gray-500">{p.pieceCode}</div>
+                    <div className="font-mono text-xs text-ink-500">{p.pieceCode}</div>
                   </td>
                   <td className="px-4 py-3">
-                    <div className="text-white font-semibold">{p.itemName}</div>
-                    <div className="text-xs text-gray-400">
+                    <div className="text-heading font-semibold">{p.itemName}</div>
+                    <div className="text-xs text-ink-400">
                       {p.purity} • Gross {p.grossWeightGm}g • Net {p.netGoldWeightGm}g
                     </div>
                   </td>
-                  <td className="px-4 py-3 text-gray-300 text-xs">
+                  <td className="px-4 py-3 text-ink-300 text-xs">
                     {p.currentBranch?.name || '-'} {p.currentCounter ? `• ${p.currentCounter.code}` : ''}
                   </td>
                   <td className="px-4 py-3">
-                    <span className="px-2.5 py-1 rounded-full text-xs font-mono font-bold bg-white/5 text-yellow-300 border border-white/10">
+                    <span className="px-2.5 py-1 rounded-full text-xs font-mono font-bold bg-fg/5 text-gold-300 border border-fg/10">
                       {p.currentStatus}
                     </span>
                   </td>
@@ -196,7 +196,7 @@ export default function StockLedger() {
                     <button
                       type="button"
                       onClick={() => openHistory(p.barcode || p.pieceCode)}
-                      className="px-3 py-1.5 bg-indigo-600/20 hover:bg-indigo-600/30 text-indigo-300 rounded-lg text-xs font-semibold inline-flex items-center gap-1"
+                      className="px-3 py-1.5 bg-info-600/20 hover:bg-info-600/30 text-info-300 rounded-lg text-xs font-semibold inline-flex items-center gap-1"
                     >
                       <History className="w-3.5 h-3.5" /> Trace
                     </button>
@@ -205,7 +205,7 @@ export default function StockLedger() {
               ))}
               {pieces.length === 0 && (
                 <tr>
-                  <td colSpan={5} className="px-4 py-12 text-center text-gray-500">
+                  <td colSpan={5} className="px-4 py-12 text-center text-ink-500">
                     No matching jewellery pieces found.
                   </td>
                 </tr>
@@ -216,14 +216,14 @@ export default function StockLedger() {
       )}
 
       {historyData && (
-        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-[#141414] border border-white/10 rounded-2xl w-full max-w-2xl max-h-[90vh] overflow-y-auto p-6 space-y-4">
-            <div className="flex justify-between items-start border-b border-white/10 pb-3">
+        <div className="fixed inset-0 z-50 bg-scrim/80 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="bg-surface border border-fg/10 rounded-2xl w-full max-w-2xl max-h-[90vh] overflow-y-auto p-6 space-y-4">
+            <div className="flex justify-between items-start border-b border-fg/10 pb-3">
               <div>
-                <h3 className="text-lg font-bold text-white">
+                <h3 className="text-lg font-bold text-heading">
                   Lifecycle Trace: {historyData.piece.barcode || historyData.piece.pieceCode}
                 </h3>
-                <p className="text-xs text-gray-400">
+                <p className="text-xs text-ink-400">
                   Origin: {historyData.origin.purchaseVoucherNumber} • {historyData.origin.supplier.name} (Bill:{' '}
                   {historyData.origin.supplierBillNumber})
                 </p>
@@ -231,7 +231,7 @@ export default function StockLedger() {
               <button
                 type="button"
                 onClick={() => setHistoryData(null)}
-                className="text-2xl text-gray-400 hover:text-white"
+                className="text-2xl text-ink-400 hover:text-heading"
               >
                 &times;
               </button>
@@ -239,18 +239,18 @@ export default function StockLedger() {
 
             <div className="space-y-2">
               {historyData.ledger.map((entry) => (
-                <div key={entry.id} className="bg-[#0a0a0a] border border-white/10 rounded-xl p-3 text-xs space-y-1">
+                <div key={entry.id} className="bg-canvas border border-fg/10 rounded-xl p-3 text-xs space-y-1">
                   <div className="flex justify-between items-center">
-                    <span className="font-mono font-bold text-yellow-400">{entry.voucher_type}</span>
-                    <span className="text-gray-500">
+                    <span className="font-mono font-bold text-gold-400">{entry.voucher_type}</span>
+                    <span className="text-ink-500">
                       {new Date(entry.created_at).toLocaleString('en-IN')}
                     </span>
                   </div>
-                  <div className="text-white">
-                    {entry.from_status || 'NEW'} → <span className="text-emerald-400 font-bold">{entry.to_status}</span> •{' '}
+                  <div className="text-heading">
+                    {entry.from_status || 'NEW'} → <span className="text-success-400 font-bold">{entry.to_status}</span> •{' '}
                     <span className="font-mono text-cyan-300">{entry.voucher_number}</span>
                   </div>
-                  {entry.notes && <div className="text-gray-400">{entry.notes}</div>}
+                  {entry.notes && <div className="text-ink-400">{entry.notes}</div>}
                 </div>
               ))}
             </div>

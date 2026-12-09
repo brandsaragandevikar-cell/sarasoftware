@@ -172,7 +172,7 @@ export default function Categories() {
       header: ({ table }) => (
         <input
           type="checkbox"
-          className="w-4 h-4 rounded border-gray-600 text-indigo-600 focus:ring-indigo-500 bg-[#0a0a0a]"
+          className="w-4 h-4 rounded border-ink-600 text-info-600 focus:ring-info-500 bg-canvas"
           checked={table.getIsAllPageRowsSelected()}
           onChange={table.getToggleAllPageRowsSelectedHandler()}
         />
@@ -180,7 +180,7 @@ export default function Categories() {
       cell: ({ row }) => (
         <input
           type="checkbox"
-          className="w-4 h-4 rounded border-gray-600 text-indigo-600 focus:ring-indigo-500 bg-[#0a0a0a]"
+          className="w-4 h-4 rounded border-ink-600 text-info-600 focus:ring-info-500 bg-canvas"
           checked={row.getIsSelected()}
           onChange={row.getToggleSelectedHandler()}
         />
@@ -192,9 +192,9 @@ export default function Categories() {
       header: 'Image',
       cell: ({ row }) => (
         row.original.image_url ? (
-          <img src={row.original.image_url} alt={row.original.name} className="w-10 h-10 rounded-lg object-cover bg-[#0a0a0a]" />
+          <img src={row.original.image_url} alt={row.original.name} className="w-10 h-10 rounded-lg object-cover bg-canvas" />
         ) : (
-          <div className="w-10 h-10 rounded-lg bg-[#0a0a0a] flex items-center justify-center text-xs text-gray-500 font-medium border border-white/5">
+          <div className="w-10 h-10 rounded-lg bg-canvas flex items-center justify-center text-xs text-ink-500 font-medium border border-fg/5">
             N/A
           </div>
         )
@@ -205,7 +205,7 @@ export default function Categories() {
       header: 'Products',
       accessorFn: (row) => row._count?.products ?? 0,
       cell: ({ getValue }) => (
-        <span className="font-medium text-gray-300">
+        <span className="font-medium text-ink-300">
           {getValue() as number}
         </span>
       ),
@@ -217,8 +217,8 @@ export default function Categories() {
         const parent = row.original.parent_id ? categories.find(c => c.id === row.original.parent_id) : undefined;
         return (
           <div>
-            <span className="font-bold text-white">{row.original.name}</span>
-            {parent && <p className="text-xs text-gray-500">Under {parent.name}</p>}
+            <span className="font-bold text-heading">{row.original.name}</span>
+            {parent && <p className="text-xs text-ink-500">Under {parent.name}</p>}
           </div>
         );
       },
@@ -226,17 +226,17 @@ export default function Categories() {
     {
       accessorKey: 'description',
       header: 'Description',
-      cell: ({ row }) => <span className="text-gray-400">{row.original.description || '-'}</span>,
+      cell: ({ row }) => <span className="text-ink-400">{row.original.description || '-'}</span>,
     },
     {
       id: 'actions',
       header: 'Actions',
       cell: ({ row }) => (
         <div className="flex items-center space-x-3">
-          <button onClick={() => handleOpenModal(row.original)} className="p-2 text-gray-400 hover:text-white hover:bg-white/5 rounded-lg transition">
+          <button onClick={() => handleOpenModal(row.original)} className="p-2 text-ink-400 hover:text-heading hover:bg-fg/5 rounded-lg transition">
             <Edit2 className="w-4 h-4" />
           </button>
-          <button onClick={() => handleDelete(row.original.id)} className="p-2 text-gray-400 hover:text-red-400 hover:bg-red-500/10 rounded-lg transition">
+          <button onClick={() => handleDelete(row.original.id)} className="p-2 text-ink-400 hover:text-danger-400 hover:bg-danger-500/10 rounded-lg transition">
             <Trash2 className="w-4 h-4" />
           </button>
         </div>
@@ -248,12 +248,12 @@ export default function Categories() {
     <div className="max-w-6xl mx-auto pb-8">
       <div className="flex items-center justify-between mb-8">
         <div>
-          <h2 className="text-[20px] font-semibold text-white mb-2">Categories</h2>
-          <p className="text-gray-400">Manage your product categories.</p>
+          <h2 className="text-[20px] font-semibold text-heading mb-2">Categories</h2>
+          <p className="text-ink-400">Manage your product categories.</p>
         </div>
         <button 
           onClick={() => handleOpenModal()}
-          className="flex items-center space-x-2 px-4 py-2 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 transition"
+          className="flex items-center space-x-2 px-4 py-2 bg-info-600 text-on-color rounded-lg hover:bg-info-700 transition"
         >
           <Plus className="w-4 h-4" />
           <span>Add Category</span>
@@ -262,12 +262,12 @@ export default function Categories() {
 
       <SummaryCards 
         cards={[
-          { label: 'Total Categories', value: categories.length, color: 'text-indigo-400' }
+          { label: 'Total Categories', value: categories.length, color: 'text-info-400' }
         ]} 
       />
 
       {error && (
-        <div className="bg-red-500/10 border border-red-500/20 p-4 rounded-xl mb-8 flex items-start space-x-3 text-red-400">
+        <div className="bg-danger-500/10 border border-danger-500/20 p-4 rounded-xl mb-8 flex items-start space-x-3 text-danger-400">
           <AlertCircle className="w-5 h-5" />
           <p>{error}</p>
         </div>
@@ -275,7 +275,7 @@ export default function Categories() {
 
       {loading ? (
         <div className="flex justify-center py-20">
-          <Loader2 className="w-8 h-8 text-indigo-500 animate-spin" />
+          <Loader2 className="w-8 h-8 text-info-500 animate-spin" />
         </div>
       ) : (
         <DataTable 
@@ -288,105 +288,105 @@ export default function Categories() {
 
       {/* Modal for Add/Edit Category */}
       {isModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm">
-          <div className="bg-[#141414] border border-white/10 rounded-2xl w-full max-w-md overflow-hidden shadow-2xl">
-            <div className="flex justify-between items-center p-6 border-b border-white/5 bg-[#1a1a1a]">
-              <h3 className="text-xl font-bold text-white">{editingId ? 'Edit Category' : 'New Category'}</h3>
-              <button onClick={() => setIsModalOpen(false)} className="text-gray-400 hover:text-white transition">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-scrim/80 backdrop-blur-sm">
+          <div className="bg-surface border border-fg/10 rounded-2xl w-full max-w-md overflow-hidden shadow-2xl">
+            <div className="flex justify-between items-center p-6 border-b border-fg/5 bg-surface-2">
+              <h3 className="text-xl font-bold text-heading">{editingId ? 'Edit Category' : 'New Category'}</h3>
+              <button onClick={() => setIsModalOpen(false)} className="text-ink-400 hover:text-heading transition">
                 &times;
               </button>
             </div>
             
             <form onSubmit={handleSave} className="p-6 space-y-6">
               <div>
-                <label className="block text-sm font-medium text-gray-400 mb-2">Category Name *</label>
+                <label className="block text-sm font-medium text-ink-400 mb-2">Category Name *</label>
                 <input 
                   type="text" 
                   required
                   value={formData.name}
                   onChange={e => setFormData({...formData, name: e.target.value})}
-                  className="w-full bg-[#0a0a0a] border border-white/10 rounded-lg px-3 py-2 text-[14px] text-white focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 outline-none transition"
+                  className="w-full bg-canvas border border-fg/10 rounded-lg px-3 py-2 text-[14px] text-heading focus:border-info-500 focus:ring-1 focus:ring-info-500 outline-none transition"
                   placeholder="e.g. Rings"
                 />
               </div>
 
               <div>
-                <label className="block text-sm font-medium text-gray-400 mb-2">Parent Category</label>
+                <label className="block text-sm font-medium text-ink-400 mb-2">Parent Category</label>
                 <select
                   value={formData.parent_id}
                   onChange={e => setFormData({...formData, parent_id: e.target.value})}
-                  className="w-full bg-[#0a0a0a] border border-white/10 rounded-lg px-3 py-2 text-[14px] text-white focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 outline-none transition"
+                  className="w-full bg-canvas border border-fg/10 rounded-lg px-3 py-2 text-[14px] text-heading focus:border-info-500 focus:ring-1 focus:ring-info-500 outline-none transition"
                 >
                   <option value="">None (main category)</option>
                   {categories
                     .filter(c => c.id !== editingId && !c.parent_id && !(editingId && categories.some(x => x.parent_id === editingId)))
                     .map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
                 </select>
-                <p className="mt-1 text-xs text-gray-500">Sub-categories appear under their parent in the website menu.</p>
+                <p className="mt-1 text-xs text-ink-500">Sub-categories appear under their parent in the website menu.</p>
               </div>
 
               <div>
-                <label className="block text-sm font-medium text-gray-400 mb-2">Description</label>
+                <label className="block text-sm font-medium text-ink-400 mb-2">Description</label>
                 <textarea 
                   value={formData.description}
                   onChange={e => setFormData({...formData, description: e.target.value})}
-                  className="w-full bg-[#0a0a0a] border border-white/10 rounded-lg px-3 py-2 text-[14px] text-white h-24 resize-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 outline-none transition"
+                  className="w-full bg-canvas border border-fg/10 rounded-lg px-3 py-2 text-[14px] text-heading h-24 resize-none focus:border-info-500 focus:ring-1 focus:ring-info-500 outline-none transition"
                   placeholder="Optional description"
                 />
               </div>
 
               <div>
-                <label className="block text-sm font-medium text-gray-400 mb-2">Image URL</label>
+                <label className="block text-sm font-medium text-ink-400 mb-2">Image URL</label>
                 <input 
                   type="url" 
                   value={formData.image_url}
                   onChange={e => setFormData({...formData, image_url: e.target.value})}
-                  className="w-full bg-[#0a0a0a] border border-white/10 rounded-lg px-3 py-2 text-[14px] text-white focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 outline-none transition"
+                  className="w-full bg-canvas border border-fg/10 rounded-lg px-3 py-2 text-[14px] text-heading focus:border-info-500 focus:ring-1 focus:ring-info-500 outline-none transition"
                   placeholder="https://..."
                 />
               </div>
 
-              <div className="pt-4 border-t border-white/10 space-y-4">
-                <h4 className="text-lg font-bold text-white">Recommendations (You May Also Like)</h4>
+              <div className="pt-4 border-t border-fg/10 space-y-4">
+                <h4 className="text-lg font-bold text-heading">Recommendations (You May Also Like)</h4>
                 
                 <div className="flex items-center space-x-3">
                   <input
                     type="checkbox"
                     checked={formData.recommendation_rule.is_enabled}
                     onChange={e => setFormData(f => ({ ...f, recommendation_rule: { ...f.recommendation_rule, is_enabled: e.target.checked } }))}
-                    className="w-4 h-4 rounded border-gray-600 text-indigo-600 focus:ring-indigo-500 bg-[#0a0a0a]"
+                    className="w-4 h-4 rounded border-ink-600 text-info-600 focus:ring-info-500 bg-canvas"
                   />
-                  <label className="text-sm font-medium text-gray-400">Enable Custom Recommendations</label>
+                  <label className="text-sm font-medium text-ink-400">Enable Custom Recommendations</label>
                 </div>
 
                 <div>
-                  <label className="block text-sm font-medium text-gray-400 mb-2">Max Recommended Products</label>
+                  <label className="block text-sm font-medium text-ink-400 mb-2">Max Recommended Products</label>
                   <input 
                     type="number" 
                     min="3" max="20"
                     value={formData.recommendation_rule.max_products}
                     onChange={e => setFormData(f => ({ ...f, recommendation_rule: { ...f.recommendation_rule, max_products: parseInt(e.target.value) || 8 } }))}
-                    className="w-full bg-[#0a0a0a] border border-white/10 rounded-lg px-3 py-2 text-[14px] text-white outline-none"
+                    className="w-full bg-canvas border border-fg/10 rounded-lg px-3 py-2 text-[14px] text-heading outline-none"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-sm font-medium text-gray-400 mb-2">Related Categories (Priority Order)</label>
+                  <label className="block text-sm font-medium text-ink-400 mb-2">Related Categories (Priority Order)</label>
                   <div className="flex flex-wrap gap-2 mb-3">
                     {formData.recommendation_rule.targets.map((tId, idx) => {
                       const cat = categories.find(c => c.id === tId);
                       return (
-                        <span key={tId} className="bg-indigo-600 text-white text-xs px-3 py-1.5 rounded-full flex items-center">
+                        <span key={tId} className="bg-info-600 text-on-color text-xs px-3 py-1.5 rounded-full flex items-center">
                           {idx + 1}. {cat?.name || 'Unknown'}
                           <button type="button" onClick={() => {
                             setFormData(f => ({ ...f, recommendation_rule: { ...f.recommendation_rule, targets: f.recommendation_rule.targets.filter(id => id !== tId) } }))
-                          }} className="ml-2 font-bold hover:text-red-300 transition">&times;</button>
+                          }} className="ml-2 font-bold hover:text-danger-300 transition">&times;</button>
                         </span>
                       )
                     })}
                   </div>
                   <select
-                    className="w-full bg-[#0a0a0a] border border-white/10 rounded-lg px-3 py-2 text-[14px] text-white outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500"
+                    className="w-full bg-canvas border border-fg/10 rounded-lg px-3 py-2 text-[14px] text-heading outline-none focus:border-info-500 focus:ring-1 focus:ring-info-500"
                     onChange={e => {
                       if (e.target.value) {
                         const val = e.target.value;
@@ -405,18 +405,18 @@ export default function Categories() {
                 </div>
               </div>
 
-              <div className="flex justify-end space-x-3 pt-4 border-t border-white/5">
+              <div className="flex justify-end space-x-3 pt-4 border-t border-fg/5">
                 <button 
                   type="button" 
                   onClick={() => setIsModalOpen(false)}
-                  className="px-5 py-2.5 text-gray-400 hover:text-white transition font-medium"
+                  className="px-5 py-2.5 text-ink-400 hover:text-heading transition font-medium"
                 >
                   Cancel
                 </button>
                 <button 
                   type="submit" 
                   disabled={saving}
-                  className="px-5 py-2.5 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 transition font-medium disabled:opacity-50"
+                  className="px-5 py-2.5 bg-info-600 text-on-color rounded-lg hover:bg-info-700 transition font-medium disabled:opacity-50"
                 >
                   {saving ? 'Saving...' : 'Save Category'}
                 </button>

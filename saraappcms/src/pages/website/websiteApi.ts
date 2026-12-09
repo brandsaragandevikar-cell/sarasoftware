@@ -36,4 +36,4 @@ export function previewUrl(url?: string | null): string | undefined {
 export const WEBSITE_ORIGIN = (import.meta.env.VITE_WEBSITE_URL || 'https://sara-website-nns2.onrender.com').replace(/\/+$/, '');
 
 export const inputClass =
-  'w-full bg-[#0a0a0a] border border-white/10 rounded-lg px-3 py-2 text-[14px] text-white placeholder:text-gray-600 focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 outline-none transition';
+  'w-full bg-canvas border border-fg/10 rounded-lg px-3 py-2 text-[14px] text-heading placeholder:text-ink-600 focus:border-info-500 focus:ring-1 focus:ring-info-500 outline-none transition';

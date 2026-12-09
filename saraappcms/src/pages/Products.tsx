@@ -276,7 +276,7 @@ export default function Products() {
       header: ({ table }) => (
         <input
           type="checkbox"
-          className="w-4 h-4 rounded border-gray-600 text-indigo-600 focus:ring-indigo-500 bg-[#0a0a0a]"
+          className="w-4 h-4 rounded border-ink-600 text-info-600 focus:ring-info-500 bg-canvas"
           checked={table.getIsAllPageRowsSelected()}
           onChange={table.getToggleAllPageRowsSelectedHandler()}
         />
@@ -284,7 +284,7 @@ export default function Products() {
       cell: ({ row }) => (
         <input
           type="checkbox"
-          className="w-4 h-4 rounded border-gray-600 text-indigo-600 focus:ring-indigo-500 bg-[#0a0a0a]"
+          className="w-4 h-4 rounded border-ink-600 text-info-600 focus:ring-info-500 bg-canvas"
           checked={row.getIsSelected()}
           onChange={row.getToggleSelectedHandler()}
         />
@@ -301,13 +301,13 @@ export default function Products() {
         return (
           <div className="flex items-center space-x-4">
             {primaryImage ? (
-              <img src={primaryImage.image_url?.startsWith('/') ? `${BACKEND_ORIGIN}${primaryImage.image_url}` : primaryImage.image_url} alt={product.name} className="w-12 h-12 rounded-lg object-cover bg-[#0a0a0a]" />
+              <img src={primaryImage.image_url?.startsWith('/') ? `${BACKEND_ORIGIN}${primaryImage.image_url}` : primaryImage.image_url} alt={product.name} className="w-12 h-12 rounded-lg object-cover bg-canvas" />
             ) : (
-              <div className="w-12 h-12 rounded-lg bg-[#0a0a0a] border border-white/10 flex items-center justify-center text-xs text-gray-500">No Img</div>
+              <div className="w-12 h-12 rounded-lg bg-canvas border border-fg/10 flex items-center justify-center text-xs text-ink-500">No Img</div>
             )}
             <div>
-              <span className="text-white font-bold block text-base">{product.name}</span>
-              {product.is_featured && <span className="inline-block mt-1 text-xs text-amber-500 font-medium bg-amber-500/10 px-2 py-0.5 rounded">Featured</span>}
+              <span className="text-heading font-bold block text-base">{product.name}</span>
+              {product.is_featured && <span className="inline-block mt-1 text-xs text-warning-500 font-medium bg-warning-500/10 px-2 py-0.5 rounded">Featured</span>}
             </div>
           </div>
         );
@@ -318,7 +318,7 @@ export default function Products() {
       header: 'SKU',
       cell: ({ row }) => (
         <div className="space-y-1">
-          <span className="text-gray-300 font-mono bg-white/5 px-2 py-1 rounded text-sm inline-block">
+          <span className="text-ink-300 font-mono bg-fg/5 px-2 py-1 rounded text-sm inline-block">
             {row.original.sku}
           </span>
           {row.original.jewelleryPieces && row.original.jewelleryPieces.length > 0 && (
@@ -334,8 +334,8 @@ export default function Products() {
       header: 'Taxonomy',
       cell: ({ row }) => (
         <div>
-          <span className="text-gray-400 text-sm block">Cat: <span className="text-gray-300">{row.original.category?.name || '-'}</span></span>
-          <span className="text-gray-400 text-sm block">Col: <span className="text-gray-300">{row.original.collection?.name || '-'}</span></span>
+          <span className="text-ink-400 text-sm block">Cat: <span className="text-ink-300">{row.original.category?.name || '-'}</span></span>
+          <span className="text-ink-400 text-sm block">Col: <span className="text-ink-300">{row.original.collection?.name || '-'}</span></span>
         </div>
       ),
     },
@@ -346,15 +346,15 @@ export default function Products() {
         const price = row.original.price ?? 0;
         const breakup = row.original.price_breakup;
         if (!price) {
-          return <span className="text-xs text-gray-500">—</span>;
+          return <span className="text-xs text-ink-500">—</span>;
         }
         return (
           <div>
-            <span className="text-yellow-400 font-bold text-sm">
+            <span className="text-gold-400 font-bold text-sm">
               ₹{price.toLocaleString('en-IN')}
             </span>
             {breakup && (
-              <span className="block text-[11px] text-gray-500">
+              <span className="block text-[11px] text-ink-500">
                 Incl. {row.original.gst_rate ?? 3}% GST
               </span>
             )}
@@ -368,10 +368,10 @@ export default function Products() {
       cell: ({ row }) => (
         <span className={`inline-flex items-center px-2.5 py-1 rounded-full text-xs font-medium ${
           row.original.status === 'ACTIVE' 
-            ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20'
+            ? 'bg-success-500/10 text-success-400 border border-success-500/20'
             : row.original.status === 'DRAFT'
-              ? 'bg-amber-500/10 text-amber-300 border border-amber-500/25'
-              : 'bg-red-500/10 text-red-400 border border-red-500/20'
+              ? 'bg-warning-500/10 text-warning-300 border border-warning-500/25'
+              : 'bg-danger-500/10 text-danger-400 border border-danger-500/20'
         }`}>
           {row.original.status === 'ACTIVE'
             ? 'Active'
@@ -386,10 +386,10 @@ export default function Products() {
       header: 'Actions',
       cell: ({ row }) => (
         <div className="flex items-center space-x-3">
-          <button onClick={() => navigate(`/products/edit/${row.original.id}`)} className="p-2 text-gray-400 hover:text-white hover:bg-white/5 rounded-lg transition">
+          <button onClick={() => navigate(`/products/edit/${row.original.id}`)} className="p-2 text-ink-400 hover:text-heading hover:bg-fg/5 rounded-lg transition">
             <Edit2 className="w-4 h-4" />
           </button>
-          <button onClick={() => handleDelete(row.original.id)} className="p-2 text-gray-400 hover:text-red-400 hover:bg-red-500/10 rounded-lg transition">
+          <button onClick={() => handleDelete(row.original.id)} className="p-2 text-ink-400 hover:text-danger-400 hover:bg-danger-500/10 rounded-lg transition">
             <Trash2 className="w-4 h-4" />
           </button>
         </div>
@@ -401,20 +401,20 @@ export default function Products() {
     <div className="max-w-7xl mx-auto pb-8">
       <div className="flex items-center justify-between mb-8">
         <div>
-          <h2 className="text-[20px] font-semibold text-white mb-2">Products</h2>
-          <p className="text-gray-400">Manage your entire jewellery catalogue.</p>
+          <h2 className="text-[20px] font-semibold text-heading mb-2">Products</h2>
+          <p className="text-ink-400">Manage your entire jewellery catalogue.</p>
         </div>
         <div className="flex items-center space-x-4">
           <button 
             onClick={() => navigate('/products/import')}
-            className="flex items-center space-x-2 px-4 py-2 bg-[#141414] text-white border border-white/10 rounded-lg hover:bg-white/5 transition"
+            className="flex items-center space-x-2 px-4 py-2 bg-surface text-heading border border-fg/10 rounded-lg hover:bg-fg/5 transition"
           >
             <UploadCloud className="w-4 h-4" />
             <span>Bulk Import</span>
           </button>
           <button 
             onClick={() => navigate('/products/new')}
-            className="flex items-center space-x-2 px-4 py-2 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 transition"
+            className="flex items-center space-x-2 px-4 py-2 bg-info-600 text-on-color rounded-lg hover:bg-info-700 transition"
           >
             <Plus className="w-4 h-4" />
             <span>Add Product</span>
@@ -424,9 +424,9 @@ export default function Products() {
 
       <SummaryCards 
         cards={[
-          { label: 'Total Products', value: filteredProducts.length, color: 'text-indigo-400' },
-          { label: 'Active Products', value: activeCount, color: 'text-emerald-400' },
-          { label: 'Draft / Inactive', value: inactiveCount, color: 'text-amber-400' },
+          { label: 'Total Products', value: filteredProducts.length, color: 'text-info-400' },
+          { label: 'Active Products', value: activeCount, color: 'text-success-400' },
+          { label: 'Draft / Inactive', value: inactiveCount, color: 'text-warning-400' },
           { label: 'Barcode Enrichment Queue', value: queueItems.filter((q) => !q.isCatalogReady).length, color: 'text-cyan-400' },
         ]} 
       />
@@ -438,8 +438,8 @@ export default function Products() {
             onClick={() => setActiveView('CATALOG')}
             className={`px-4 py-2 rounded-xl text-sm font-semibold border transition ${
               activeView === 'CATALOG'
-                ? 'bg-indigo-600 text-white border-indigo-500'
-                : 'bg-[#141414] text-gray-300 border-white/10 hover:border-white/25'
+                ? 'bg-info-600 text-on-color border-info-500'
+                : 'bg-surface text-ink-300 border-fg/10 hover:border-fg/25'
             }`}
           >
             All Catalog Products ({products.length})
@@ -449,8 +449,8 @@ export default function Products() {
             onClick={() => setActiveView('QUEUE')}
             className={`px-4 py-2 rounded-xl text-sm font-semibold border transition inline-flex items-center gap-2 ${
               activeView === 'QUEUE'
-                ? 'bg-amber-500 text-black border-amber-400'
-                : 'bg-[#141414] text-amber-300 border-amber-500/30 hover:border-amber-400/60'
+                ? 'bg-warning-500 text-on-accent border-warning-400'
+                : 'bg-surface text-warning-300 border-warning-500/30 hover:border-warning-400/60'
             }`}
           >
             <Barcode className="w-4 h-4" />
@@ -469,8 +469,8 @@ export default function Products() {
                 onClick={() => setQueueFilter(f)}
                 className={`px-3 py-1.5 rounded-lg text-xs font-semibold border ${
                   queueFilter === f
-                    ? 'bg-white/15 text-white border-white/30'
-                    : 'bg-[#141414] text-gray-400 border-white/10'
+                    ? 'bg-fg/15 text-heading border-fg/30'
+                    : 'bg-surface text-ink-400 border-fg/10'
                 }`}
               >
                 {f === 'PENDING' ? 'Awaiting Enrichment' : f === 'READY' ? 'Ready for Outward' : 'All Tagged'}
@@ -481,7 +481,7 @@ export default function Products() {
       </div>
 
       {error && (
-        <div className="bg-red-500/10 border border-red-500/20 p-4 rounded-xl mb-8 flex items-start space-x-3 text-red-400">
+        <div className="bg-danger-500/10 border border-danger-500/20 p-4 rounded-xl mb-8 flex items-start space-x-3 text-danger-400">
           <AlertCircle className="w-5 h-5" />
           <p>{error}</p>
         </div>
@@ -489,12 +489,12 @@ export default function Products() {
 
       {loading ? (
         <div className="flex justify-center py-20">
-          <Loader2 className="w-8 h-8 text-indigo-500 animate-spin" />
+          <Loader2 className="w-8 h-8 text-info-500 animate-spin" />
         </div>
       ) : activeView === 'QUEUE' ? (
-        <div className="bg-[#141414] border border-white/10 rounded-2xl overflow-hidden">
+        <div className="bg-surface border border-fg/10 rounded-2xl overflow-hidden">
           <table className="w-full text-left text-sm">
-            <thead className="bg-[#1a1a1a] text-xs uppercase text-gray-400">
+            <thead className="bg-surface-2 text-xs uppercase text-ink-400">
               <tr>
                 <th className="px-4 py-3">Barcode &amp; Piece</th>
                 <th className="px-4 py-3">Jewellery Details &amp; Weights</th>
@@ -503,40 +503,40 @@ export default function Products() {
                 <th className="px-4 py-3 text-right">Actions</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-white/5">
+            <tbody className="divide-y divide-fg/5">
               {queueItems.map((row) => (
-                <tr key={row.pieceId} className="hover:bg-white/[0.02]">
+                <tr key={row.pieceId} className="hover:bg-fg/[0.02]">
                   <td className="px-4 py-3">
                     <div className="font-mono font-bold text-cyan-300">{row.barcode}</div>
-                    <div className="font-mono text-xs text-gray-400">
+                    <div className="font-mono text-xs text-ink-400">
                       {row.pieceCode} {row.purchaseVoucherNumber ? `• ${row.purchaseVoucherNumber}` : ''}
                     </div>
                   </td>
                   <td className="px-4 py-3">
-                    <div className="text-white font-semibold">{row.itemName}</div>
-                    <div className="text-xs text-gray-400 font-mono">
+                    <div className="text-heading font-semibold">{row.itemName}</div>
+                    <div className="text-xs text-ink-400 font-mono">
                       {row.material} {row.purity} • Gross {row.grossWeightGm}g / Net {row.netWeightGm}g
                       {row.diamondWeightCt > 0 ? ` / Dia ${row.diamondWeightCt}ct` : ''}
                     </div>
                   </td>
                   <td className="px-4 py-3">
-                    <span className="font-bold text-yellow-400">
+                    <span className="font-bold text-gold-400">
                       ₹{(row.livePrice || 0).toLocaleString('en-IN')}
                     </span>
-                    <span className="block text-[11px] text-gray-500">Live from Pricing Engine</span>
+                    <span className="block text-[11px] text-ink-500">Live from Pricing Engine</span>
                   </td>
                   <td className="px-4 py-3">
                     <div className="flex flex-wrap gap-1.5 text-[11px]">
-                      <span className={`px-2 py-0.5 rounded border ${row.checklist.hasCategory ? 'bg-emerald-500/10 text-emerald-300 border-emerald-500/30' : 'bg-white/5 text-gray-400 border-white/10'}`}>
+                      <span className={`px-2 py-0.5 rounded border ${row.checklist.hasCategory ? 'bg-success-500/10 text-success-300 border-success-500/30' : 'bg-fg/5 text-ink-400 border-fg/10'}`}>
                         Cat {row.product?.category?.name ? `(${row.product.category.name})` : row.checklist.hasCategory ? '✓' : '✕'}
                       </span>
-                      <span className={`px-2 py-0.5 rounded border ${row.checklist.hasCollection ? 'bg-emerald-500/10 text-emerald-300 border-emerald-500/30' : 'bg-white/5 text-gray-400 border-white/10'}`}>
+                      <span className={`px-2 py-0.5 rounded border ${row.checklist.hasCollection ? 'bg-success-500/10 text-success-300 border-success-500/30' : 'bg-fg/5 text-ink-400 border-fg/10'}`}>
                         Col {row.product?.collection?.name ? `(${row.product.collection.name})` : row.checklist.hasCollection ? '✓' : '✕'}
                       </span>
-                      <span className={`px-2 py-0.5 rounded border ${row.checklist.hasImages ? 'bg-emerald-500/10 text-emerald-300 border-emerald-500/30' : 'bg-white/5 text-gray-400 border-white/10'}`}>
+                      <span className={`px-2 py-0.5 rounded border ${row.checklist.hasImages ? 'bg-success-500/10 text-success-300 border-success-500/30' : 'bg-fg/5 text-ink-400 border-fg/10'}`}>
                         Imgs {row.checklist.hasImages ? '✓' : '✕'}
                       </span>
-                      <span className={`px-2 py-0.5 rounded border ${row.checklist.hasRecommendations ? 'bg-emerald-500/10 text-emerald-300 border-emerald-500/30' : 'bg-white/5 text-gray-400 border-white/10'}`}>
+                      <span className={`px-2 py-0.5 rounded border ${row.checklist.hasRecommendations ? 'bg-success-500/10 text-success-300 border-success-500/30' : 'bg-fg/5 text-ink-400 border-fg/10'}`}>
                         Recs {row.checklist.hasRecommendations ? '✓' : '✕'}
                       </span>
                     </div>
@@ -546,7 +546,7 @@ export default function Products() {
                       <button
                         type="button"
                         onClick={() => navigate(`/products/edit/${row.productId}`)}
-                        className="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-xs font-semibold inline-flex items-center gap-1"
+                        className="px-3 py-1.5 bg-info-600 hover:bg-info-700 text-on-color rounded-lg text-xs font-semibold inline-flex items-center gap-1"
                       >
                         <Sparkles className="w-3.5 h-3.5" />
                         <span>{row.isCatalogReady ? 'Edit Catalog' : 'Enrich & Publish'}</span>
@@ -557,7 +557,7 @@ export default function Products() {
                         type="button"
                         disabled={publishingId === row.productId}
                         onClick={() => handleQuickPublish(row.productId!)}
-                        className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white rounded-lg text-xs font-semibold inline-flex items-center gap-1"
+                        className="px-3 py-1.5 bg-success-600 hover:bg-success-700 disabled:opacity-50 text-on-color rounded-lg text-xs font-semibold inline-flex items-center gap-1"
                       >
                         <CheckCircle2 className="w-3.5 h-3.5" />
                         <span>{publishingId === row.productId ? 'Publishing...' : 'Approve Outward'}</span>
@@ -568,7 +568,7 @@ export default function Products() {
               ))}
               {queueItems.length === 0 && (
                 <tr>
-                  <td colSpan={5} className="px-4 py-12 text-center text-gray-500 text-sm">
+                  <td colSpan={5} className="px-4 py-12 text-center text-ink-500 text-sm">
                     No tagged barcoded pieces found in this filter.
                   </td>
                 </tr>
@@ -587,14 +587,14 @@ export default function Products() {
             <div className="flex items-center space-x-4">
               <button
                 onClick={() => setShowFeaturedOnly(!showFeaturedOnly)}
-                className={`px-3 py-2 rounded-lg text-sm font-medium border transition-colors ${showFeaturedOnly ? 'bg-amber-500/10 text-amber-500 border-amber-500/20' : 'bg-[#2a2a2a] text-gray-400 border-white/10 hover:text-white'}`}
+                className={`px-3 py-2 rounded-lg text-sm font-medium border transition-colors ${showFeaturedOnly ? 'bg-warning-500/10 text-warning-500 border-warning-500/20' : 'bg-surface-3 text-ink-400 border-fg/10 hover:text-heading'}`}
               >
                 {showFeaturedOnly ? 'Show All' : 'Show Featured'}
               </button>
               <select 
                 value={selectedCategory}
                 onChange={(e) => setSelectedCategory(e.target.value)}
-                className="bg-[#2a2a2a] border border-white/10 text-white px-3 py-2 rounded-lg text-sm font-medium focus:outline-none focus:ring-1 focus:ring-indigo-500"
+                className="bg-surface-3 border border-fg/10 text-heading px-3 py-2 rounded-lg text-sm font-medium focus:outline-none focus:ring-1 focus:ring-info-500"
               >
                 <option value="All">All Categories ({products.length})</option>
                 {uniqueCategories.map(cat => (
@@ -609,16 +609,16 @@ export default function Products() {
       )}
 
       {isBulkEditModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm">
-          <div className="bg-[#141414] border border-white/10 p-6 rounded-2xl w-full max-w-md shadow-2xl">
-            <h3 className="text-xl font-bold text-white mb-4">Bulk Edit Products ({bulkEditIds.length})</h3>
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-scrim/50 backdrop-blur-sm">
+          <div className="bg-surface border border-fg/10 p-6 rounded-2xl w-full max-w-md shadow-2xl">
+            <h3 className="text-xl font-bold text-heading mb-4">Bulk Edit Products ({bulkEditIds.length})</h3>
             <div className="space-y-4">
               <div>
-                <label className="block text-sm font-medium text-gray-400 mb-1">Update Category</label>
+                <label className="block text-sm font-medium text-ink-400 mb-1">Update Category</label>
                 <select 
                   value={bulkEditCategory} 
                   onChange={e => setBulkEditCategory(e.target.value)}
-                  className="w-full bg-[#0a0a0a] border border-white/10 rounded-lg px-3 py-2 text-white"
+                  className="w-full bg-canvas border border-fg/10 rounded-lg px-3 py-2 text-heading"
                 >
                   <option value="">-- No Change --</option>
                   <option value="CLEAR">-- Clear Category --</option>
@@ -626,11 +626,11 @@ export default function Products() {
                 </select>
               </div>
               <div>
-                <label className="block text-sm font-medium text-gray-400 mb-1">Update Collection</label>
+                <label className="block text-sm font-medium text-ink-400 mb-1">Update Collection</label>
                 <select 
                   value={bulkEditCollection} 
                   onChange={e => setBulkEditCollection(e.target.value)}
-                  className="w-full bg-[#0a0a0a] border border-white/10 rounded-lg px-3 py-2 text-white"
+                  className="w-full bg-canvas border border-fg/10 rounded-lg px-3 py-2 text-heading"
                 >
                   <option value="">-- No Change --</option>
                   <option value="CLEAR">-- Clear Collection --</option>
@@ -641,13 +641,13 @@ export default function Products() {
             <div className="mt-6 flex justify-end space-x-3">
               <button 
                 onClick={() => setIsBulkEditModalOpen(false)}
-                className="px-4 py-2 text-gray-400 hover:text-white"
+                className="px-4 py-2 text-ink-400 hover:text-heading"
               >
                 Cancel
               </button>
               <button 
                 onClick={handleBulkEditSubmit}
-                className="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg font-medium"
+                className="px-4 py-2 bg-info-600 hover:bg-info-700 text-on-color rounded-lg font-medium"
               >
                 Apply Changes
               </button>

@@ -196,17 +196,17 @@ export default function PurchaseInwards() {
     <div className="max-w-7xl mx-auto pb-8 space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h2 className="text-[20px] font-semibold text-white tracking-tight">
+          <h2 className="text-[20px] font-semibold text-heading tracking-tight">
             Purchase Inward (MAIN Gold Section)
           </h2>
-          <p className="text-sm text-gray-400 mt-1">
+          <p className="text-sm text-ink-400 mt-1">
             Record supplier purchases, auto-generate Piece IDs in MAIN Purchase, and track Barcode Department intake.
           </p>
         </div>
         <button
           type="button"
           onClick={() => setIsCreateOpen(true)}
-          className="flex items-center gap-2 px-4 py-2.5 bg-yellow-500 hover:bg-yellow-400 text-black font-bold rounded-xl text-sm"
+          className="flex items-center gap-2 px-4 py-2.5 bg-gold-500 hover:bg-gold-400 text-on-accent font-bold rounded-xl text-sm"
         >
           <Plus className="w-4 h-4" />
           <span>New Purchase Inward</span>
@@ -215,12 +215,12 @@ export default function PurchaseInwards() {
 
       {loading ? (
         <div className="flex justify-center py-20">
-          <Loader2 className="w-8 h-8 text-yellow-500 animate-spin" />
+          <Loader2 className="w-8 h-8 text-gold-500 animate-spin" />
         </div>
       ) : (
-        <div className="bg-[#141414] border border-white/10 rounded-2xl overflow-hidden">
+        <div className="bg-surface border border-fg/10 rounded-2xl overflow-hidden">
           <table className="w-full text-left text-sm">
-            <thead className="bg-[#1a1a1a] text-xs uppercase text-gray-400">
+            <thead className="bg-surface-2 text-xs uppercase text-ink-400">
               <tr>
                 <th className="px-4 py-3">Voucher #</th>
                 <th className="px-4 py-3">Supplier & Bill</th>
@@ -230,33 +230,33 @@ export default function PurchaseInwards() {
                 <th className="px-4 py-3 text-right">Actions</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-white/5">
+            <tbody className="divide-y divide-fg/5">
               {vouchers.map((v) => (
-                <tr key={v.id} className="hover:bg-white/[0.02]">
-                  <td className="px-4 py-3 font-mono font-bold text-yellow-400">{v.voucherNumber}</td>
+                <tr key={v.id} className="hover:bg-fg/[0.02]">
+                  <td className="px-4 py-3 font-mono font-bold text-gold-400">{v.voucherNumber}</td>
                   <td className="px-4 py-3">
-                    <p className="text-white font-semibold">{v.supplier.name}</p>
-                    <p className="text-xs text-gray-400">
+                    <p className="text-heading font-semibold">{v.supplier.name}</p>
+                    <p className="text-xs text-ink-400">
                       Bill: {v.supplierBillNumber} • {new Date(v.supplierBillDate).toLocaleDateString('en-IN')}
                     </p>
                   </td>
-                  <td className="px-4 py-3 text-gray-300">
+                  <td className="px-4 py-3 text-ink-300">
                     <div>{v.totalPieces} pcs • Net {v.totalNetWeightGm}g</div>
-                    <div className="text-xs text-gray-500">Gross {v.totalGrossWeightGm}g • Stone {v.totalStoneWeightGm}g</div>
+                    <div className="text-xs text-ink-500">Gross {v.totalGrossWeightGm}g • Stone {v.totalStoneWeightGm}g</div>
                   </td>
                   <td className="px-4 py-3">
-                    <span className="text-emerald-400 font-semibold">{v.acceptedByBarcodeCount}</span>
-                    <span className="text-gray-500"> accepted / </span>
-                    <span className="text-amber-300 font-semibold">{v.remainingInPurchaseCount}</span>
-                    <span className="text-gray-500"> in Purchase</span>
+                    <span className="text-success-400 font-semibold">{v.acceptedByBarcodeCount}</span>
+                    <span className="text-ink-500"> accepted / </span>
+                    <span className="text-warning-300 font-semibold">{v.remainingInPurchaseCount}</span>
+                    <span className="text-ink-500"> in Purchase</span>
                   </td>
                   <td className="px-4 py-3">
                     <span
                       className={`px-2.5 py-1 rounded-full text-xs font-bold border ${
                         v.status === 'POSTED'
-                          ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20'
+                          ? 'bg-success-500/10 text-success-400 border-success-500/20'
                           : v.status === 'DRAFT'
-                            ? 'bg-amber-500/10 text-amber-300 border-amber-500/20'
+                            ? 'bg-warning-500/10 text-warning-300 border-warning-500/20'
                             : 'bg-rose-500/10 text-rose-400 border-rose-500/20'
                       }`}
                     >
@@ -267,7 +267,7 @@ export default function PurchaseInwards() {
                     <button
                       type="button"
                       onClick={() => handleViewVoucher(v.id)}
-                      className="px-2.5 py-1.5 bg-white/5 hover:bg-white/10 rounded-lg text-xs text-gray-200 inline-flex items-center gap-1"
+                      className="px-2.5 py-1.5 bg-fg/5 hover:bg-fg/10 rounded-lg text-xs text-ink-200 inline-flex items-center gap-1"
                     >
                       <Eye className="w-3.5 h-3.5" /> Detail
                     </button>
@@ -275,7 +275,7 @@ export default function PurchaseInwards() {
                       <button
                         type="button"
                         onClick={() => handlePostDraft(v.id)}
-                        className="px-2.5 py-1.5 bg-emerald-600 hover:bg-emerald-700 rounded-lg text-xs text-white font-semibold inline-flex items-center gap-1"
+                        className="px-2.5 py-1.5 bg-success-600 hover:bg-success-700 rounded-lg text-xs text-on-color font-semibold inline-flex items-center gap-1"
                       >
                         <CheckCircle2 className="w-3.5 h-3.5" /> Post
                       </button>
@@ -294,7 +294,7 @@ export default function PurchaseInwards() {
               ))}
               {vouchers.length === 0 && (
                 <tr>
-                  <td colSpan={6} className="px-4 py-12 text-center text-gray-500">
+                  <td colSpan={6} className="px-4 py-12 text-center text-ink-500">
                     No Purchase Inward vouchers yet. Create one to add pieces to MAIN Purchase.
                   </td>
                 </tr>
@@ -306,15 +306,15 @@ export default function PurchaseInwards() {
 
       {/* Detail Modal */}
       {selectedVoucher && (
-        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-[#141414] border border-white/10 rounded-2xl w-full max-w-4xl max-h-[90vh] overflow-y-auto p-6 space-y-5">
-            <div className="flex justify-between items-start border-b border-white/10 pb-4">
+        <div className="fixed inset-0 z-50 bg-scrim/80 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="bg-surface border border-fg/10 rounded-2xl w-full max-w-4xl max-h-[90vh] overflow-y-auto p-6 space-y-5">
+            <div className="flex justify-between items-start border-b border-fg/10 pb-4">
               <div>
-                <h3 className="text-xl font-bold text-white flex items-center gap-2">
-                  <PackagePlus className="w-5 h-5 text-yellow-400" />
+                <h3 className="text-xl font-bold text-heading flex items-center gap-2">
+                  <PackagePlus className="w-5 h-5 text-gold-400" />
                   <span>{selectedVoucher.voucherNumber}</span>
                 </h3>
-                <p className="text-xs text-gray-400 mt-1">
+                <p className="text-xs text-ink-400 mt-1">
                   Supplier: {selectedVoucher.supplier.name} • Bill: {selectedVoucher.supplierBillNumber}
                   {selectedVoucher.totalPurchaseValue !== undefined
                     ? ` • Purchase Value: ₹${selectedVoucher.totalPurchaseValue.toLocaleString('en-IN')}`
@@ -324,16 +324,16 @@ export default function PurchaseInwards() {
               <button
                 type="button"
                 onClick={() => setSelectedVoucher(null)}
-                className="text-2xl text-gray-400 hover:text-white"
+                className="text-2xl text-ink-400 hover:text-heading"
               >
                 &times;
               </button>
             </div>
 
             <div>
-              <h4 className="text-xs font-bold uppercase text-yellow-400 mb-2">Purchase Lines</h4>
+              <h4 className="text-xs font-bold uppercase text-gold-400 mb-2">Purchase Lines</h4>
               <table className="w-full text-left text-xs">
-                <thead className="bg-[#0a0a0a] text-gray-400">
+                <thead className="bg-canvas text-ink-400">
                   <tr>
                     <th className="px-3 py-2">#</th>
                     <th className="px-3 py-2">Item & Purity</th>
@@ -342,11 +342,11 @@ export default function PurchaseInwards() {
                     <th className="px-3 py-2">Accepted vs Remaining</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-white/5">
+                <tbody className="divide-y divide-fg/5">
                   {selectedVoucher.lines.map((l) => (
                     <tr key={l.id}>
                       <td className="px-3 py-2">{l.lineNo}</td>
-                      <td className="px-3 py-2 text-white font-semibold">
+                      <td className="px-3 py-2 text-heading font-semibold">
                         {l.itemName} ({l.purity})
                       </td>
                       <td className="px-3 py-2">{l.piecesCount}</td>
@@ -354,8 +354,8 @@ export default function PurchaseInwards() {
                         {l.grossWeightGm} / {l.netGoldWeightGm} / {l.stoneWeightGm}
                       </td>
                       <td className="px-3 py-2">
-                        <span className="text-emerald-400">{l.acceptedByBarcodeCount} accepted</span> •{' '}
-                        <span className="text-amber-300">{l.remainingInPurchaseCount} in Purchase</span>
+                        <span className="text-success-400">{l.acceptedByBarcodeCount} accepted</span> •{' '}
+                        <span className="text-warning-300">{l.remainingInPurchaseCount} in Purchase</span>
                       </td>
                     </tr>
                   ))}
@@ -364,23 +364,23 @@ export default function PurchaseInwards() {
             </div>
 
             <div>
-              <h4 className="text-xs font-bold uppercase text-yellow-400 mb-2">
+              <h4 className="text-xs font-bold uppercase text-gold-400 mb-2">
                 Generated Piece IDs ({selectedVoucher.pieces.length})
               </h4>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-60 overflow-y-auto">
                 {selectedVoucher.pieces.map((p) => (
                   <div
                     key={p.id}
-                    className="bg-[#0a0a0a] border border-white/10 rounded-lg px-3 py-2 flex items-center justify-between text-xs"
+                    className="bg-canvas border border-fg/10 rounded-lg px-3 py-2 flex items-center justify-between text-xs"
                   >
                     <div>
-                      <span className="font-mono text-yellow-400 font-bold">{p.pieceCode}</span>
+                      <span className="font-mono text-gold-400 font-bold">{p.pieceCode}</span>
                       {p.barcode && <span className="ml-2 font-mono text-cyan-300">[{p.barcode}]</span>}
-                      <p className="text-gray-400">
+                      <p className="text-ink-400">
                         {p.itemName} • Net {p.netGoldWeightGm}g
                       </p>
                     </div>
-                    <span className="px-2 py-0.5 rounded bg-white/5 text-gray-200 font-mono">
+                    <span className="px-2 py-0.5 rounded bg-fg/5 text-ink-200 font-mono">
                       {p.currentStatus}
                     </span>
                   </div>
@@ -393,14 +393,14 @@ export default function PurchaseInwards() {
 
       {/* Create Purchase Inward Modal */}
       {isCreateOpen && (
-        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-[#141414] border border-white/10 rounded-2xl w-full max-w-4xl max-h-[92vh] overflow-y-auto p-6 space-y-5">
-            <div className="flex justify-between items-center border-b border-white/10 pb-4">
-              <h3 className="text-lg font-bold text-white">Create Purchase Inward</h3>
+        <div className="fixed inset-0 z-50 bg-scrim/80 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="bg-surface border border-fg/10 rounded-2xl w-full max-w-4xl max-h-[92vh] overflow-y-auto p-6 space-y-5">
+            <div className="flex justify-between items-center border-b border-fg/10 pb-4">
+              <h3 className="text-lg font-bold text-heading">Create Purchase Inward</h3>
               <button
                 type="button"
                 onClick={() => setIsCreateOpen(false)}
-                className="text-2xl text-gray-400 hover:text-white"
+                className="text-2xl text-ink-400 hover:text-heading"
               >
                 &times;
               </button>
@@ -408,11 +408,11 @@ export default function PurchaseInwards() {
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
               <div>
-                <label className="block text-xs font-bold text-gray-400 uppercase mb-1">Supplier *</label>
+                <label className="block text-xs font-bold text-ink-400 uppercase mb-1">Supplier *</label>
                 <select
                   value={supplierId}
                   onChange={(e) => setSupplierId(e.target.value)}
-                  className="w-full bg-[#0a0a0a] border border-white/10 rounded-lg px-3 py-2 text-sm text-white"
+                  className="w-full bg-canvas border border-fg/10 rounded-lg px-3 py-2 text-sm text-heading"
                 >
                   {suppliers.map((s) => (
                     <option key={s.id} value={s.id}>
@@ -422,7 +422,7 @@ export default function PurchaseInwards() {
                 </select>
               </div>
               <div>
-                <label className="block text-xs font-bold text-gray-400 uppercase mb-1">
+                <label className="block text-xs font-bold text-ink-400 uppercase mb-1">
                   Supplier Bill # *
                 </label>
                 <input
@@ -431,25 +431,25 @@ export default function PurchaseInwards() {
                   value={billNumber}
                   onChange={(e) => setBillNumber(e.target.value)}
                   placeholder="SB-2026-001"
-                  className="w-full bg-[#0a0a0a] border border-white/10 rounded-lg px-3 py-2 text-sm text-white"
+                  className="w-full bg-canvas border border-fg/10 rounded-lg px-3 py-2 text-sm text-heading"
                 />
               </div>
               <div>
-                <label className="block text-xs font-bold text-gray-400 uppercase mb-1">
+                <label className="block text-xs font-bold text-ink-400 uppercase mb-1">
                   Bill Date *
                 </label>
                 <input
                   type="date"
                   value={billDate}
                   onChange={(e) => setBillDate(e.target.value)}
-                  className="w-full bg-[#0a0a0a] border border-white/10 rounded-lg px-3 py-2 text-sm text-white"
+                  className="w-full bg-canvas border border-fg/10 rounded-lg px-3 py-2 text-sm text-heading"
                 />
               </div>
             </div>
 
             <div className="space-y-3">
               <div className="flex items-center justify-between">
-                <h4 className="text-xs font-bold uppercase text-yellow-400">Item Lines (Weights in grams)</h4>
+                <h4 className="text-xs font-bold uppercase text-gold-400">Item Lines (Weights in grams)</h4>
                 <button
                   type="button"
                   onClick={() =>
@@ -470,14 +470,14 @@ export default function PurchaseInwards() {
                       },
                     ])
                   }
-                  className="text-xs font-semibold text-indigo-400 hover:text-indigo-300"
+                  className="text-xs font-semibold text-info-400 hover:text-info-300"
                 >
                   + Add Line
                 </button>
               </div>
 
               {lines.map((ln, idx) => (
-                <div key={idx} className="bg-[#0a0a0a] border border-white/10 rounded-xl p-4 space-y-3">
+                <div key={idx} className="bg-canvas border border-fg/10 rounded-xl p-4 space-y-3">
                   <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
                     <input
                       type="text"
@@ -488,7 +488,7 @@ export default function PurchaseInwards() {
                         next[idx] = { ...ln, item_name: e.target.value };
                         setLines(next);
                       }}
-                      className="sm:col-span-2 bg-[#141414] border border-white/10 rounded px-3 py-1.5 text-sm text-white"
+                      className="sm:col-span-2 bg-surface border border-fg/10 rounded px-3 py-1.5 text-sm text-heading"
                     />
                     <select
                       aria-label="Material"
@@ -498,7 +498,7 @@ export default function PurchaseInwards() {
                         next[idx] = { ...ln, material: e.target.value };
                         setLines(next);
                       }}
-                      className="bg-[#141414] border border-white/10 rounded px-3 py-1.5 text-sm text-white"
+                      className="bg-surface border border-fg/10 rounded px-3 py-1.5 text-sm text-heading"
                     >
                       <option value="GOLD">GOLD</option>
                       <option value="SILVER">SILVER</option>
@@ -514,12 +514,12 @@ export default function PurchaseInwards() {
                         next[idx] = { ...ln, purity: e.target.value.toUpperCase() };
                         setLines(next);
                       }}
-                      className="bg-[#141414] border border-white/10 rounded px-3 py-1.5 text-sm text-white"
+                      className="bg-surface border border-fg/10 rounded px-3 py-1.5 text-sm text-heading"
                     />
                   </div>
                   <div className="grid grid-cols-2 sm:grid-cols-7 gap-2 items-end">
                     <div>
-                      <label className="block text-[11px] text-gray-400 mb-1">Pieces</label>
+                      <label className="block text-[11px] text-ink-400 mb-1">Pieces</label>
                       <input
                         type="number"
                         min={1}
@@ -529,11 +529,11 @@ export default function PurchaseInwards() {
                           next[idx] = { ...ln, pieces_count: parseInt(e.target.value, 10) || 1 };
                           setLines(next);
                         }}
-                        className="w-full bg-[#141414] border border-white/10 rounded px-2 py-1.5 text-sm text-white"
+                        className="w-full bg-surface border border-fg/10 rounded px-2 py-1.5 text-sm text-heading"
                       />
                     </div>
                     <div>
-                      <label className="block text-[11px] text-gray-400 mb-1">Gross (gm)</label>
+                      <label className="block text-[11px] text-ink-400 mb-1">Gross (gm)</label>
                       <input
                         type="number"
                         step="0.001"
@@ -543,11 +543,11 @@ export default function PurchaseInwards() {
                           next[idx] = { ...ln, gross_weight_gm: parseFloat(e.target.value) || 0 };
                           setLines(next);
                         }}
-                        className="w-full bg-[#141414] border border-white/10 rounded px-2 py-1.5 text-sm text-white"
+                        className="w-full bg-surface border border-fg/10 rounded px-2 py-1.5 text-sm text-heading"
                       />
                     </div>
                     <div>
-                      <label className="block text-[11px] text-gray-400 mb-1">Net Gold (gm)</label>
+                      <label className="block text-[11px] text-ink-400 mb-1">Net Gold (gm)</label>
                       <input
                         type="number"
                         step="0.001"
@@ -557,11 +557,11 @@ export default function PurchaseInwards() {
                           next[idx] = { ...ln, net_gold_weight_gm: parseFloat(e.target.value) || 0 };
                           setLines(next);
                         }}
-                        className="w-full bg-[#141414] border border-white/10 rounded px-2 py-1.5 text-sm text-white"
+                        className="w-full bg-surface border border-fg/10 rounded px-2 py-1.5 text-sm text-heading"
                       />
                     </div>
                     <div>
-                      <label className="block text-[11px] text-gray-400 mb-1">Stone (gm)</label>
+                      <label className="block text-[11px] text-ink-400 mb-1">Stone (gm)</label>
                       <input
                         type="number"
                         step="0.001"
@@ -571,11 +571,11 @@ export default function PurchaseInwards() {
                           next[idx] = { ...ln, stone_weight_gm: parseFloat(e.target.value) || 0 };
                           setLines(next);
                         }}
-                        className="w-full bg-[#141414] border border-white/10 rounded px-2 py-1.5 text-sm text-white"
+                        className="w-full bg-surface border border-fg/10 rounded px-2 py-1.5 text-sm text-heading"
                       />
                     </div>
                     <div>
-                      <label className="block text-[11px] text-gray-400 mb-1">Diamond (ct)</label>
+                      <label className="block text-[11px] text-ink-400 mb-1">Diamond (ct)</label>
                       <input
                         type="number"
                         step="0.001"
@@ -586,11 +586,11 @@ export default function PurchaseInwards() {
                           next[idx] = { ...ln, diamond_weight_ct: parseFloat(e.target.value) || 0 };
                           setLines(next);
                         }}
-                        className="w-full bg-[#141414] border border-white/10 rounded px-2 py-1.5 text-sm text-white"
+                        className="w-full bg-surface border border-fg/10 rounded px-2 py-1.5 text-sm text-heading"
                       />
                     </div>
                     <div>
-                      <label className="block text-[11px] text-gray-400 mb-1">Purchase Value (₹)</label>
+                      <label className="block text-[11px] text-ink-400 mb-1">Purchase Value (₹)</label>
                       <input
                         type="number"
                         value={ln.purchase_value}
@@ -599,7 +599,7 @@ export default function PurchaseInwards() {
                           next[idx] = { ...ln, purchase_value: parseFloat(e.target.value) || 0 };
                           setLines(next);
                         }}
-                        className="w-full bg-[#141414] border border-white/10 rounded px-2 py-1.5 text-sm text-white"
+                        className="w-full bg-surface border border-fg/10 rounded px-2 py-1.5 text-sm text-heading"
                       />
                     </div>
                     <div className="flex items-center gap-1 justify-end">
@@ -612,13 +612,13 @@ export default function PurchaseInwards() {
                           next[idx] = { ...ln, huid: e.target.value.toUpperCase() };
                           setLines(next);
                         }}
-                        className="w-24 bg-[#141414] border border-white/10 rounded px-2 py-1.5 text-xs text-white font-mono"
+                        className="w-24 bg-surface border border-fg/10 rounded px-2 py-1.5 text-xs text-heading font-mono"
                       />
                       {lines.length > 1 && (
                         <button
                           type="button"
                           onClick={() => setLines((prev) => prev.filter((_, i) => i !== idx))}
-                          className="p-2 text-red-400 hover:bg-red-500/10 rounded"
+                          className="p-2 text-danger-400 hover:bg-danger-500/10 rounded"
                         >
                           <Trash2 className="w-4 h-4" />
                         </button>
@@ -629,11 +629,11 @@ export default function PurchaseInwards() {
               ))}
             </div>
 
-            <div className="flex justify-end gap-3 pt-4 border-t border-white/10">
+            <div className="flex justify-end gap-3 pt-4 border-t border-fg/10">
               <button
                 type="button"
                 onClick={() => setIsCreateOpen(false)}
-                className="px-4 py-2 text-gray-400 hover:text-white text-sm"
+                className="px-4 py-2 text-ink-400 hover:text-heading text-sm"
               >
                 Cancel
               </button>
@@ -641,7 +641,7 @@ export default function PurchaseInwards() {
                 type="button"
                 disabled={saving}
                 onClick={() => handleSubmit(false)}
-                className="px-4 py-2 bg-white/10 hover:bg-white/15 text-white font-semibold rounded-xl text-sm"
+                className="px-4 py-2 bg-fg/10 hover:bg-fg/15 text-heading font-semibold rounded-xl text-sm"
               >
                 Save Draft
               </button>
@@ -649,7 +649,7 @@ export default function PurchaseInwards() {
                 type="button"
                 disabled={saving}
                 onClick={() => handleSubmit(true)}
-                className="px-5 py-2 bg-yellow-500 hover:bg-yellow-400 text-black font-bold rounded-xl text-sm"
+                className="px-5 py-2 bg-gold-500 hover:bg-gold-400 text-on-accent font-bold rounded-xl text-sm"
               >
                 {saving ? 'Posting...' : 'Post Purchase Inward'}
               </button>

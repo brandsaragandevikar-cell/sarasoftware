@@ -95,29 +95,29 @@ export default function Dashboard() {
     {
       title: 'Active Products',
       value: stats.products,
-      icon: <Package className="w-6 h-6 text-indigo-400" />,
-      bg: 'bg-indigo-500/10',
-      border: 'border-indigo-500/20',
+      icon: <Package className="w-6 h-6 text-info-400" />,
+      bg: 'bg-info-500/10',
+      border: 'border-info-500/20',
       link: perms.canViewCatalog ? '/products' : undefined,
     },
     {
       title: perms.canViewRates ? 'Live Bullion Rates' : 'Categories',
       value: perms.canViewRates ? stats.rates : stats.categories,
       icon: perms.canViewRates ? (
-        <TrendingUp className="w-6 h-6 text-amber-400" />
+        <TrendingUp className="w-6 h-6 text-warning-400" />
       ) : (
         <Grid className="w-6 h-6 text-pink-400" />
       ),
-      bg: perms.canViewRates ? 'bg-amber-500/10' : 'bg-pink-500/10',
-      border: perms.canViewRates ? 'border-amber-500/20' : 'border-pink-500/20',
+      bg: perms.canViewRates ? 'bg-warning-500/10' : 'bg-pink-500/10',
+      border: perms.canViewRates ? 'border-warning-500/20' : 'border-pink-500/20',
       link: perms.canViewRates ? '/rates' : perms.canViewCatalog ? '/categories' : undefined,
     },
     {
       title: 'Store Branches',
       value: branches.length,
-      icon: <MapPin className="w-6 h-6 text-emerald-400" />,
-      bg: 'bg-emerald-500/10',
-      border: 'border-emerald-500/20',
+      icon: <MapPin className="w-6 h-6 text-success-400" />,
+      bg: 'bg-success-500/10',
+      border: 'border-success-500/20',
       link: perms.canViewBranches
         ? '/branches'
         : perms.canViewBilling
@@ -148,10 +148,10 @@ export default function Dashboard() {
     <div className="max-w-6xl mx-auto pb-8">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-8">
         <div>
-          <h2 className="text-[20px] font-semibold text-white mb-1">Role & Permission Overview</h2>
-          <p className="text-gray-400 text-sm">
-            Signed in as <span className="text-white font-semibold">{user?.name}</span> (
-            <span className="text-yellow-400 font-semibold">{perms.label}</span>)
+          <h2 className="text-[20px] font-semibold text-heading mb-1">Role & Permission Overview</h2>
+          <p className="text-ink-400 text-sm">
+            Signed in as <span className="text-heading font-semibold">{user?.name}</span> (
+            <span className="text-gold-400 font-semibold">{perms.label}</span>)
             {user?.mobile ? ` • ${formatIndianPhone(user.mobile)}` : ''}
           </p>
         </div>
@@ -160,7 +160,7 @@ export default function Dashboard() {
           {primaryQuickLink && (
             <Link
               to={primaryQuickLink.to}
-              className="flex items-center gap-2 px-4 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold rounded-xl transition"
+              className="flex items-center gap-2 px-4 py-2.5 bg-info-600 hover:bg-info-700 text-on-color text-sm font-semibold rounded-xl transition"
             >
               {primaryQuickLink.icon}
               <span>{primaryQuickLink.label}</span>
@@ -169,9 +169,9 @@ export default function Dashboard() {
           <button
             type="button"
             onClick={() => clearAuth()}
-            className="flex items-center gap-2 px-4 py-2.5 bg-white/5 hover:bg-white/10 border border-white/10 text-gray-200 text-sm font-semibold rounded-xl transition"
+            className="flex items-center gap-2 px-4 py-2.5 bg-fg/5 hover:bg-fg/10 border border-fg/10 text-ink-200 text-sm font-semibold rounded-xl transition"
           >
-            <LogOut className="w-4 h-4 text-yellow-400" />
+            <LogOut className="w-4 h-4 text-gold-400" />
             <span>Switch Role</span>
           </button>
         </div>
@@ -181,25 +181,25 @@ export default function Dashboard() {
         {statCards.map((stat, i) => (
           <div
             key={i}
-            className="bg-[#141414] border border-white/5 p-6 rounded-2xl relative overflow-hidden group hover:border-white/10 transition-colors"
+            className="bg-surface border border-fg/5 p-6 rounded-2xl relative overflow-hidden group hover:border-fg/10 transition-colors"
           >
             <div className={`w-12 h-12 rounded-xl ${stat.bg} ${stat.border} border flex items-center justify-center mb-6`}>
               {stat.icon}
             </div>
 
             <div>
-              <p className="text-sm font-medium text-gray-400 mb-1">{stat.title}</p>
+              <p className="text-sm font-medium text-ink-400 mb-1">{stat.title}</p>
               <div className="flex items-end space-x-3">
-                <h3 className="text-4xl font-bold text-white">{loading ? '-' : stat.value}</h3>
+                <h3 className="text-4xl font-bold text-heading">{loading ? '-' : stat.value}</h3>
               </div>
             </div>
 
             {stat.link && (
               <Link
                 to={stat.link}
-                className="absolute bottom-6 right-6 p-2 bg-white/5 hover:bg-white/10 rounded-lg transition-colors group-hover:translate-x-1 duration-200"
+                className="absolute bottom-6 right-6 p-2 bg-fg/5 hover:bg-fg/10 rounded-lg transition-colors group-hover:translate-x-1 duration-200"
               >
-                <ArrowRight className="w-5 h-5 text-gray-400" />
+                <ArrowRight className="w-5 h-5 text-ink-400" />
               </Link>
             )}
           </div>
@@ -207,19 +207,19 @@ export default function Dashboard() {
       </div>
 
       {/* Role Permissions & Access Matrix */}
-      <div className="bg-[#141414] border border-white/10 p-6 sm:p-8 rounded-2xl space-y-6">
-        <div className="flex flex-wrap items-center justify-between gap-4 pb-5 border-b border-white/5">
+      <div className="bg-surface border border-fg/10 p-6 sm:p-8 rounded-2xl space-y-6">
+        <div className="flex flex-wrap items-center justify-between gap-4 pb-5 border-b border-fg/5">
           <div>
             <div className="flex items-center gap-2.5">
               <span className={`px-3 py-1 rounded-full text-xs font-bold border ${perms.badgeClass}`}>
                 {perms.label}
               </span>
-              <span className="text-xs text-gray-400 font-mono">{perms.role}</span>
+              <span className="text-xs text-ink-400 font-mono">{perms.role}</span>
             </div>
-            <p className="text-sm text-gray-300 mt-2">{perms.scopeSummary}</p>
+            <p className="text-sm text-ink-300 mt-2">{perms.scopeSummary}</p>
           </div>
           {user?.assignedBranches && user.assignedBranches.length > 0 && (
-            <div className="px-3.5 py-2 rounded-xl bg-yellow-500/10 border border-yellow-500/20 text-xs text-yellow-300">
+            <div className="px-3.5 py-2 rounded-xl bg-gold-500/10 border border-gold-500/20 text-xs text-gold-300">
               Assigned Branch:{' '}
               <span className="font-bold">
                 {user.assignedBranches.map((b) => `${b.name} (${b.code})`).join(', ')}
@@ -229,30 +229,30 @@ export default function Dashboard() {
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-          <div className="bg-[#0a0a0a] border border-emerald-500/20 rounded-xl p-5">
-            <h3 className="text-sm font-bold text-emerald-400 uppercase tracking-wider mb-3 flex items-center gap-2">
+          <div className="bg-canvas border border-success-500/20 rounded-xl p-5">
+            <h3 className="text-sm font-bold text-success-400 uppercase tracking-wider mb-3 flex items-center gap-2">
               <CheckCircle2 className="w-4 h-4" /> Allowed Capabilities
             </h3>
-            <ul className="space-y-2.5 text-sm text-gray-200">
+            <ul className="space-y-2.5 text-sm text-ink-200">
               {perms.allowedCapabilities.map((item) => (
                 <li key={item} className="flex items-start gap-2">
-                  <span className="text-emerald-400 mt-0.5">•</span>
+                  <span className="text-success-400 mt-0.5">•</span>
                   <span>{item}</span>
                 </li>
               ))}
             </ul>
           </div>
 
-          <div className="bg-[#0a0a0a] border border-rose-500/20 rounded-xl p-5">
+          <div className="bg-canvas border border-rose-500/20 rounded-xl p-5">
             <h3 className="text-sm font-bold text-rose-400 uppercase tracking-wider mb-3 flex items-center gap-2">
               <Lock className="w-4 h-4" /> Restricted by RBAC
             </h3>
             {perms.restrictedCapabilities.length === 0 ? (
-              <p className="text-sm text-gray-400">
+              <p className="text-sm text-ink-400">
                 No module restrictions — Super Admin has full access across all branches and configuration.
               </p>
             ) : (
-              <ul className="space-y-2.5 text-sm text-gray-300">
+              <ul className="space-y-2.5 text-sm text-ink-300">
                 {perms.restrictedCapabilities.map((item) => (
                   <li key={item} className="flex items-start gap-2">
                     <span className="text-rose-400 mt-0.5">•</span>

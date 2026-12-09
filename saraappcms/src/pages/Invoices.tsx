@@ -1013,8 +1013,8 @@ export default function Invoices() {
         header: 'Invoice #',
         cell: ({ row }) => (
           <div>
-            <p className="font-mono font-bold text-yellow-400">{row.original.invoiceNumber}</p>
-            <p className="text-xs text-gray-400">
+            <p className="font-mono font-bold text-gold-400">{row.original.invoiceNumber}</p>
+            <p className="text-xs text-ink-400">
               {new Date(row.original.purchasedAt).toLocaleDateString('en-IN')}
             </p>
           </div>
@@ -1025,8 +1025,8 @@ export default function Invoices() {
         header: 'Customer',
         cell: ({ row }) => (
           <div>
-            <p className="font-bold text-white">{row.original.customer?.fullName || 'Customer'}</p>
-            <p className="text-xs text-gray-400 font-mono">{formatIndianPhone(row.original.customer?.phone)}</p>
+            <p className="font-bold text-heading">{row.original.customer?.fullName || 'Customer'}</p>
+            <p className="text-xs text-ink-400 font-mono">{formatIndianPhone(row.original.customer?.phone)}</p>
           </div>
         ),
       },
@@ -1034,8 +1034,8 @@ export default function Invoices() {
         id: 'branch',
         header: 'Branch',
         cell: ({ row }) => (
-          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-white/5 border border-white/10 text-xs text-gray-200">
-            <MapPin className="w-3 h-3 text-yellow-400" />
+          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-fg/5 border border-fg/10 text-xs text-ink-200">
+            <MapPin className="w-3 h-3 text-gold-400" />
             {row.original.branch.name} ({row.original.branch.code})
           </span>
         ),
@@ -1044,7 +1044,7 @@ export default function Invoices() {
         id: 'items',
         header: 'Items',
         cell: ({ row }) => (
-          <div className="text-xs text-gray-300">
+          <div className="text-xs text-ink-300">
             {row.original.items.map((it) => `${it.itemName} (${it.netWeightGm}g)`).join(', ')}
           </div>
         ),
@@ -1054,10 +1054,10 @@ export default function Invoices() {
         header: 'Bill Total',
         cell: ({ row }) => (
           <div>
-            <p className="font-bold text-emerald-400">
+            <p className="font-bold text-success-400">
               ₹{row.original.totalAmount.toLocaleString('en-IN')}
             </p>
-            <p className="text-xs text-gray-400">{row.original.totalGoldWeightGm} gm</p>
+            <p className="text-xs text-ink-400">{row.original.totalGoldWeightGm} gm</p>
           </div>
         ),
       },
@@ -1073,27 +1073,27 @@ export default function Invoices() {
               <div className="flex flex-wrap items-center gap-1.5">
                 <span
                   className={`px-2 py-0.5 rounded-full text-xs font-medium border ${inv.status === 'PENDING'
-                    ? 'bg-amber-500/15 text-amber-300 border-amber-500/30'
+                    ? 'bg-warning-500/15 text-warning-300 border-warning-500/30'
                     : inv.status === 'CANCELLED'
-                      ? 'bg-red-500/15 text-red-300 border-red-500/30'
-                      : 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20'
+                      ? 'bg-danger-500/15 text-danger-300 border-danger-500/30'
+                      : 'bg-success-500/10 text-success-400 border-success-500/20'
                     }`}
                 >
                   {inv.status}
                 </span>
                 {lastWa && (
-                  <span className="px-2 py-0.5 rounded-full text-[11px] font-mono bg-white/5 text-cyan-300 border border-white/10">
+                  <span className="px-2 py-0.5 rounded-full text-[11px] font-mono bg-fg/5 text-cyan-300 border border-fg/10">
                     WA: {lastWa.status}
                   </span>
                 )}
               </div>
               {(inv.preparedBy || inv.discountAppliedBy || inv.cashier) && (
-                <div className="text-[10px] text-gray-400 space-x-2">
+                <div className="text-[10px] text-ink-400 space-x-2">
                   {inv.preparedBy && <span>Prep: {inv.preparedBy.name}</span>}
                   {inv.discountAppliedBy && (
-                    <span className="text-amber-300">Disc: {inv.discountAppliedBy.name}</span>
+                    <span className="text-warning-300">Disc: {inv.discountAppliedBy.name}</span>
                   )}
-                  {inv.cashier && <span className="text-emerald-300">Final: {inv.cashier.name}</span>}
+                  {inv.cashier && <span className="text-success-300">Final: {inv.cashier.name}</span>}
                 </div>
               )}
               <div className="flex flex-wrap gap-1.5">
@@ -1102,21 +1102,21 @@ export default function Invoices() {
                     <button
                       type="button"
                       onClick={() => openPendingInvoiceModal(inv, 'EDIT_PENDING')}
-                      className="px-2 py-1 bg-indigo-500/20 hover:bg-indigo-500/30 rounded text-[11px] text-indigo-300 font-semibold"
+                      className="px-2 py-1 bg-info-500/20 hover:bg-info-500/30 rounded text-[11px] text-info-300 font-semibold"
                     >
                       Review / Edit
                     </button>
                     <button
                       type="button"
                       onClick={() => openPendingInvoiceModal(inv, 'FINALIZE_PENDING')}
-                      className="px-2 py-1 bg-yellow-500 hover:bg-yellow-400 rounded text-[11px] text-black font-bold"
+                      className="px-2 py-1 bg-gold-500 hover:bg-gold-400 rounded text-[11px] text-on-accent font-bold"
                     >
                       Collect Payment & Finalize
                     </button>
                     <button
                       type="button"
                       onClick={() => void handleCancelPending(inv)}
-                      className="px-2 py-1 bg-red-500/15 hover:bg-red-500/25 rounded text-[11px] text-red-300"
+                      className="px-2 py-1 bg-danger-500/15 hover:bg-danger-500/25 rounded text-[11px] text-danger-300"
                     >
                       Cancel
                     </button>
@@ -1127,7 +1127,7 @@ export default function Invoices() {
                     <button
                       type="button"
                       onClick={() => handlePrintPdf(inv)}
-                      className="px-2 py-1 bg-white/10 hover:bg-white/15 rounded text-[11px] text-white inline-flex items-center gap-1"
+                      className="px-2 py-1 bg-fg/10 hover:bg-fg/15 rounded text-[11px] text-heading inline-flex items-center gap-1"
                       title="Print or Reprint PDF"
                     >
                       <Printer className="w-3 h-3" /> {inv.printCount ? `Reprint (${inv.printCount})` : 'Print'}
@@ -1138,7 +1138,7 @@ export default function Invoices() {
                         setWaModalInvoice(inv);
                         setWaPhoneInput(inv.customer?.phone || '');
                       }}
-                      className="px-2 py-1 bg-emerald-600/20 hover:bg-emerald-600/30 rounded text-[11px] text-emerald-300 inline-flex items-center gap-1"
+                      className="px-2 py-1 bg-success-600/20 hover:bg-success-600/30 rounded text-[11px] text-success-300 inline-flex items-center gap-1"
                       title="Send Invoice on WhatsApp (SaraCRM)"
                     >
                       <MessageCircle className="w-3 h-3" /> WhatsApp
@@ -1147,7 +1147,7 @@ export default function Invoices() {
                       <button
                         type="button"
                         onClick={() => handleRetryWhatsApp(inv.id, lastWa.id)}
-                        className="px-2 py-1 bg-amber-500/20 hover:bg-amber-500/30 rounded text-[11px] text-amber-300 inline-flex items-center gap-1"
+                        className="px-2 py-1 bg-warning-500/20 hover:bg-warning-500/30 rounded text-[11px] text-warning-300 inline-flex items-center gap-1"
                       >
                         <RefreshCw className="w-3 h-3" /> Retry WA
                       </button>
@@ -1199,10 +1199,10 @@ export default function Invoices() {
     <div className="max-w-7xl mx-auto pb-8">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-8">
         <div>
-          <h2 className="text-[20px] font-semibold text-white mb-1 tracking-tight">
+          <h2 className="text-[20px] font-semibold text-heading mb-1 tracking-tight">
             Jewellery Purchases & Invoices
           </h2>
-          <p className="text-gray-400 text-sm">
+          <p className="text-ink-400 text-sm">
             {isSalesExec
               ? 'Special-Day Billing Mode: Prepare PENDING bills from Selling Counter Outwards (Cashier completes discount & payment).'
               : 'Record itemized showroom bills, review Sales Executive PENDING bills, and manage Cashier payments.'}
@@ -1233,7 +1233,7 @@ export default function Invoices() {
               ]);
               setIsModalOpen(true);
             }}
-            className="flex items-center space-x-2 px-4 py-2.5 bg-yellow-500 text-black font-bold rounded-xl hover:bg-yellow-400 transition text-sm shadow-lg shadow-yellow-500/20"
+            className="flex items-center space-x-2 px-4 py-2.5 bg-gold-500 text-on-accent font-bold rounded-xl hover:bg-gold-400 transition text-sm shadow-lg shadow-gold-500/20"
           >
             <Plus className="w-4 h-4" />
             <span>New Jewellery Bill</span>
@@ -1242,35 +1242,35 @@ export default function Invoices() {
       </div>
 
       {isSalesExec && !hasSpecialDayBilling && (
-        <div className="bg-amber-500/10 border border-amber-500/25 rounded-2xl p-4 mb-6 text-xs text-amber-200">
+        <div className="bg-warning-500/10 border border-warning-500/25 rounded-2xl p-4 mb-6 text-xs text-warning-200">
           Special-Day Billing permission is currently <strong>OFF</strong> for your account. Viewing only — invoice preparation requires Super Admin to enable <strong>SPECIAL_DAY_BILLING</strong> in Users &amp; Staff.
         </div>
       )}
 
       <SummaryCards
         cards={[
-          { label: 'Total Invoices', value: invoices.length, color: 'text-yellow-400' },
+          { label: 'Total Invoices', value: invoices.length, color: 'text-gold-400' },
           {
             label: 'Total Sales Value',
             value: `₹${invoices.reduce((s, i) => s + i.totalAmount, 0).toLocaleString('en-IN')}`,
-            color: 'text-emerald-400',
+            color: 'text-success-400',
           },
           {
             label: 'Total Collected',
             value: `₹${invoices.reduce((s, i) => s + i.amountPaid, 0).toLocaleString('en-IN')}`,
-            color: 'text-indigo-400',
+            color: 'text-info-400',
           },
           {
             label: 'Gold Weight Sold',
             value: `${Number(invoices.reduce((s, i) => s + i.totalGoldWeightGm, 0).toFixed(3))} gm`,
-            color: 'text-amber-300',
+            color: 'text-warning-300',
           },
         ]}
       />
 
       {billingQueue.length > 0 && (
-        <div className="bg-[#141414] border border-yellow-500/25 rounded-2xl p-5 mb-6 space-y-3">
-          <h3 className="text-sm font-bold uppercase text-yellow-400">
+        <div className="bg-surface border border-gold-500/25 rounded-2xl p-5 mb-6 space-y-3">
+          <h3 className="text-sm font-bold uppercase text-gold-400">
             Cashier Billing Queue — Selling Counter Outwards ({billingQueue.length})
           </h3>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
@@ -1287,19 +1287,19 @@ export default function Invoices() {
               return (
                 <div
                   key={q.id}
-                  className="bg-[#0a0a0a] border border-white/10 rounded-xl p-4 space-y-3"
+                  className="bg-canvas border border-fg/10 rounded-xl p-4 space-y-3"
                 >
                   <div className="flex items-start justify-between gap-2 text-xs">
                     <div>
-                      <div className="font-mono font-bold text-yellow-400">{q.voucher_number}</div>
-                      <div className="text-white font-semibold">
+                      <div className="font-mono font-bold text-gold-400">{q.voucher_number}</div>
+                      <div className="text-heading font-semibold">
                         {q.branch.code} • {q.counter.code} • {q.total_pieces} piece(s) ({q.total_net_weight_gm}g net)
                       </div>
-                      <div className="text-gray-400">
+                      <div className="text-ink-400">
                         {q.customer_name || 'Walk-in'} {q.customer_phone || ''}
                       </div>
                     </div>
-                    <span className="px-2 py-0.5 rounded bg-white/10 font-mono text-[10px] text-gray-200">
+                    <span className="px-2 py-0.5 rounded bg-fg/10 font-mono text-[10px] text-ink-200">
                       {q.status}
                     </span>
                   </div>
@@ -1313,7 +1313,7 @@ export default function Invoices() {
                       return (
                         <label
                           key={item.id}
-                          className="flex items-center justify-between gap-2 text-xs px-2.5 py-1.5 rounded-lg bg-[#141414] border border-white/5 cursor-pointer"
+                          className="flex items-center justify-between gap-2 text-xs px-2.5 py-1.5 rounded-lg bg-surface border border-fg/5 cursor-pointer"
                         >
                           <div className="flex items-center gap-2">
                             {canToggle && (
@@ -1321,18 +1321,18 @@ export default function Invoices() {
                                 type="checkbox"
                                 checked={isChecked}
                                 onChange={() => toggleQueueBarcode(q.id, item.barcode_snapshot)}
-                                className="accent-yellow-500"
+                                className="accent-gold-500"
                               />
                             )}
                             <span className="font-mono font-bold text-cyan-300">{item.barcode_snapshot}</span>
-                            <span className="text-gray-300">{item.piece.item_name}</span>
+                            <span className="text-ink-300">{item.piece.item_name}</span>
                           </div>
                           <span
                             className={`px-1.5 py-0.5 rounded font-mono text-[10px] ${item.item_status === 'WITH_CASHIER'
-                              ? 'bg-emerald-500/20 text-emerald-300'
+                              ? 'bg-success-500/20 text-success-300'
                               : item.item_status === 'AWAITING_CASHIER_RECEIPT'
-                                ? 'bg-amber-500/20 text-amber-300'
-                                : 'bg-white/10 text-gray-400'
+                                ? 'bg-warning-500/20 text-warning-300'
+                                : 'bg-fg/10 text-ink-400'
                               }`}
                           >
                             {item.item_status}
@@ -1351,7 +1351,7 @@ export default function Invoices() {
                         onChange={(e) =>
                           setQueueScanInput((prev) => ({ ...prev, [q.id]: e.target.value }))
                         }
-                        className="flex-1 bg-[#141414] border border-amber-500/30 rounded-lg px-2.5 py-1.5 text-xs text-white font-mono"
+                        className="flex-1 bg-surface border border-warning-500/30 rounded-lg px-2.5 py-1.5 text-xs text-heading font-mono"
                       />
                       <button
                         type="button"
@@ -1368,7 +1368,7 @@ export default function Invoices() {
                       <button
                         type="button"
                         onClick={() => handleQueueRequestReturn(q)}
-                        className="px-3 py-1.5 bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 font-semibold rounded-lg text-xs inline-flex items-center gap-1"
+                        className="px-3 py-1.5 bg-warning-500/15 hover:bg-warning-500/25 text-warning-300 font-semibold rounded-lg text-xs inline-flex items-center gap-1"
                       >
                         <RotateCcw className="w-3.5 h-3.5" /> Record Return
                       </button>
@@ -1381,7 +1381,7 @@ export default function Invoices() {
                           : confirmedItems.filter((i) => !i.piece.pending_invoice_id).length === 0
                       }
                       onClick={() => openBillingFromOutward(q)}
-                      className="px-3.5 py-1.5 bg-yellow-500 hover:bg-yellow-400 disabled:opacity-40 text-black font-bold rounded-lg text-xs shrink-0"
+                      className="px-3.5 py-1.5 bg-gold-500 hover:bg-gold-400 disabled:opacity-40 text-on-accent font-bold rounded-lg text-xs shrink-0"
                     >
                       {isSalesExec
                         ? 'Prepare Pending Bill'
@@ -1398,29 +1398,29 @@ export default function Invoices() {
       )}
 
       {pendingInvoices.length > 0 && (
-        <div className="bg-[#141414] border border-amber-500/25 rounded-2xl p-5 mb-6 space-y-3">
-          <h3 className="text-sm font-bold uppercase text-amber-300">
+        <div className="bg-surface border border-warning-500/25 rounded-2xl p-5 mb-6 space-y-3">
+          <h3 className="text-sm font-bold uppercase text-warning-300">
             Pending Special-Day Invoices ({pendingInvoices.length}) — Awaiting Cashier Payment & Finalization
           </h3>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
             {pendingInvoices.map((inv) => (
               <div
                 key={inv.id}
-                className="bg-[#0a0a0a] border border-white/10 rounded-xl p-4 space-y-2 text-xs"
+                className="bg-canvas border border-fg/10 rounded-xl p-4 space-y-2 text-xs"
               >
                 <div className="flex items-start justify-between gap-2">
                   <div>
-                    <div className="font-mono font-bold text-amber-300">{inv.invoiceNumber}</div>
-                    <div className="text-white font-semibold">
+                    <div className="font-mono font-bold text-warning-300">{inv.invoiceNumber}</div>
+                    <div className="text-heading font-semibold">
                       {inv.customer?.fullName || 'Patron'} • {inv.customer?.phone}
                     </div>
-                    <div className="text-gray-400">
+                    <div className="text-ink-400">
                       Prepared by: {inv.preparedBy?.name || inv.salesExecutive?.name || 'Sales Exec'} • ₹
                       {inv.totalAmount.toLocaleString('en-IN')}
                       {inv.discountAppliedBy && ` (Disc approved by ${inv.discountAppliedBy.name})`}
                     </div>
                   </div>
-                  <span className="px-2 py-0.5 rounded bg-amber-500/15 text-amber-300 font-mono text-[10px]">
+                  <span className="px-2 py-0.5 rounded bg-warning-500/15 text-warning-300 font-mono text-[10px]">
                     PENDING
                   </span>
                 </div>
@@ -1429,21 +1429,21 @@ export default function Invoices() {
                     <button
                       type="button"
                       onClick={() => openPendingInvoiceModal(inv, 'EDIT_PENDING')}
-                      className="px-3 py-1.5 bg-indigo-500/20 hover:bg-indigo-500/30 text-indigo-300 font-semibold rounded-lg"
+                      className="px-3 py-1.5 bg-info-500/20 hover:bg-info-500/30 text-info-300 font-semibold rounded-lg"
                     >
                       Review / Edit &amp; Discount
                     </button>
                     <button
                       type="button"
                       onClick={() => openPendingInvoiceModal(inv, 'FINALIZE_PENDING')}
-                      className="px-3 py-1.5 bg-yellow-500 hover:bg-yellow-400 text-black font-bold rounded-lg"
+                      className="px-3 py-1.5 bg-gold-500 hover:bg-gold-400 text-on-accent font-bold rounded-lg"
                     >
                       Collect Payment &amp; Finalize
                     </button>
                     <button
                       type="button"
                       onClick={() => void handleCancelPending(inv)}
-                      className="px-3 py-1.5 bg-red-500/15 hover:bg-red-500/25 text-red-300 font-semibold rounded-lg"
+                      className="px-3 py-1.5 bg-danger-500/15 hover:bg-danger-500/25 text-danger-300 font-semibold rounded-lg"
                     >
                       Cancel
                     </button>
@@ -1460,7 +1460,7 @@ export default function Invoices() {
           <select
             value={branchFilter}
             onChange={(e) => setBranchFilter(e.target.value)}
-            className="bg-[#141414] border border-white/10 rounded-xl px-4 py-2 text-sm text-gray-200 outline-none focus:border-yellow-500"
+            className="bg-surface border border-fg/10 rounded-xl px-4 py-2 text-sm text-ink-200 outline-none focus:border-gold-500"
           >
             <option value="">{isGlobal ? 'All Branches' : 'All My Assigned Branches'}</option>
             {branches.map((b) => (
@@ -1473,7 +1473,7 @@ export default function Invoices() {
       )}
 
       {error && (
-        <div className="bg-red-500/10 border border-red-500/20 p-4 rounded-xl mb-6 flex items-center gap-3 text-red-400">
+        <div className="bg-danger-500/10 border border-danger-500/20 p-4 rounded-xl mb-6 flex items-center gap-3 text-danger-400">
           <AlertCircle className="w-5 h-5" />
           <p className="text-sm">{error}</p>
         </div>
@@ -1481,7 +1481,7 @@ export default function Invoices() {
 
       {loading ? (
         <div className="flex justify-center py-20">
-          <Loader2 className="w-8 h-8 text-yellow-500 animate-spin" />
+          <Loader2 className="w-8 h-8 text-gold-500 animate-spin" />
         </div>
       ) : (
         <DataTable data={invoices} columns={columns} tableName="Jewellery_Invoices" />
@@ -1489,11 +1489,11 @@ export default function Invoices() {
 
       {/* Create Invoice Modal */}
       {isModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm">
-          <div className="bg-[#141414] border border-white/10 rounded-2xl w-full max-w-3xl overflow-hidden shadow-2xl max-h-[92vh] flex flex-col">
-            <div className="flex justify-between items-center p-6 border-b border-white/5 bg-[#1a1a1a]">
-              <h3 className="text-lg font-bold text-white flex items-center gap-2">
-                <Receipt className="w-5 h-5 text-yellow-400" />
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-scrim/80 backdrop-blur-sm">
+          <div className="bg-surface border border-fg/10 rounded-2xl w-full max-w-3xl overflow-hidden shadow-2xl max-h-[92vh] flex flex-col">
+            <div className="flex justify-between items-center p-6 border-b border-fg/5 bg-surface-2">
+              <h3 className="text-lg font-bold text-heading flex items-center gap-2">
+                <Receipt className="w-5 h-5 text-gold-400" />
                 <span>
                   {isSalesExec
                     ? 'Prepare Special-Day Pending Invoice'
@@ -1504,7 +1504,7 @@ export default function Invoices() {
                         : 'Create Itemized Jewellery Invoice'}
                 </span>
               </h3>
-              <button onClick={() => setIsModalOpen(false)} className="text-gray-400 hover:text-white text-2xl">
+              <button onClick={() => setIsModalOpen(false)} className="text-ink-400 hover:text-heading text-2xl">
                 &times;
               </button>
             </div>
@@ -1513,7 +1513,7 @@ export default function Invoices() {
               {/* Customer & Branch */}
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                 <div>
-                  <label className="block text-xs font-bold text-gray-400 uppercase mb-1">
+                  <label className="block text-xs font-bold text-ink-400 uppercase mb-1">
                     Customer Mobile *
                   </label>
                   <div className="flex gap-2">
@@ -1526,12 +1526,12 @@ export default function Invoices() {
                         setCustomerId(undefined);
                       }}
                       placeholder="+91 98980 45120"
-                      className="w-full bg-[#0a0a0a] border border-white/10 rounded-lg px-3 py-2 text-white text-sm"
+                      className="w-full bg-canvas border border-fg/10 rounded-lg px-3 py-2 text-heading text-sm"
                     />
                     <button
                       type="button"
                       onClick={handleLookupPhone}
-                      className="px-3 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-xs font-bold"
+                      className="px-3 bg-info-600 hover:bg-info-700 text-on-color rounded-lg text-xs font-bold"
                       title="Lookup existing customer"
                     >
                       <Search className="w-4 h-4" />
@@ -1539,7 +1539,7 @@ export default function Invoices() {
                   </div>
                 </div>
                 <div>
-                  <label className="block text-xs font-bold text-gray-400 uppercase mb-1">
+                  <label className="block text-xs font-bold text-ink-400 uppercase mb-1">
                     Customer Name
                   </label>
                   <input
@@ -1547,18 +1547,18 @@ export default function Invoices() {
                     value={customerName}
                     onChange={(e) => setCustomerName(e.target.value)}
                     placeholder="Walk-in Patron"
-                    className="w-full bg-[#0a0a0a] border border-white/10 rounded-lg px-3 py-2 text-white text-sm"
+                    className="w-full bg-canvas border border-fg/10 rounded-lg px-3 py-2 text-heading text-sm"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-bold text-gray-400 uppercase mb-1">
+                  <label className="block text-xs font-bold text-ink-400 uppercase mb-1">
                     Showroom Branch *
                   </label>
                   <select
                     required
                     value={effectiveBranchId}
                     onChange={(e) => setSelectedBranchId(e.target.value)}
-                    className="w-full bg-[#0a0a0a] border border-white/10 rounded-lg px-3 py-2 text-white text-sm"
+                    className="w-full bg-canvas border border-fg/10 rounded-lg px-3 py-2 text-heading text-sm"
                   >
                     {branches.map((b) => (
                       <option key={b.id} value={b.id}>
@@ -1570,7 +1570,7 @@ export default function Invoices() {
               </div>
 
               {lookupStatus && (
-                <div className="text-xs text-emerald-400 bg-emerald-500/10 border border-emerald-500/20 px-3 py-2 rounded-lg flex items-center gap-2">
+                <div className="text-xs text-success-400 bg-success-500/10 border border-success-500/20 px-3 py-2 rounded-lg flex items-center gap-2">
                   <CheckCircle2 className="w-4 h-4" />
                   <span>{lookupStatus}</span>
                 </div>
@@ -1579,7 +1579,7 @@ export default function Invoices() {
               {/* Items */}
               <div className="space-y-3">
                 <div className="flex items-center justify-between">
-                  <h4 className="text-xs font-bold text-yellow-400 uppercase">Jewellery Items</h4>
+                  <h4 className="text-xs font-bold text-gold-400 uppercase">Jewellery Items</h4>
                   <button
                     type="button"
                     onClick={() =>
@@ -1599,17 +1599,17 @@ export default function Invoices() {
                         },
                       ])
                     }
-                    className="text-xs text-indigo-400 hover:text-indigo-300 font-semibold"
+                    className="text-xs text-info-400 hover:text-info-300 font-semibold"
                   >
                     + Add Another Item
                   </button>
                 </div>
 
                 {items.map((it, idx) => (
-                  <div key={idx} className="bg-[#0a0a0a] border border-white/10 rounded-xl p-4 space-y-3">
+                  <div key={idx} className="bg-canvas border border-fg/10 rounded-xl p-4 space-y-3">
                     <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
                       <div className="sm:col-span-2">
-                        <label className="block text-[11px] text-gray-400 mb-1">Item Name *</label>
+                        <label className="block text-[11px] text-ink-400 mb-1">Item Name *</label>
                         <input
                           type="text"
                           required
@@ -1619,11 +1619,11 @@ export default function Invoices() {
                             next[idx] = { ...it, item_name: e.target.value };
                             setItems(next);
                           }}
-                          className="w-full bg-[#141414] border border-white/10 rounded px-3 py-1.5 text-white text-sm"
+                          className="w-full bg-surface border border-fg/10 rounded px-3 py-1.5 text-heading text-sm"
                         />
                       </div>
                       <div>
-                        <label className="block text-[11px] text-gray-400 mb-1">Material</label>
+                        <label className="block text-[11px] text-ink-400 mb-1">Material</label>
                         <select
                           value={it.material}
                           onChange={(e) => {
@@ -1636,7 +1636,7 @@ export default function Invoices() {
                             };
                             setItems(next);
                           }}
-                          className="w-full bg-[#141414] border border-white/10 rounded px-3 py-1.5 text-white text-sm"
+                          className="w-full bg-surface border border-fg/10 rounded px-3 py-1.5 text-heading text-sm"
                         >
                           <option value="GOLD">GOLD</option>
                           <option value="DIAMOND">DIAMOND</option>
@@ -1645,7 +1645,7 @@ export default function Invoices() {
                         </select>
                       </div>
                       <div>
-                        <label className="block text-[11px] text-gray-400 mb-1">Purity</label>
+                        <label className="block text-[11px] text-ink-400 mb-1">Purity</label>
                         <input
                           type="text"
                           value={it.purity}
@@ -1659,14 +1659,14 @@ export default function Invoices() {
                             };
                             setItems(next);
                           }}
-                          className="w-full bg-[#141414] border border-white/10 rounded px-3 py-1.5 text-white text-sm"
+                          className="w-full bg-surface border border-fg/10 rounded px-3 py-1.5 text-heading text-sm"
                         />
                       </div>
                     </div>
 
                     <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 items-end">
                       <div>
-                        <label className="block text-[11px] text-gray-400 mb-1">Net Wt (gm)</label>
+                        <label className="block text-[11px] text-ink-400 mb-1">Net Wt (gm)</label>
                         <input
                           type="number"
                           step="0.01"
@@ -1677,11 +1677,11 @@ export default function Invoices() {
                             next[idx] = { ...it, net_weight_gm: parseFloat(e.target.value) || 0 };
                             setItems(next);
                           }}
-                          className="w-full bg-[#141414] border border-white/10 rounded px-3 py-1.5 text-white text-sm"
+                          className="w-full bg-surface border border-fg/10 rounded px-3 py-1.5 text-heading text-sm"
                         />
                       </div>
                       <div>
-                        <label className="block text-[11px] text-gray-400 mb-1">
+                        <label className="block text-[11px] text-ink-400 mb-1">
                           Rate/gm (₹) {!canOverrideRate ? '• Locked' : ''}
                         </label>
                         <input
@@ -1694,11 +1694,11 @@ export default function Invoices() {
                             next[idx] = { ...it, rate_per_gm: parseFloat(e.target.value) || 0 };
                             setItems(next);
                           }}
-                          className="w-full bg-[#141414] border border-white/10 rounded px-3 py-1.5 text-white disabled:opacity-60 text-sm"
+                          className="w-full bg-surface border border-fg/10 rounded px-3 py-1.5 text-heading disabled:opacity-60 text-sm"
                         />
                       </div>
                       <div>
-                        <label className="block text-[11px] text-gray-400 mb-1">Making %</label>
+                        <label className="block text-[11px] text-ink-400 mb-1">Making %</label>
                         <input
                           type="number"
                           step="0.5"
@@ -1709,12 +1709,12 @@ export default function Invoices() {
                             next[idx] = { ...it, making_charge_percent: parseFloat(e.target.value) || 0 };
                             setItems(next);
                           }}
-                          className="w-full bg-[#141414] border border-white/10 rounded px-3 py-1.5 text-white text-sm"
+                          className="w-full bg-surface border border-fg/10 rounded px-3 py-1.5 text-heading text-sm"
                         />
                       </div>
                       {!isSalesExec && (
                         <div>
-                          <label className="block text-[11px] text-gray-400 mb-1">Discount (₹)</label>
+                          <label className="block text-[11px] text-ink-400 mb-1">Discount (₹)</label>
                           <input
                             type="number"
                             min="0"
@@ -1725,7 +1725,7 @@ export default function Invoices() {
                               next[idx] = { ...it, discount_amount: parseFloat(e.target.value) || 0 };
                               setItems(next);
                             }}
-                            className="w-full bg-[#141414] border border-white/10 rounded px-3 py-1.5 text-white disabled:opacity-40 text-sm"
+                            className="w-full bg-surface border border-fg/10 rounded px-3 py-1.5 text-heading disabled:opacity-40 text-sm"
                           />
                         </div>
                       )}
@@ -1734,7 +1734,7 @@ export default function Invoices() {
                           <button
                             type="button"
                             onClick={() => setItems((prev) => prev.filter((_, i) => i !== idx))}
-                            className="p-2 text-red-400 hover:bg-red-500/10 rounded"
+                            className="p-2 text-danger-400 hover:bg-danger-500/10 rounded"
                           >
                             <Trash2 className="w-4 h-4" />
                           </button>
@@ -1747,10 +1747,10 @@ export default function Invoices() {
 
               {/* Cashier/Manager Discount & Scheme + Payment */}
               {!isSalesExec ? (
-                <div className="space-y-4 pt-2 border-t border-white/5">
+                <div className="space-y-4 pt-2 border-t border-fg/5">
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                     <div>
-                      <label className="block text-xs font-bold text-gray-400 uppercase mb-1">
+                      <label className="block text-xs font-bold text-ink-400 uppercase mb-1">
                         Overall Discount % {!isManagerOrAbove && `(Cashier Max ${cashierMaxDiscountPct}%)`}
                       </label>
                       <input
@@ -1761,17 +1761,17 @@ export default function Invoices() {
                         value={discountPercentInput}
                         onChange={(e) => setDiscountPercentInput(e.target.value)}
                         placeholder="Optional % override"
-                        className="w-full bg-[#0a0a0a] border border-white/10 rounded-lg px-3 py-2 text-white text-sm"
+                        className="w-full bg-canvas border border-fg/10 rounded-lg px-3 py-2 text-heading text-sm"
                       />
                       {!isManagerOrAbove &&
                         estimatedSummary.effectivePct > cashierMaxDiscountPct + 0.001 && (
-                          <p className="text-[11px] text-amber-300 mt-1">
+                          <p className="text-[11px] text-warning-300 mt-1">
                             {estimatedSummary.effectivePct}% exceeds Cashier limit ({cashierMaxDiscountPct}%). Only a Manager can apply higher discount.
                           </p>
                         )}
                     </div>
                     <div>
-                      <label className="block text-xs font-bold text-gray-400 uppercase mb-1">
+                      <label className="block text-xs font-bold text-ink-400 uppercase mb-1">
                         Gold SIP Scheme ID (Optional)
                       </label>
                       <input
@@ -1779,31 +1779,31 @@ export default function Invoices() {
                         value={schemeIdInput}
                         onChange={(e) => setSchemeIdInput(e.target.value)}
                         placeholder="Optional matured scheme UUID"
-                        className="w-full bg-[#0a0a0a] border border-white/10 rounded-lg px-3 py-2 text-white text-sm"
+                        className="w-full bg-canvas border border-fg/10 rounded-lg px-3 py-2 text-heading text-sm"
                       />
                     </div>
-                    <div className="bg-[#0a0a0a] border border-yellow-500/30 rounded-lg px-4 py-2 flex flex-col justify-center">
-                      <span className="text-[11px] text-gray-400 uppercase">
+                    <div className="bg-canvas border border-gold-500/30 rounded-lg px-4 py-2 flex flex-col justify-center">
+                      <span className="text-[11px] text-ink-400 uppercase">
                         Estimated Total (Disc {estimatedSummary.effectivePct}% + {estimatedSummary.gstRate}% GST)
                       </span>
-                      <span className="text-lg font-extrabold text-yellow-400">
+                      <span className="text-lg font-extrabold text-gold-400">
                         ₹{estimatedSummary.estimatedTotal.toLocaleString('en-IN')}
                       </span>
                     </div>
                   </div>
 
                   {modalMode !== 'EDIT_PENDING' && (
-                    <div className="space-y-3 bg-[#0a0a0a] border border-white/10 rounded-xl p-4">
+                    <div className="space-y-3 bg-canvas border border-fg/10 rounded-xl p-4">
                       <div className="flex items-center justify-between">
-                        <span className="text-xs font-bold text-gray-300 uppercase">
+                        <span className="text-xs font-bold text-ink-300 uppercase">
                           Payment Collection
                         </span>
-                        <label className="inline-flex items-center gap-2 text-xs text-yellow-300 cursor-pointer">
+                        <label className="inline-flex items-center gap-2 text-xs text-gold-300 cursor-pointer">
                           <input
                             type="checkbox"
                             checked={useSplitPayments}
                             onChange={(e) => setUseSplitPayments(e.target.checked)}
-                            className="accent-yellow-500"
+                            className="accent-gold-500"
                           />
                           <span>Split / Mixed Payment (Cash + Card / UPI)</span>
                         </label>
@@ -1812,13 +1812,13 @@ export default function Invoices() {
                       {!useSplitPayments ? (
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                           <div>
-                            <label className="block text-xs font-bold text-gray-400 uppercase mb-1">
+                            <label className="block text-xs font-bold text-ink-400 uppercase mb-1">
                               Payment Mode
                             </label>
                             <select
                               value={paymentMode}
                               onChange={(e) => setPaymentMode(e.target.value as typeof paymentMode)}
-                              className="w-full bg-[#141414] border border-white/10 rounded-lg px-3 py-2 text-white text-sm"
+                              className="w-full bg-surface border border-fg/10 rounded-lg px-3 py-2 text-heading text-sm"
                             >
                               <option value="UPI">UPI</option>
                               <option value="CASH">Cash</option>
@@ -1827,7 +1827,7 @@ export default function Invoices() {
                             </select>
                           </div>
                           <div>
-                            <label className="block text-xs font-bold text-gray-400 uppercase mb-1">
+                            <label className="block text-xs font-bold text-ink-400 uppercase mb-1">
                               Txn Ref (Optional)
                             </label>
                             <input
@@ -1835,7 +1835,7 @@ export default function Invoices() {
                               value={txnRef}
                               onChange={(e) => setTxnRef(e.target.value)}
                               placeholder="UPI/Card ref"
-                              className="w-full bg-[#141414] border border-white/10 rounded-lg px-3 py-2 text-white text-sm"
+                              className="w-full bg-surface border border-fg/10 rounded-lg px-3 py-2 text-heading text-sm"
                             />
                           </div>
                         </div>
@@ -1853,7 +1853,7 @@ export default function Invoices() {
                                   };
                                   setPaymentSplits(next);
                                 }}
-                                className="col-span-4 bg-[#141414] border border-white/10 rounded-lg px-2.5 py-2 text-white text-xs"
+                                className="col-span-4 bg-surface border border-fg/10 rounded-lg px-2.5 py-2 text-heading text-xs"
                               >
                                 <option value="CASH">Cash</option>
                                 <option value="UPI">UPI</option>
@@ -1870,7 +1870,7 @@ export default function Invoices() {
                                   next[sIdx] = { ...sp, amount: e.target.value };
                                   setPaymentSplits(next);
                                 }}
-                                className="col-span-3 bg-[#141414] border border-white/10 rounded-lg px-2.5 py-2 text-white text-xs"
+                                className="col-span-3 bg-surface border border-fg/10 rounded-lg px-2.5 py-2 text-heading text-xs"
                               />
                               <input
                                 type="text"
@@ -1881,7 +1881,7 @@ export default function Invoices() {
                                   next[sIdx] = { ...sp, transaction_reference: e.target.value };
                                   setPaymentSplits(next);
                                 }}
-                                className="col-span-4 bg-[#141414] border border-white/10 rounded-lg px-2.5 py-2 text-white text-xs"
+                                className="col-span-4 bg-surface border border-fg/10 rounded-lg px-2.5 py-2 text-heading text-xs"
                               />
                               <button
                                 type="button"
@@ -1890,7 +1890,7 @@ export default function Invoices() {
                                     prev.length > 1 ? prev.filter((_, i) => i !== sIdx) : prev,
                                   )
                                 }
-                                className="col-span-1 text-red-400 hover:text-red-300 text-xs font-bold"
+                                className="col-span-1 text-danger-400 hover:text-danger-300 text-xs font-bold"
                               >
                                 ×
                               </button>
@@ -1905,11 +1905,11 @@ export default function Invoices() {
                                   { payment_mode: 'CARD', amount: '', transaction_reference: '' },
                                 ])
                               }
-                              className="text-indigo-400 hover:text-indigo-300 font-semibold"
+                              className="text-info-400 hover:text-info-300 font-semibold"
                             >
                               + Add Payment Split
                             </button>
-                            <span className="text-gray-300 font-mono">
+                            <span className="text-ink-300 font-mono">
                               Split Sum: ₹
                               {paymentSplits
                                 .reduce((sum, s) => sum + (parseFloat(s.amount) || 0), 0)
@@ -1923,28 +1923,28 @@ export default function Invoices() {
                   )}
                 </div>
               ) : (
-                <div className="bg-amber-500/10 border border-amber-500/25 rounded-lg p-3 flex items-center justify-between text-xs text-amber-200">
+                <div className="bg-warning-500/10 border border-warning-500/25 rounded-lg p-3 flex items-center justify-between text-xs text-warning-200">
                   <span>
                     Saved as <strong>PENDING</strong> — Discounts, Gold SIP redemption &amp; payment collection are locked for Cashier.
                   </span>
-                  <span className="text-sm font-extrabold text-yellow-400">
+                  <span className="text-sm font-extrabold text-gold-400">
                     ₹{estimatedSummary.estimatedTotal.toLocaleString('en-IN')}
                   </span>
                 </div>
               )}
 
-              <div className="flex justify-end gap-3 pt-4 border-t border-white/5">
+              <div className="flex justify-end gap-3 pt-4 border-t border-fg/5">
                 <button
                   type="button"
                   onClick={() => setIsModalOpen(false)}
-                  className="px-4 py-2 text-gray-400 hover:text-white text-sm"
+                  className="px-4 py-2 text-ink-400 hover:text-heading text-sm"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={saving}
-                  className="px-5 py-2 bg-yellow-500 text-black font-bold rounded-lg hover:bg-yellow-400 text-sm"
+                  className="px-5 py-2 bg-gold-500 text-on-accent font-bold rounded-lg hover:bg-gold-400 text-sm"
                 >
                   {saving
                     ? 'Processing...'
@@ -1963,20 +1963,20 @@ export default function Invoices() {
       )}
       {/* WhatsApp Send Modal (SaraCRM) */}
       {waModalInvoice && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-scrim/80 backdrop-blur-sm">
           <form
             onSubmit={handleSendWhatsApp}
-            className="bg-[#141414] border border-white/10 rounded-2xl w-full max-w-md p-6 space-y-4"
+            className="bg-surface border border-fg/10 rounded-2xl w-full max-w-md p-6 space-y-4"
           >
-            <h3 className="text-lg font-bold text-white flex items-center gap-2">
-              <MessageCircle className="w-5 h-5 text-emerald-400" />
+            <h3 className="text-lg font-bold text-heading flex items-center gap-2">
+              <MessageCircle className="w-5 h-5 text-success-400" />
               <span>Send {waModalInvoice.invoiceNumber} on WhatsApp</span>
             </h3>
-            <p className="text-xs text-gray-400">
+            <p className="text-xs text-ink-400">
               Only send when requested by the customer. Delivered via SaraCRM WhatsApp API with invoice PDF attached.
             </p>
             <div>
-              <label className="block text-xs font-bold text-gray-400 uppercase mb-1">
+              <label className="block text-xs font-bold text-ink-400 uppercase mb-1">
                 Confirmed Customer WhatsApp Number *
               </label>
               <input
@@ -1985,21 +1985,21 @@ export default function Invoices() {
                 value={waPhoneInput}
                 onChange={(e) => setWaPhoneInput(e.target.value)}
                 placeholder="+91 98980 45120"
-                className="w-full bg-[#0a0a0a] border border-white/10 rounded-lg px-3 py-2 text-white text-sm"
+                className="w-full bg-canvas border border-fg/10 rounded-lg px-3 py-2 text-heading text-sm"
               />
             </div>
             <div className="flex justify-end gap-2 pt-2">
               <button
                 type="button"
                 onClick={() => setWaModalInvoice(null)}
-                className="px-4 py-2 text-gray-400 hover:text-white text-sm"
+                className="px-4 py-2 text-ink-400 hover:text-heading text-sm"
               >
                 Cancel
               </button>
               <button
                 type="submit"
                 disabled={waSending}
-                className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl text-sm"
+                className="px-4 py-2 bg-success-600 hover:bg-success-700 text-on-color font-bold rounded-xl text-sm"
               >
                 {waSending ? 'Sending...' : 'Send Invoice PDF'}
               </button>

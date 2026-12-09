@@ -100,17 +100,17 @@ const ROLE_LABELS: Record<string, string> = {
 };
 
 const ROLE_BADGE_CLASSES: Record<string, string> = {
-  SUPER_ADMIN: 'bg-amber-500/15 text-amber-300 border-amber-500/30',
+  SUPER_ADMIN: 'bg-warning-500/15 text-warning-300 border-warning-500/30',
   ADMIN: 'bg-rose-500/15 text-rose-300 border-rose-500/30',
   SUPERVISOR: 'bg-fuchsia-500/15 text-fuchsia-300 border-fuchsia-500/30',
   MANAGER: 'bg-purple-500/15 text-purple-300 border-purple-500/30',
-  PURCHASE_OPERATOR: 'bg-amber-500/15 text-amber-200 border-amber-500/30',
-  BARCODE_OPERATOR: 'bg-sky-500/15 text-sky-300 border-sky-500/30',
-  SALES_EXECUTIVE: 'bg-indigo-500/15 text-indigo-300 border-indigo-500/30',
-  CASHIER: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30',
+  PURCHASE_OPERATOR: 'bg-warning-500/15 text-warning-200 border-warning-500/30',
+  BARCODE_OPERATOR: 'bg-info-500/15 text-info-300 border-info-500/30',
+  SALES_EXECUTIVE: 'bg-info-500/15 text-info-300 border-info-500/30',
+  CASHIER: 'bg-success-500/15 text-success-300 border-success-500/30',
   PRODUCT_MANAGER: 'bg-cyan-500/15 text-cyan-300 border-cyan-500/30',
   PRICE_MANAGER: 'bg-teal-500/15 text-teal-300 border-teal-500/30',
-  VIEWER: 'bg-gray-500/15 text-gray-300 border-gray-500/30',
+  VIEWER: 'bg-ink-500/15 text-ink-300 border-ink-500/30',
 };
 
 export default function Users() {
@@ -514,9 +514,9 @@ export default function Users() {
         header: 'Person',
         cell: ({ row }) => (
           <div>
-            <p className="font-bold text-white">{row.original.name}</p>
-            {row.original.email && <p className="text-xs text-gray-400">{row.original.email}</p>}
-            <p className="text-xs text-yellow-400 font-mono mt-0.5">
+            <p className="font-bold text-heading">{row.original.name}</p>
+            {row.original.email && <p className="text-xs text-ink-400">{row.original.email}</p>}
+            <p className="text-xs text-gold-400 font-mono mt-0.5">
               {row.original.employeeCode || 'STAFF'}
             </p>
           </div>
@@ -526,7 +526,7 @@ export default function Users() {
         accessorKey: 'mobile',
         header: 'Mobile',
         cell: ({ row }) => (
-          <span className="text-gray-300 font-mono text-sm">
+          <span className="text-ink-300 font-mono text-sm">
             {formatIndianPhone(row.original.mobile)}
           </span>
         ),
@@ -536,7 +536,7 @@ export default function Users() {
         header: 'Role',
         cell: ({ row }) => {
           const badgeClass =
-            ROLE_BADGE_CLASSES[row.original.role] || 'bg-white/10 text-gray-300 border-white/20';
+            ROLE_BADGE_CLASSES[row.original.role] || 'bg-fg/10 text-ink-300 border-fg/20';
           return (
             <span className={`inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold border ${badgeClass}`}>
               {ROLE_LABELS[row.original.role] || row.original.role}
@@ -556,10 +556,10 @@ export default function Users() {
                 {prevList.map((b) => (
                   <span
                     key={b.assignmentId}
-                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-red-500/5 border border-red-500/20 text-xs text-gray-400"
+                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-danger-500/5 border border-danger-500/20 text-xs text-ink-400"
                     title="Previous branch before leaving"
                   >
-                    <MapPin className="w-3 h-3 text-gray-500" />
+                    <MapPin className="w-3 h-3 text-ink-500" />
                     <span>Last: {b.code}</span>
                   </span>
                 ))}
@@ -568,7 +568,7 @@ export default function Users() {
           }
           if (!list || list.length === 0) {
             return (
-              <span className="text-xs text-gray-500 italic">
+              <span className="text-xs text-ink-500 italic">
                 {row.original.role === 'SUPER_ADMIN' || row.original.role === 'ADMIN'
                   ? 'All Network Branches'
                   : 'Unassigned'}
@@ -580,11 +580,11 @@ export default function Users() {
               {list.map((b) => (
                 <span
                   key={b.assignmentId}
-                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-white/5 border border-white/10 text-xs text-gray-200"
+                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-fg/5 border border-fg/10 text-xs text-ink-200"
                 >
-                  <MapPin className="w-3 h-3 text-yellow-400" />
+                  <MapPin className="w-3 h-3 text-gold-400" />
                   <span>{b.code}</span>
-                  {b.isPrimary && <span className="text-[10px] text-emerald-400">(Primary)</span>}
+                  {b.isPrimary && <span className="text-[10px] text-success-400">(Primary)</span>}
                 </span>
               ))}
             </div>
@@ -597,8 +597,8 @@ export default function Users() {
         cell: ({ row }) => (
           <span
             className={`inline-flex items-center px-2.5 py-1 rounded-full text-xs font-medium border ${row.original.status === 'ACTIVE'
-                ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20'
-                : 'bg-red-500/10 text-red-400 border-red-500/20'
+                ? 'bg-success-500/10 text-success-400 border-success-500/20'
+                : 'bg-danger-500/10 text-danger-400 border-danger-500/20'
               }`}
           >
             {row.original.status === 'ACTIVE' ? 'ACTIVE' : 'STOPPED / LEFT'}
@@ -610,7 +610,7 @@ export default function Users() {
         header: 'Special-Day Billing',
         cell: ({ row }) => {
           if (row.original.role !== 'SALES_EXECUTIVE') {
-            return <span className="text-xs text-gray-600">—</span>;
+            return <span className="text-xs text-ink-600">—</span>;
           }
           const perm = row.original.temporaryPermissions?.find(
             (p) => p.permissionType === 'SPECIAL_DAY_BILLING',
@@ -624,8 +624,8 @@ export default function Users() {
                 <span
                   className={`px-2 py-0.5 rounded-full text-[11px] font-bold border ${
                     enabled
-                      ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30'
-                      : 'bg-white/5 text-gray-400 border-white/10'
+                      ? 'bg-success-500/15 text-success-300 border-success-500/30'
+                      : 'bg-fg/5 text-ink-400 border-fg/10'
                   }`}
                 >
                   {enabled ? 'ON' : 'OFF'}
@@ -636,8 +636,8 @@ export default function Users() {
                     onClick={() => void handleToggleSpecialDay(row.original, !enabled)}
                     className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition ${
                       enabled
-                        ? 'bg-red-500/15 hover:bg-red-500/25 text-red-300'
-                        : 'bg-yellow-500 hover:bg-yellow-400 text-black'
+                        ? 'bg-danger-500/15 hover:bg-danger-500/25 text-danger-300'
+                        : 'bg-gold-500 hover:bg-gold-400 text-on-accent'
                     }`}
                   >
                     Turn {enabled ? 'OFF' : 'ON'}
@@ -645,7 +645,7 @@ export default function Users() {
                 )}
               </div>
               {actorInfo && timeInfo && (
-                <p className="text-[10px] text-gray-500">
+                <p className="text-[10px] text-ink-500">
                   {enabled ? 'ON' : 'OFF'} by {actorInfo} • {new Date(timeInfo).toLocaleString()}
                 </p>
               )}
@@ -665,14 +665,14 @@ export default function Users() {
               {editable ? (
                 <button
                   onClick={() => openEditModal(row.original)}
-                  className="p-2 text-gray-400 hover:text-white hover:bg-white/5 rounded-lg transition"
+                  className="p-2 text-ink-400 hover:text-heading hover:bg-fg/5 rounded-lg transition"
                   title="Edit User & Branch"
                 >
                   <Edit2 className="w-4 h-4" />
                 </button>
               ) : (
-                <span className="text-xs text-gray-500 flex items-center gap-1 mr-1">
-                  <ShieldCheck className="w-3.5 h-3.5 text-amber-400" /> Super Admin
+                <span className="text-xs text-ink-500 flex items-center gap-1 mr-1">
+                  <ShieldCheck className="w-3.5 h-3.5 text-warning-400" /> Super Admin
                 </span>
               )}
 
@@ -682,8 +682,8 @@ export default function Users() {
                   onClick={() => openStatusModal(row.original)}
                   className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold border transition ${
                     isActive
-                      ? 'bg-red-500/10 text-red-400 border-red-500/25 hover:bg-red-500/20'
-                      : 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30 hover:bg-emerald-500/25'
+                      ? 'bg-danger-500/10 text-danger-400 border-danger-500/25 hover:bg-danger-500/20'
+                      : 'bg-success-500/15 text-success-300 border-success-500/30 hover:bg-success-500/25'
                   }`}
                   title={
                     isActive
@@ -700,7 +700,7 @@ export default function Users() {
                 <button
                   type="button"
                   onClick={() => void openHistoryModal(row.original)}
-                  className="p-2 text-gray-400 hover:text-yellow-400 hover:bg-white/5 rounded-lg transition"
+                  className="p-2 text-ink-400 hover:text-gold-400 hover:bg-fg/5 rounded-lg transition"
                   title="View Employment & Leave/Rejoin History"
                 >
                   <History className="w-4 h-4" />
@@ -737,14 +737,14 @@ export default function Users() {
     <div className="max-w-7xl mx-auto pb-8">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-8">
         <div>
-          <h2 className="text-[20px] font-semibold text-white mb-1 tracking-tight">Users & Staff Access</h2>
-          <p className="text-gray-400 text-sm">
+          <h2 className="text-[20px] font-semibold text-heading mb-1 tracking-tight">Users & Staff Access</h2>
+          <p className="text-ink-400 text-sm">
             Create Admins (Super Admin only), Managers, Sales Executives, Cashiers, and Customers with branch selection.
           </p>
         </div>
         <button
           onClick={openCreateModal}
-          className="flex items-center space-x-2 px-4 py-2.5 bg-yellow-500 text-black font-bold rounded-xl hover:bg-yellow-400 transition text-sm shadow-lg shadow-yellow-500/20"
+          className="flex items-center space-x-2 px-4 py-2.5 bg-gold-500 text-on-accent font-bold rounded-xl hover:bg-gold-400 transition text-sm shadow-lg shadow-gold-500/20"
         >
           <UserPlus className="w-4 h-4" />
           <span>Create Person / Staff</span>
@@ -753,21 +753,21 @@ export default function Users() {
 
       <SummaryCards
         cards={[
-          { label: 'Total Staff Accounts', value: users.length, color: 'text-yellow-400' },
+          { label: 'Total Staff Accounts', value: users.length, color: 'text-gold-400' },
           {
             label: 'Active Working Staff',
             value: users.filter((u) => u.status === 'ACTIVE').length,
-            color: 'text-emerald-400',
+            color: 'text-success-400',
           },
           {
             label: 'Left / Stopped (Inactive)',
             value: users.filter((u) => u.status !== 'ACTIVE').length,
-            color: 'text-red-400',
+            color: 'text-danger-400',
           },
           {
             label: 'Sales & Cashiers',
             value: users.filter((u) => u.role === 'SALES_EXECUTIVE' || u.role === 'CASHIER').length,
-            color: 'text-indigo-400',
+            color: 'text-info-400',
           },
         ]}
       />
@@ -777,7 +777,7 @@ export default function Users() {
         <select
           value={roleFilter}
           onChange={(e) => setRoleFilter(e.target.value)}
-          className="bg-[#141414] border border-white/10 rounded-lg px-3 py-2 text-[14px] text-gray-200 outline-none focus:border-yellow-500"
+          className="bg-surface border border-fg/10 rounded-lg px-3 py-2 text-[14px] text-ink-200 outline-none focus:border-gold-500"
         >
           <option value="">All Roles</option>
           <option value="SUPER_ADMIN">Super Admin</option>
@@ -795,7 +795,7 @@ export default function Users() {
         <select
           value={branchFilter}
           onChange={(e) => setBranchFilter(e.target.value)}
-          className="bg-[#141414] border border-white/10 rounded-lg px-3 py-2 text-[14px] text-gray-200 outline-none focus:border-yellow-500"
+          className="bg-surface border border-fg/10 rounded-lg px-3 py-2 text-[14px] text-ink-200 outline-none focus:border-gold-500"
         >
           <option value="">All Branches</option>
           {branches.map((b) => (
@@ -808,7 +808,7 @@ export default function Users() {
         <select
           value={statusFilter}
           onChange={(e) => setStatusFilter(e.target.value as '' | 'ACTIVE' | 'INACTIVE')}
-          className="bg-[#141414] border border-white/10 rounded-lg px-3 py-2 text-[14px] text-gray-200 outline-none focus:border-yellow-500"
+          className="bg-surface border border-fg/10 rounded-lg px-3 py-2 text-[14px] text-ink-200 outline-none focus:border-gold-500"
         >
           <option value="">All Statuses</option>
           <option value="ACTIVE">Active Staff</option>
@@ -817,7 +817,7 @@ export default function Users() {
       </div>
 
       {error && (
-        <div className="bg-red-500/10 border border-red-500/20 p-4 rounded-xl mb-6 flex items-center gap-3 text-red-400">
+        <div className="bg-danger-500/10 border border-danger-500/20 p-4 rounded-xl mb-6 flex items-center gap-3 text-danger-400">
           <AlertCircle className="w-5 h-5" />
           <p className="text-sm">{error}</p>
         </div>
@@ -825,7 +825,7 @@ export default function Users() {
 
       {loading ? (
         <div className="flex justify-center py-20">
-          <Loader2 className="w-8 h-8 text-yellow-500 animate-spin" />
+          <Loader2 className="w-8 h-8 text-gold-500 animate-spin" />
         </div>
       ) : (
         <DataTable data={users} columns={columns} tableName="Staff_Users" />
@@ -833,20 +833,20 @@ export default function Users() {
 
       {/* Create / Edit Modal */}
       {isModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm">
-          <div className="bg-[#141414] border border-white/10 rounded-2xl w-full max-w-xl overflow-hidden shadow-2xl max-h-[92vh] flex flex-col">
-            <div className="flex justify-between items-center p-6 border-b border-white/5 bg-[#1a1a1a]">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-scrim/80 backdrop-blur-sm">
+          <div className="bg-surface border border-fg/10 rounded-2xl w-full max-w-xl overflow-hidden shadow-2xl max-h-[92vh] flex flex-col">
+            <div className="flex justify-between items-center p-6 border-b border-fg/5 bg-surface-2">
               <div>
-                <h3 className="text-xl font-bold text-white">
+                <h3 className="text-xl font-bold text-heading">
                   {editingUser ? `Edit ${editingUser.name}` : 'Create New Person / Staff'}
                 </h3>
-                <p className="text-xs text-gray-400 mt-0.5">
+                <p className="text-xs text-ink-400 mt-0.5">
                   {isSuperAdmin
                     ? 'Super Admin access: you can create Admins, Managers, Sales, Cashiers, and Customers.'
                     : 'Admin access: you can create Managers, Sales Executives, Cashiers, and Customers.'}
                 </p>
               </div>
-              <button onClick={() => setIsModalOpen(false)} className="text-gray-400 hover:text-white text-2xl">
+              <button onClick={() => setIsModalOpen(false)} className="text-ink-400 hover:text-heading text-2xl">
                 &times;
               </button>
             </div>
@@ -854,11 +854,11 @@ export default function Users() {
             <form onSubmit={handleSave} autoComplete="off" className="p-6 space-y-4 overflow-y-auto">
               <div className="grid grid-cols-2 gap-4">
                 <div className="col-span-2">
-                  <label className="block text-xs font-bold text-gray-400 uppercase mb-1">Role *</label>
+                  <label className="block text-xs font-bold text-ink-400 uppercase mb-1">Role *</label>
                   <select
                     value={formState.role}
                     onChange={(e) => setFormState({ ...formState, role: e.target.value })}
-                    className="w-full bg-[#0a0a0a] border border-white/10 rounded-lg px-3 py-2 text-[14px] text-white focus:border-yellow-500 outline-none"
+                    className="w-full bg-canvas border border-fg/10 rounded-lg px-3 py-2 text-[14px] text-heading focus:border-gold-500 outline-none"
                   >
                     {(editingUser
                       ? allowedCreationRoles.filter((r) => r !== 'CUSTOMER')
@@ -872,32 +872,32 @@ export default function Users() {
                 </div>
 
                 <div>
-                  <label className="block text-xs font-bold text-gray-400 uppercase mb-1">Full Name *</label>
+                  <label className="block text-xs font-bold text-ink-400 uppercase mb-1">Full Name *</label>
                   <input
                     type="text"
                     required
                     value={formState.name}
                     onChange={(e) => setFormState({ ...formState, name: e.target.value })}
                     placeholder="e.g. Rajesh Sharma"
-                    className="w-full bg-[#0a0a0a] border border-white/10 rounded-lg px-3 py-2 text-[14px] text-white focus:border-yellow-500 outline-none"
+                    className="w-full bg-canvas border border-fg/10 rounded-lg px-3 py-2 text-[14px] text-heading focus:border-gold-500 outline-none"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-xs font-bold text-gray-400 uppercase mb-1">Mobile Number *</label>
+                  <label className="block text-xs font-bold text-ink-400 uppercase mb-1">Mobile Number *</label>
                   <input
                     type="tel"
                     required
                     value={formState.mobile}
                     onChange={(e) => setFormState({ ...formState, mobile: e.target.value })}
                     placeholder="+91 98980 45120"
-                    className="w-full bg-[#0a0a0a] border border-white/10 rounded-lg px-3 py-2 text-[14px] text-white focus:border-yellow-500 outline-none"
+                    className="w-full bg-canvas border border-fg/10 rounded-lg px-3 py-2 text-[14px] text-heading focus:border-gold-500 outline-none"
                   />
                 </div>
 
                 {isStaffCreation && (
                   <div>
-                    <label className="block text-xs font-bold text-gray-400 uppercase mb-1">
+                    <label className="block text-xs font-bold text-ink-400 uppercase mb-1">
                       {editingUser ? 'New Password (Optional)' : 'Password * (min 6 chars)'}
                     </label>
                     <PasswordInput
@@ -907,14 +907,14 @@ export default function Users() {
                       value={formState.password}
                       onChange={(e) => setFormState({ ...formState, password: e.target.value })}
                       placeholder={editingUser ? 'Leave blank to keep existing' : 'Min 6 characters'}
-                      className="w-full bg-[#0a0a0a] border border-white/10 rounded-lg px-3 py-2 text-[14px] text-white focus:border-yellow-500 outline-none"
+                      className="w-full bg-canvas border border-fg/10 rounded-lg px-3 py-2 text-[14px] text-heading focus:border-gold-500 outline-none"
                     />
                   </div>
                 )}
 
                 {isStaffCreation && (
                   <div>
-                    <label className="block text-xs font-bold text-gray-400 uppercase mb-1">
+                    <label className="block text-xs font-bold text-ink-400 uppercase mb-1">
                       Employee Code (Auto if blank)
                     </label>
                     <input
@@ -922,7 +922,7 @@ export default function Users() {
                       value={formState.employee_code}
                       onChange={(e) => setFormState({ ...formState, employee_code: e.target.value.toUpperCase() })}
                       placeholder="e.g. EMP-SE-002"
-                      className="w-full bg-[#0a0a0a] border border-white/10 rounded-lg px-3 py-2 text-[14px] text-white font-mono uppercase focus:border-yellow-500 outline-none"
+                      className="w-full bg-canvas border border-fg/10 rounded-lg px-3 py-2 text-[14px] text-heading font-mono uppercase focus:border-gold-500 outline-none"
                     />
                   </div>
                 )}
@@ -930,23 +930,23 @@ export default function Users() {
                 {!isStaffCreation && (
                   <>
                     <div>
-                      <label className="block text-xs font-bold text-gray-400 uppercase mb-1">City</label>
+                      <label className="block text-xs font-bold text-ink-400 uppercase mb-1">City</label>
                       <input
                         type="text"
                         value={formState.city}
                         onChange={(e) => setFormState({ ...formState, city: e.target.value })}
                         placeholder="Vadodara"
-                        className="w-full bg-[#0a0a0a] border border-white/10 rounded-lg px-3 py-2 text-[14px] text-white focus:border-yellow-500 outline-none"
+                        className="w-full bg-canvas border border-fg/10 rounded-lg px-3 py-2 text-[14px] text-heading focus:border-gold-500 outline-none"
                       />
                     </div>
                     <div className="col-span-2">
-                      <label className="block text-xs font-bold text-gray-400 uppercase mb-1">Address</label>
+                      <label className="block text-xs font-bold text-ink-400 uppercase mb-1">Address</label>
                       <input
                         type="text"
                         value={formState.address}
                         onChange={(e) => setFormState({ ...formState, address: e.target.value })}
                         placeholder="Customer address"
-                        className="w-full bg-[#0a0a0a] border border-white/10 rounded-lg px-3 py-2 text-[14px] text-white focus:border-yellow-500 outline-none"
+                        className="w-full bg-canvas border border-fg/10 rounded-lg px-3 py-2 text-[14px] text-heading focus:border-gold-500 outline-none"
                       />
                     </div>
                   </>
@@ -954,10 +954,10 @@ export default function Users() {
               </div>
 
               {/* Branch Selection */}
-              <div className="bg-[#0a0a0a] border border-white/10 rounded-xl p-4">
+              <div className="bg-canvas border border-fg/10 rounded-xl p-4">
                 <div className="flex items-center gap-2 mb-2">
-                  <Building2 className="w-4 h-4 text-yellow-400" />
-                  <span className="text-xs font-bold text-gray-300 uppercase">
+                  <Building2 className="w-4 h-4 text-gold-400" />
+                  <span className="text-xs font-bold text-ink-300 uppercase">
                     {isManagerRole
                       ? 'Assign Showroom Branch(es) * (Multi-branch supported)'
                       : isBranchRequired
@@ -976,18 +976,18 @@ export default function Users() {
                         <label
                           key={b.id}
                           className={`flex items-center gap-2.5 p-2.5 rounded-lg border cursor-pointer text-sm ${checked
-                              ? 'bg-yellow-500/10 border-yellow-500/40 text-white'
-                              : 'bg-[#141414] border-white/10 text-gray-400'
+                              ? 'bg-gold-500/10 border-gold-500/40 text-heading'
+                              : 'bg-surface border-fg/10 text-ink-400'
                             }`}
                         >
                           <input
                             type="checkbox"
                             checked={checked}
                             onChange={() => toggleManagerBranch(b.id)}
-                            className="accent-yellow-500"
+                            className="accent-gold-500"
                           />
                           <span>
-                            {b.name} <span className="text-xs text-yellow-400">({b.code})</span>
+                            {b.name} <span className="text-xs text-gold-400">({b.code})</span>
                           </span>
                         </label>
                       );
@@ -998,7 +998,7 @@ export default function Users() {
                     required={isSingleBranchStaff}
                     value={effectiveSingleBranchId}
                     onChange={(e) => setFormState({ ...formState, branch_id: e.target.value })}
-                    className="w-full bg-[#141414] border border-white/10 rounded-lg px-4 py-2.5 text-white focus:border-yellow-500 outline-none"
+                    className="w-full bg-surface border border-fg/10 rounded-lg px-4 py-2.5 text-heading focus:border-gold-500 outline-none"
                   >
                     {!isSingleBranchStaff && <option value="">All Branches / Not Locked</option>}
                     {isSingleBranchStaff && branches.length === 0 && (
@@ -1013,18 +1013,18 @@ export default function Users() {
                 )}
               </div>
 
-              <div className="flex justify-end space-x-3 pt-4 border-t border-white/5">
+              <div className="flex justify-end space-x-3 pt-4 border-t border-fg/5">
                 <button
                   type="button"
                   onClick={() => setIsModalOpen(false)}
-                  className="px-5 py-2.5 text-gray-400 hover:text-white transition font-medium"
+                  className="px-5 py-2.5 text-ink-400 hover:text-heading transition font-medium"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={saving}
-                  className="px-5 py-2.5 bg-yellow-500 text-black font-bold rounded-lg hover:bg-yellow-400 transition"
+                  className="px-5 py-2.5 bg-gold-500 text-on-accent font-bold rounded-lg hover:bg-gold-400 transition"
                 >
                   {saving ? 'Saving...' : editingUser ? 'Save Changes' : 'Create Account'}
                 </button>
@@ -1037,12 +1037,12 @@ export default function Users() {
       {/* Employee Leave / Stop & Rejoin Lifecycle Modal (Super Admin Only) */}
       {statusModalUser && isSuperAdmin && (
         <div
-          className="fixed inset-0 bg-black/70 flex items-center justify-center z-50 p-4 backdrop-blur-sm"
+          className="fixed inset-0 bg-scrim/70 flex items-center justify-center z-50 p-4 backdrop-blur-sm"
           role="dialog"
           aria-modal="true"
           aria-labelledby="lifecycle-status-modal-title"
         >
-          <div className="bg-[#16161d] border border-white/10 rounded-xl w-full max-w-lg p-6 shadow-2xl">
+          <div className="bg-surface-2 border border-fg/10 rounded-xl w-full max-w-lg p-6 shadow-2xl">
             {(() => {
               const isStopping = statusModalUser.status === 'ACTIVE';
               const isManagerTarget = statusModalUser.role === 'MANAGER';
@@ -1063,25 +1063,25 @@ export default function Users() {
 
               return (
                 <form onSubmit={handleConfirmStatusTransition} className="space-y-4">
-                  <div className="flex items-start justify-between border-b border-white/10 pb-3">
+                  <div className="flex items-start justify-between border-b border-fg/10 pb-3">
                     <div>
                       <h2
                         id="lifecycle-status-modal-title"
-                        className="text-[20px] font-bold text-white flex items-center gap-2"
+                        className="text-[20px] font-bold text-heading flex items-center gap-2"
                       >
                         {isStopping ? (
                           <>
-                            <Power className="w-5 h-5 text-red-400" />
+                            <Power className="w-5 h-5 text-danger-400" />
                             <span>Stop Employee &amp; Rights</span>
                           </>
                         ) : (
                           <>
-                            <RotateCcw className="w-5 h-5 text-emerald-400" />
+                            <RotateCcw className="w-5 h-5 text-success-400" />
                             <span>Reactivate Employee (Rejoin)</span>
                           </>
                         )}
                       </h2>
-                      <p className="text-sm text-gray-400 mt-1">
+                      <p className="text-sm text-ink-400 mt-1">
                         {statusModalUser.name}{' '}
                         {statusModalUser.employeeCode ? `(${statusModalUser.employeeCode})` : ''} •{' '}
                         {ROLE_LABELS[statusModalUser.role] || statusModalUser.role}
@@ -1090,11 +1090,11 @@ export default function Users() {
                   </div>
 
                   {isStopping ? (
-                    <div className="p-3.5 rounded-lg bg-red-500/10 border border-red-500/30 text-sm text-red-200 space-y-1.5">
-                      <p className="font-semibold text-red-300">
+                    <div className="p-3.5 rounded-lg bg-danger-500/10 border border-danger-500/30 text-sm text-danger-200 space-y-1.5">
+                      <p className="font-semibold text-danger-300">
                         Stopping this employee takes effect immediately:
                       </p>
-                      <ul className="list-disc pl-5 space-y-1 text-red-200/90">
+                      <ul className="list-disc pl-5 space-y-1 text-danger-200/90">
                         <li>Login is blocked and active CMS/Mobile sessions expire on next check.</li>
                         <li>Temporary special permissions (e.g., Special-Day Billing) are turned OFF.</li>
                         <li>
@@ -1104,11 +1104,11 @@ export default function Users() {
                       </ul>
                     </div>
                   ) : (
-                    <div className="p-3.5 rounded-lg bg-emerald-500/10 border border-emerald-500/30 text-sm text-emerald-200 space-y-1.5">
-                      <p className="font-semibold text-emerald-300">
+                    <div className="p-3.5 rounded-lg bg-success-500/10 border border-success-500/30 text-sm text-success-200 space-y-1.5">
+                      <p className="font-semibold text-success-300">
                         Reactivating restores portal &amp; mobile access:
                       </p>
-                      <ul className="list-disc pl-5 space-y-1 text-emerald-200/90">
+                      <ul className="list-disc pl-5 space-y-1 text-success-200/90">
                         <li>Employee can sign in again with existing credentials or new password via Edit.</li>
                         <li>Temporary special permissions remain OFF until Super Admin turns them ON.</li>
                       </ul>
@@ -1116,31 +1116,31 @@ export default function Users() {
                   )}
 
                   {!isStopping && (needsBranchForRejoin || prevBranches.length > 0) && (
-                    <div className="space-y-2.5 p-3.5 rounded-lg bg-white/[0.03] border border-white/10">
+                    <div className="space-y-2.5 p-3.5 rounded-lg bg-fg/[0.03] border border-fg/10">
                       <div className="flex items-center justify-between">
-                        <span className="text-sm font-semibold text-gray-200 flex items-center gap-1.5">
-                          <Building2 className="w-4 h-4 text-yellow-400" />
+                        <span className="text-sm font-semibold text-ink-200 flex items-center gap-1.5">
+                          <Building2 className="w-4 h-4 text-gold-400" />
                           Showroom Branch on Rejoin
                         </span>
                       </div>
 
                       {prevBranches.length > 0 && (
-                        <label className="flex items-start gap-2.5 text-sm text-gray-300 cursor-pointer">
+                        <label className="flex items-start gap-2.5 text-sm text-ink-300 cursor-pointer">
                           <input
                             type="checkbox"
                             checked={restorePrevBranches}
                             onChange={(e) => setRestorePrevBranches(e.target.checked)}
-                            className="mt-0.5 rounded border-white/20 bg-white/5 text-yellow-500 focus:ring-yellow-500"
+                            className="mt-0.5 rounded border-fg/20 bg-fg/5 text-gold-500 focus:ring-gold-500"
                           />
                           <div>
-                            <span className="font-medium text-white">
+                            <span className="font-medium text-heading">
                               Restore previous showroom branch(es)
                             </span>
                             <div className="flex flex-wrap gap-1.5 mt-1.5">
                               {prevBranches.map((b) => (
                                 <span
                                   key={b.branchId}
-                                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-yellow-500/10 border border-yellow-500/30 text-xs text-yellow-300"
+                                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-gold-500/10 border border-gold-500/30 text-xs text-gold-300"
                                 >
                                   <MapPin className="w-3 h-3" />
                                   {b.code} — {b.name}
@@ -1156,7 +1156,7 @@ export default function Users() {
                         <div className="pt-1">
                           {isManagerTarget ? (
                             <div className="space-y-1.5">
-                              <span className="block text-xs text-gray-400">
+                              <span className="block text-xs text-ink-400">
                                 Select showroom branch(es) for returning Manager:
                               </span>
                               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-40 overflow-y-auto">
@@ -1165,7 +1165,7 @@ export default function Users() {
                                   return (
                                     <label
                                       key={branch.id}
-                                      className="flex items-center gap-2 px-2.5 py-2 rounded-lg bg-[#0d0d12] border border-white/10 text-sm text-gray-200 cursor-pointer hover:border-yellow-500/40"
+                                      className="flex items-center gap-2 px-2.5 py-2 rounded-lg bg-inset border border-fg/10 text-sm text-ink-200 cursor-pointer hover:border-gold-500/40"
                                     >
                                       <input
                                         type="checkbox"
@@ -1177,7 +1177,7 @@ export default function Users() {
                                               : [...prev, branch.id],
                                           )
                                         }
-                                        className="rounded border-white/20 bg-white/5 text-yellow-500 focus:ring-yellow-500"
+                                        className="rounded border-fg/20 bg-fg/5 text-gold-500 focus:ring-gold-500"
                                       />
                                       <span className="truncate">
                                         {branch.code} — {branch.name}
@@ -1191,7 +1191,7 @@ export default function Users() {
                             <div>
                               <label
                                 htmlFor="rejoin-branch-select"
-                                className="block text-xs text-gray-400 mb-1"
+                                className="block text-xs text-ink-400 mb-1"
                               >
                                 Assign Showroom Branch on Rejoin
                               </label>
@@ -1201,7 +1201,7 @@ export default function Users() {
                                 onChange={(e) =>
                                   setRejoinBranchIds(e.target.value ? [e.target.value] : [])
                                 }
-                                className="w-full h-10 px-3 rounded-lg bg-[#0d0d12] border border-white/15 text-sm text-white focus:outline-none focus:ring-2 focus:ring-yellow-500/50"
+                                className="w-full h-10 px-3 rounded-lg bg-inset border border-fg/15 text-sm text-heading focus:outline-none focus:ring-2 focus:ring-gold-500/50"
                               >
                                 <option value="">-- Select Showroom Branch --</option>
                                 {branches.map((branch) => (
@@ -1220,7 +1220,7 @@ export default function Users() {
                   <div>
                     <label
                       htmlFor="lifecycle-reason"
-                      className="block text-sm font-medium text-gray-300 mb-1"
+                      className="block text-sm font-medium text-ink-300 mb-1"
                     >
                       Reason / Audit Note
                     </label>
@@ -1235,16 +1235,16 @@ export default function Users() {
                           ? 'e.g., Resigned / left organisation'
                           : 'e.g., Rejoined after 1 month'
                       }
-                      className="w-full h-10 px-3 rounded-lg bg-[#0d0d12] border border-white/15 text-sm text-white focus:outline-none focus:ring-2 focus:ring-yellow-500/50"
+                      className="w-full h-10 px-3 rounded-lg bg-inset border border-fg/15 text-sm text-heading focus:outline-none focus:ring-2 focus:ring-gold-500/50"
                     />
                   </div>
 
-                  <div className="flex justify-end gap-3 pt-3 border-t border-white/10">
+                  <div className="flex justify-end gap-3 pt-3 border-t border-fg/10">
                     <button
                       type="button"
                       onClick={() => setStatusModalUser(null)}
                       disabled={updatingStatus}
-                      className="px-4 py-2 rounded-lg text-sm font-medium text-gray-400 hover:text-white hover:bg-white/5 transition"
+                      className="px-4 py-2 rounded-lg text-sm font-medium text-ink-400 hover:text-heading hover:bg-fg/5 transition"
                     >
                       Cancel
                     </button>
@@ -1253,8 +1253,8 @@ export default function Users() {
                       disabled={updatingStatus || !statusReason.trim() || missingBranchSelection}
                       className={`px-5 py-2 rounded-lg text-sm font-bold transition disabled:opacity-50 ${
                         isStopping
-                          ? 'bg-red-500 text-white hover:bg-red-400'
-                          : 'bg-emerald-500 text-black hover:bg-emerald-400'
+                          ? 'bg-danger-500 text-on-color hover:bg-danger-400'
+                          : 'bg-success-500 text-on-accent hover:bg-success-400'
                       }`}
                     >
                       {updatingStatus
@@ -1274,22 +1274,22 @@ export default function Users() {
       {/* Employee Employment & Lifecycle Audit History Modal */}
       {historyUser && (
         <div
-          className="fixed inset-0 bg-black/70 flex items-center justify-center z-50 p-4 backdrop-blur-sm"
+          className="fixed inset-0 bg-scrim/70 flex items-center justify-center z-50 p-4 backdrop-blur-sm"
           role="dialog"
           aria-modal="true"
           aria-labelledby="lifecycle-history-modal-title"
         >
-          <div className="bg-[#16161d] border border-white/10 rounded-xl w-full max-w-2xl max-h-[85vh] flex flex-col p-6 shadow-2xl">
-            <div className="flex items-start justify-between border-b border-white/10 pb-3 mb-4">
+          <div className="bg-surface-2 border border-fg/10 rounded-xl w-full max-w-2xl max-h-[85vh] flex flex-col p-6 shadow-2xl">
+            <div className="flex items-start justify-between border-b border-fg/10 pb-3 mb-4">
               <div>
                 <h2
                   id="lifecycle-history-modal-title"
-                  className="text-[20px] font-bold text-white flex items-center gap-2"
+                  className="text-[20px] font-bold text-heading flex items-center gap-2"
                 >
-                  <History className="w-5 h-5 text-yellow-400" />
+                  <History className="w-5 h-5 text-gold-400" />
                   <span>Employment &amp; Lifecycle History</span>
                 </h2>
-                <p className="text-sm text-gray-400 mt-1">
+                <p className="text-sm text-ink-400 mt-1">
                   {historyUser.name}{' '}
                   {historyUser.employeeCode ? `(${historyUser.employeeCode})` : ''} •{' '}
                   {ROLE_LABELS[historyUser.role] || historyUser.role}
@@ -1298,7 +1298,7 @@ export default function Users() {
               <button
                 type="button"
                 onClick={() => setHistoryUser(null)}
-                className="px-3 py-1.5 rounded-lg text-sm text-gray-400 hover:text-white hover:bg-white/10 transition"
+                className="px-3 py-1.5 rounded-lg text-sm text-ink-400 hover:text-heading hover:bg-fg/10 transition"
               >
                 Close
               </button>
@@ -1306,12 +1306,12 @@ export default function Users() {
 
             <div className="overflow-y-auto space-y-5 pr-1">
               {loadingHistory ? (
-                <div className="py-12 flex flex-col items-center justify-center gap-2 text-gray-400">
-                  <Loader2 className="w-6 h-6 animate-spin text-yellow-500" />
+                <div className="py-12 flex flex-col items-center justify-center gap-2 text-ink-400">
+                  <Loader2 className="w-6 h-6 animate-spin text-gold-500" />
                   <span className="text-sm">Loading lifecycle history...</span>
                 </div>
               ) : !lifecycleData ? (
-                <div className="py-8 text-center text-sm text-gray-400">
+                <div className="py-8 text-center text-sm text-ink-400">
                   No lifecycle details available.
                 </div>
               ) : (
@@ -1319,13 +1319,13 @@ export default function Users() {
                   <section aria-labelledby="branch-stints-heading" className="space-y-2.5">
                     <h3
                       id="branch-stints-heading"
-                      className="text-sm font-semibold uppercase tracking-wider text-gray-400 flex items-center gap-1.5"
+                      className="text-sm font-semibold uppercase tracking-wider text-ink-400 flex items-center gap-1.5"
                     >
-                      <Building2 className="w-4 h-4 text-yellow-400" />
+                      <Building2 className="w-4 h-4 text-gold-400" />
                       Showroom Branch Stints ({lifecycleData.branchStints.length})
                     </h3>
                     {lifecycleData.branchStints.length === 0 ? (
-                      <p className="text-sm text-gray-500 bg-white/[0.02] border border-white/5 rounded-lg p-3">
+                      <p className="text-sm text-ink-500 bg-fg/[0.02] border border-fg/5 rounded-lg p-3">
                         No branch-specific stints recorded (all-network / central role).
                       </p>
                     ) : (
@@ -1333,24 +1333,24 @@ export default function Users() {
                         {lifecycleData.branchStints.map((stint) => (
                           <div
                             key={stint.id}
-                            className="p-3 rounded-lg bg-[#0d0d12] border border-white/10 flex flex-wrap items-center justify-between gap-2 text-sm"
+                            className="p-3 rounded-lg bg-inset border border-fg/10 flex flex-wrap items-center justify-between gap-2 text-sm"
                           >
                             <div>
-                              <div className="font-medium text-white flex items-center gap-2">
+                              <div className="font-medium text-heading flex items-center gap-2">
                                 <span>
                                   {stint.branchCode} — {stint.branchName}
                                 </span>
                                 {stint.isPrimary && (
-                                  <span className="text-xs px-1.5 py-0.5 rounded bg-yellow-500/15 text-yellow-300 border border-yellow-500/30">
+                                  <span className="text-xs px-1.5 py-0.5 rounded bg-gold-500/15 text-gold-300 border border-gold-500/30">
                                     Primary
                                   </span>
                                 )}
                               </div>
-                              <div className="text-xs text-gray-400 mt-1">
+                              <div className="text-xs text-ink-400 mt-1">
                                 Role: {ROLE_LABELS[stint.role] || stint.role} • Assigned by:{' '}
                                 {stint.assignedBy}
                               </div>
-                              <div className="text-xs text-gray-400 mt-0.5">
+                              <div className="text-xs text-ink-400 mt-0.5">
                                 {new Date(stint.effectiveFrom).toLocaleString('en-IN')} →{' '}
                                 {stint.effectiveTo
                                   ? new Date(stint.effectiveTo).toLocaleString('en-IN')
@@ -1360,8 +1360,8 @@ export default function Users() {
                             <span
                               className={`px-2.5 py-0.5 rounded-full text-xs font-semibold border ${
                                 stint.status === 'ACTIVE'
-                                  ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30'
-                                  : 'bg-gray-500/15 text-gray-300 border-gray-500/30'
+                                  ? 'bg-success-500/15 text-success-300 border-success-500/30'
+                                  : 'bg-ink-500/15 text-ink-300 border-ink-500/30'
                               }`}
                             >
                               {stint.status}
@@ -1375,13 +1375,13 @@ export default function Users() {
                   <section aria-labelledby="audit-events-heading" className="space-y-2.5">
                     <h3
                       id="audit-events-heading"
-                      className="text-sm font-semibold uppercase tracking-wider text-gray-400 flex items-center gap-1.5"
+                      className="text-sm font-semibold uppercase tracking-wider text-ink-400 flex items-center gap-1.5"
                     >
-                      <AlertCircle className="w-4 h-4 text-yellow-400" />
+                      <AlertCircle className="w-4 h-4 text-gold-400" />
                       Stop &amp; Rejoin Audit Events ({lifecycleData.events.length})
                     </h3>
                     {lifecycleData.events.length === 0 ? (
-                      <p className="text-sm text-gray-500 bg-white/[0.02] border border-white/5 rounded-lg p-3">
+                      <p className="text-sm text-ink-500 bg-fg/[0.02] border border-fg/5 rounded-lg p-3">
                         No stop or rejoin events recorded yet.
                       </p>
                     ) : (
@@ -1392,28 +1392,28 @@ export default function Users() {
                           return (
                             <div
                               key={ev.id}
-                              className="p-3 rounded-lg bg-[#0d0d12] border border-white/10 text-sm space-y-1"
+                              className="p-3 rounded-lg bg-inset border border-fg/10 text-sm space-y-1"
                             >
                               <div className="flex flex-wrap items-center justify-between gap-2">
                                 <span
                                   className={`px-2 py-0.5 rounded text-xs font-semibold border ${
                                     isStopEvent
-                                      ? 'bg-red-500/15 text-red-300 border-red-500/30'
+                                      ? 'bg-danger-500/15 text-danger-300 border-danger-500/30'
                                       : isRejoinEvent
-                                        ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30'
-                                        : 'bg-blue-500/15 text-blue-300 border-blue-500/30'
+                                        ? 'bg-success-500/15 text-success-300 border-success-500/30'
+                                        : 'bg-info-500/15 text-info-300 border-info-500/30'
                                   }`}
                                 >
                                   {ev.action}
                                 </span>
-                                <span className="text-xs text-gray-400">
+                                <span className="text-xs text-ink-400">
                                   {new Date(ev.createdAt).toLocaleString('en-IN')}
                                 </span>
                               </div>
                               {ev.reason && (
-                                <p className="text-gray-200">{ev.reason}</p>
+                                <p className="text-ink-200">{ev.reason}</p>
                               )}
-                              <p className="text-xs text-gray-400">
+                              <p className="text-xs text-ink-400">
                                 Action by: {ev.actorName}
                                 {ev.actorCode ? ` (${ev.actorCode})` : ''}
                               </p>

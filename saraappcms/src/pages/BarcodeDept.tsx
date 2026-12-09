@@ -397,10 +397,10 @@ export default function BarcodeDept() {
   return (
     <div className="max-w-7xl mx-auto pb-8 space-y-6">
       <div>
-        <h2 className="text-[20px] font-semibold text-white tracking-tight">
+        <h2 className="text-[20px] font-semibold text-heading tracking-tight">
           Barcode Department (MAIN Gold Section)
         </h2>
-        <p className="text-sm text-gray-400 mt-1">
+        <p className="text-sm text-ink-400 mt-1">
           Accept pieces from Purchase Inward, tag unique barcodes, handle weight audits, and dispatch to Branch Selling Counters.
         </p>
       </div>
@@ -417,8 +417,8 @@ export default function BarcodeDept() {
             onClick={() => setActiveTab(tab.id)}
             className={`px-4 py-2.5 rounded-xl text-sm font-semibold border transition ${
               activeTab === tab.id
-                ? 'bg-yellow-500 text-black border-yellow-500'
-                : 'bg-[#141414] text-gray-300 border-white/10 hover:border-white/25'
+                ? 'bg-gold-500 text-on-accent border-gold-500'
+                : 'bg-surface text-ink-300 border-fg/10 hover:border-fg/25'
             }`}
           >
             {tab.label}
@@ -428,19 +428,19 @@ export default function BarcodeDept() {
 
       {loading ? (
         <div className="flex justify-center py-20">
-          <Loader2 className="w-8 h-8 text-yellow-500 animate-spin" />
+          <Loader2 className="w-8 h-8 text-gold-500 animate-spin" />
         </div>
       ) : activeTab === 'INWARD' ? (
-        <div className="bg-[#141414] border border-white/10 rounded-2xl p-6 space-y-5">
+        <div className="bg-surface border border-fg/10 rounded-2xl p-6 space-y-5">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-end">
             <div>
-              <label className="block text-xs font-bold uppercase text-gray-400 mb-1">
+              <label className="block text-xs font-bold uppercase text-ink-400 mb-1">
                 Select Posted Purchase Inward
               </label>
               <select
                 value={selectedPurchaseId}
                 onChange={(e) => setSelectedPurchaseId(e.target.value)}
-                className="w-full bg-[#0a0a0a] border border-white/10 rounded-xl px-4 py-2.5 text-sm text-white"
+                className="w-full bg-canvas border border-fg/10 rounded-xl px-4 py-2.5 text-sm text-heading"
               >
                 {purchases.length === 0 && <option value="">All purchase pieces received</option>}
                 {purchases.map((p) => (
@@ -451,9 +451,9 @@ export default function BarcodeDept() {
               </select>
             </div>
             {selectedPurchaseDetail && (
-              <div className="text-xs text-gray-400 bg-[#0a0a0a] border border-white/5 rounded-xl px-4 py-2.5">
-                Total: <span className="text-white font-bold">{selectedPurchaseDetail.totalPieces}</span> • Remaining in Purchase:{' '}
-                <span className="text-amber-300 font-bold">{selectedPurchaseDetail.remainingInPurchaseCount}</span>
+              <div className="text-xs text-ink-400 bg-canvas border border-fg/5 rounded-xl px-4 py-2.5">
+                Total: <span className="text-heading font-bold">{selectedPurchaseDetail.totalPieces}</span> • Remaining in Purchase:{' '}
+                <span className="text-warning-300 font-bold">{selectedPurchaseDetail.remainingInPurchaseCount}</span>
               </div>
             )}
           </div>
@@ -468,8 +468,8 @@ export default function BarcodeDept() {
                       key={p.id}
                       className={`flex items-center justify-between p-3 rounded-xl border cursor-pointer text-sm ${
                         checked
-                          ? 'bg-yellow-500/10 border-yellow-500/40 text-white'
-                          : 'bg-[#0a0a0a] border-white/10 text-gray-400'
+                          ? 'bg-gold-500/10 border-gold-500/40 text-heading'
+                          : 'bg-canvas border-fg/10 text-ink-400'
                       }`}
                     >
                       <div className="flex items-center gap-3">
@@ -481,12 +481,12 @@ export default function BarcodeDept() {
                               prev.includes(p.id) ? prev.filter((id) => id !== p.id) : [...prev, p.id],
                             )
                           }
-                          className="accent-yellow-500"
+                          className="accent-gold-500"
                         />
                         <div>
-                          <span className="font-mono font-bold text-yellow-400">{p.pieceCode}</span>
-                          <span className="ml-2 text-white">{p.itemName}</span>
-                          <span className="ml-2 text-xs text-gray-400">({p.purity})</span>
+                          <span className="font-mono font-bold text-gold-400">{p.pieceCode}</span>
+                          <span className="ml-2 text-heading">{p.itemName}</span>
+                          <span className="ml-2 text-xs text-ink-400">({p.purity})</span>
                         </div>
                       </div>
                       <span className="text-xs font-mono">
@@ -501,7 +501,7 @@ export default function BarcodeDept() {
                   type="button"
                   disabled={saving}
                   onClick={handlePostBarcodeInward}
-                  className="px-5 py-2.5 bg-yellow-500 hover:bg-yellow-400 text-black font-bold rounded-xl text-sm inline-flex items-center gap-2"
+                  className="px-5 py-2.5 bg-gold-500 hover:bg-gold-400 text-on-accent font-bold rounded-xl text-sm inline-flex items-center gap-2"
                 >
                   <CheckCircle2 className="w-4 h-4" />
                   <span>
@@ -513,9 +513,9 @@ export default function BarcodeDept() {
           )}
         </div>
       ) : activeTab === 'TAGGING' ? (
-        <div className="bg-[#141414] border border-white/10 rounded-2xl overflow-hidden">
+        <div className="bg-surface border border-fg/10 rounded-2xl overflow-hidden">
           <table className="w-full text-left text-sm">
-            <thead className="bg-[#1a1a1a] text-xs uppercase text-gray-400">
+            <thead className="bg-surface-2 text-xs uppercase text-ink-400">
               <tr>
                 <th className="px-4 py-3">Piece ID / Barcode</th>
                 <th className="px-4 py-3">Item & Purity</th>
@@ -525,22 +525,22 @@ export default function BarcodeDept() {
                 <th className="px-4 py-3 text-right">Actions</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-white/5">
+            <tbody className="divide-y divide-fg/5">
               {barcodePieces.map((p) => (
-                <tr key={p.id} className="hover:bg-white/[0.02]">
+                <tr key={p.id} className="hover:bg-fg/[0.02]">
                   <td className="px-4 py-3">
-                    <div className="font-mono font-bold text-yellow-400">{p.pieceCode}</div>
+                    <div className="font-mono font-bold text-gold-400">{p.pieceCode}</div>
                     <div className="font-mono text-xs text-cyan-300">
                       {p.barcode ? `${p.barcode} (Prints: ${p.labelPrintCount})` : 'Untagged'}
                     </div>
                   </td>
                   <td className="px-4 py-3">
-                    <div className="text-white font-semibold">{p.itemName}</div>
-                    <div className="text-xs text-gray-400">
+                    <div className="text-heading font-semibold">{p.itemName}</div>
+                    <div className="text-xs text-ink-400">
                       {p.material || 'GOLD'} {p.purity} • {p.purchaseVoucherNumber}
                     </div>
                   </td>
-                  <td className="px-4 py-3 text-xs font-mono text-gray-300">
+                  <td className="px-4 py-3 text-xs font-mono text-ink-300">
                     <div>Exp: G {p.grossWeightGm}g / N {p.netGoldWeightGm}g</div>
                     <div>
                       Act: G {p.actualGrossWeightGm ?? p.grossWeightGm}g / N {p.actualNetWeightGm ?? p.netGoldWeightGm}g
@@ -548,22 +548,22 @@ export default function BarcodeDept() {
                   </td>
                   <td className="px-4 py-3 text-xs">
                     {p.livePrice ? (
-                      <div className="font-bold text-yellow-400">₹{p.livePrice.toLocaleString('en-IN')}</div>
+                      <div className="font-bold text-gold-400">₹{p.livePrice.toLocaleString('en-IN')}</div>
                     ) : (
-                      <div className="text-gray-500">—</div>
+                      <div className="text-ink-500">—</div>
                     )}
                     {p.barcode ? (
                       p.isCatalogReady ? (
-                        <span className="inline-block mt-1 px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 font-medium">
+                        <span className="inline-block mt-1 px-2 py-0.5 rounded bg-success-500/15 text-success-300 border border-success-500/30 font-medium">
                           Catalog Ready {p.product?.category?.name ? `• ${p.product.category.name}` : ''}
                         </span>
                       ) : (
-                        <span className="inline-block mt-1 px-2 py-0.5 rounded bg-amber-500/15 text-amber-300 border border-amber-500/30 font-medium">
+                        <span className="inline-block mt-1 px-2 py-0.5 rounded bg-warning-500/15 text-warning-300 border border-warning-500/30 font-medium">
                           Awaiting Product Mgr
                         </span>
                       )
                     ) : (
-                      <span className="text-[11px] text-gray-500">Draft after tag</span>
+                      <span className="text-[11px] text-ink-500">Draft after tag</span>
                     )}
                   </td>
                   <td className="px-4 py-3">
@@ -572,7 +572,7 @@ export default function BarcodeDept() {
                         <AlertTriangle className="w-3.5 h-3.5" /> Blocked
                       </span>
                     ) : (
-                      <span className="px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
+                      <span className="px-2.5 py-1 rounded-full text-xs font-bold bg-success-500/10 text-success-400 border border-success-500/20">
                         {p.currentStatus}
                       </span>
                     )}
@@ -596,7 +596,7 @@ export default function BarcodeDept() {
                             mismatch_reason: '',
                           });
                         }}
-                        className="px-2.5 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-xs font-semibold inline-flex items-center gap-1"
+                        className="px-2.5 py-1.5 bg-info-600 hover:bg-info-700 text-on-color rounded-lg text-xs font-semibold inline-flex items-center gap-1"
                       >
                         <Barcode className="w-3.5 h-3.5" /> {p.barcode ? 'Verify' : 'Tag'}
                       </button>
@@ -605,7 +605,7 @@ export default function BarcodeDept() {
                       <button
                         type="button"
                         onClick={() => handleReprint(p.id)}
-                        className="px-2.5 py-1.5 bg-white/10 hover:bg-white/15 text-gray-200 rounded-lg text-xs inline-flex items-center gap-1"
+                        className="px-2.5 py-1.5 bg-fg/10 hover:bg-fg/15 text-ink-200 rounded-lg text-xs inline-flex items-center gap-1"
                       >
                         <Printer className="w-3.5 h-3.5" /> Reprint
                       </button>
@@ -614,7 +614,7 @@ export default function BarcodeDept() {
                       <button
                         type="button"
                         onClick={() => handleSupervisorWeightFix(p)}
-                        className="px-2.5 py-1.5 bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 rounded-lg text-xs font-semibold inline-flex items-center gap-1"
+                        className="px-2.5 py-1.5 bg-warning-500/20 hover:bg-warning-500/30 text-warning-300 rounded-lg text-xs font-semibold inline-flex items-center gap-1"
                       >
                         <ShieldCheck className="w-3.5 h-3.5" /> Fix Weight
                       </button>
@@ -627,15 +627,15 @@ export default function BarcodeDept() {
         </div>
       ) : (
         <div className="space-y-6">
-          <div className="bg-[#141414] border border-white/10 rounded-2xl p-6 space-y-4">
-            <h3 className="text-sm font-bold uppercase text-yellow-400">
+          <div className="bg-surface border border-fg/10 rounded-2xl p-6 space-y-4">
+            <h3 className="text-sm font-bold uppercase text-gold-400">
               Dispatch Tagged Pieces to Branch Selling Counter
             </h3>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <select
                 value={effectiveDestBranchId}
                 onChange={(e) => setDestBranchId(e.target.value)}
-                className="bg-[#0a0a0a] border border-white/10 rounded-xl px-4 py-2.5 text-sm text-white"
+                className="bg-canvas border border-fg/10 rounded-xl px-4 py-2.5 text-sm text-heading"
               >
                 {branches.map((b) => (
                   <option key={b.id} value={b.id}>
@@ -646,7 +646,7 @@ export default function BarcodeDept() {
               <select
                 value={effectiveDestCounterId}
                 onChange={(e) => setDestCounterId(e.target.value)}
-                className="bg-[#0a0a0a] border border-white/10 rounded-xl px-4 py-2.5 text-sm text-white"
+                className="bg-canvas border border-fg/10 rounded-xl px-4 py-2.5 text-sm text-heading"
               >
                 {availableCounters.map((c) => (
                   <option key={c.id} value={c.id}>
@@ -664,8 +664,8 @@ export default function BarcodeDept() {
                     key={p.id}
                     className={`flex items-center justify-between p-3 rounded-xl border cursor-pointer text-sm ${
                       checked
-                        ? 'bg-yellow-500/10 border-yellow-500/40 text-white'
-                        : 'bg-[#0a0a0a] border-white/10 text-gray-300'
+                        ? 'bg-gold-500/10 border-gold-500/40 text-heading'
+                        : 'bg-canvas border-fg/10 text-ink-300'
                     }`}
                   >
                     <div className="flex items-center gap-3">
@@ -677,7 +677,7 @@ export default function BarcodeDept() {
                             prev.includes(p.id) ? prev.filter((id) => id !== p.id) : [...prev, p.id],
                           )
                         }
-                        className="accent-yellow-500"
+                        className="accent-gold-500"
                       />
                       <span className="font-mono font-bold text-cyan-300">{p.barcode}</span>
                       <span>{p.itemName}</span>
@@ -687,25 +687,25 @@ export default function BarcodeDept() {
                 );
               })}
               {dispatchablePieces.length === 0 && (
-                <p className="text-sm text-gray-500 py-4 text-center">
+                <p className="text-sm text-ink-500 py-4 text-center">
                   No catalog-ready pieces yet. Tag pieces in Tab 2, then Product Manager publishes Category/Collection/Images before outward dispatch.
                 </p>
               )}
             </div>
 
             {awaitingCatalogPieces.length > 0 && (
-              <div className="bg-amber-500/10 border border-amber-500/25 rounded-xl p-4 space-y-2">
-                <div className="text-xs font-bold uppercase tracking-wider text-amber-300">
+              <div className="bg-warning-500/10 border border-warning-500/25 rounded-xl p-4 space-y-2">
+                <div className="text-xs font-bold uppercase tracking-wider text-warning-300">
                   Awaiting Product Manager Enrichment ({awaitingCatalogPieces.length})
                 </div>
-                <p className="text-xs text-gray-300">
+                <p className="text-xs text-ink-300">
                   These tagged pieces are priced and linked to draft catalog items, and will unlock for outward once Product Manager assigns Categories, Collections, Images, Recommendations &amp; publishes them.
                 </p>
                 <div className="flex flex-wrap gap-2 pt-1">
                   {awaitingCatalogPieces.map((p) => (
                     <span
                       key={p.id}
-                      className="px-2.5 py-1 rounded-lg bg-[#0a0a0a] border border-amber-500/30 text-xs font-mono text-amber-200"
+                      className="px-2.5 py-1 rounded-lg bg-canvas border border-warning-500/30 text-xs font-mono text-warning-200"
                     >
                       {p.barcode} • {p.itemName} ({p.livePrice ? `₹${p.livePrice.toLocaleString('en-IN')}` : 'Priced'})
                     </span>
@@ -719,7 +719,7 @@ export default function BarcodeDept() {
                 type="button"
                 disabled={saving || selectedOutwardIds.length === 0}
                 onClick={handlePostOutward}
-                className="px-5 py-2.5 bg-yellow-500 hover:bg-yellow-400 disabled:opacity-40 text-black font-bold rounded-xl text-sm inline-flex items-center gap-2"
+                className="px-5 py-2.5 bg-gold-500 hover:bg-gold-400 disabled:opacity-40 text-on-accent font-bold rounded-xl text-sm inline-flex items-center gap-2"
               >
                 <Send className="w-4 h-4" />
                 <span>Post Barcode Outward ({selectedOutwardIds.length})</span>
@@ -727,12 +727,12 @@ export default function BarcodeDept() {
             </div>
           </div>
 
-          <div className="bg-[#141414] border border-white/10 rounded-2xl overflow-hidden">
-            <div className="px-5 py-3 border-b border-white/5 text-xs font-bold uppercase text-gray-400">
+          <div className="bg-surface border border-fg/10 rounded-2xl overflow-hidden">
+            <div className="px-5 py-3 border-b border-fg/5 text-xs font-bold uppercase text-ink-400">
               Recent Barcode Outwards
             </div>
             <table className="w-full text-left text-sm">
-              <thead className="bg-[#1a1a1a] text-xs uppercase text-gray-400">
+              <thead className="bg-surface-2 text-xs uppercase text-ink-400">
                 <tr>
                   <th className="px-4 py-3">Voucher #</th>
                   <th className="px-4 py-3">Destination Branch & Counter</th>
@@ -740,14 +740,14 @@ export default function BarcodeDept() {
                   <th className="px-4 py-3">Barcodes</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-white/5">
+              <tbody className="divide-y divide-fg/5">
                 {outwards.map((o) => (
                   <tr key={o.id}>
-                    <td className="px-4 py-3 font-mono font-bold text-yellow-400">{o.voucher_number}</td>
-                    <td className="px-4 py-3 text-white">
+                    <td className="px-4 py-3 font-mono font-bold text-gold-400">{o.voucher_number}</td>
+                    <td className="px-4 py-3 text-heading">
                       {o.to_branch.name} ({o.to_branch.code}) • {o.to_counter.code}
                     </td>
-                    <td className="px-4 py-3 text-gray-300">
+                    <td className="px-4 py-3 text-ink-300">
                       {o.total_pieces} pcs • {o.total_net_weight_gm}g
                     </td>
                     <td className="px-4 py-3 font-mono text-xs text-cyan-300">
@@ -763,22 +763,22 @@ export default function BarcodeDept() {
 
       {/* Tagging Modal */}
       {tagTarget && (
-        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-50 bg-scrim/80 backdrop-blur-sm flex items-center justify-center p-4">
           <form
             onSubmit={handleTagSubmit}
-            className="bg-[#141414] border border-white/10 rounded-2xl w-full max-w-lg max-h-[90vh] overflow-y-auto p-6 space-y-4"
+            className="bg-surface border border-fg/10 rounded-2xl w-full max-w-lg max-h-[90vh] overflow-y-auto p-6 space-y-4"
           >
             <div>
-              <h3 className="text-lg font-bold text-white">
+              <h3 className="text-lg font-bold text-heading">
                 Tag &amp; Verify Physical Weight ({tagTarget.pieceCode})
               </h3>
-              <p className="text-xs text-gray-400 mt-0.5">
+              <p className="text-xs text-ink-400 mt-0.5">
                 {tagTarget.itemName} • {tagTarget.material || 'GOLD'} {tagTarget.purity} — Pricing Engine will create/update the draft Product automatically.
               </p>
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <label className="block text-xs text-gray-400 mb-1">Actual Gross (gm)</label>
+                <label className="block text-xs text-ink-400 mb-1">Actual Gross (gm)</label>
                 <input
                   type="number"
                   step="0.001"
@@ -787,11 +787,11 @@ export default function BarcodeDept() {
                   onChange={(e) =>
                     setTagForm({ ...tagForm, actual_gross_weight_gm: parseFloat(e.target.value) || 0 })
                   }
-                  className="w-full bg-[#0a0a0a] border border-white/10 rounded-lg px-3 py-2 text-sm text-white"
+                  className="w-full bg-canvas border border-fg/10 rounded-lg px-3 py-2 text-sm text-heading"
                 />
               </div>
               <div>
-                <label className="block text-xs text-gray-400 mb-1">Actual Net Gold (gm)</label>
+                <label className="block text-xs text-ink-400 mb-1">Actual Net Gold (gm)</label>
                 <input
                   type="number"
                   step="0.001"
@@ -800,11 +800,11 @@ export default function BarcodeDept() {
                   onChange={(e) =>
                     setTagForm({ ...tagForm, actual_net_weight_gm: parseFloat(e.target.value) || 0 })
                   }
-                  className="w-full bg-[#0a0a0a] border border-white/10 rounded-lg px-3 py-2 text-sm text-white"
+                  className="w-full bg-canvas border border-fg/10 rounded-lg px-3 py-2 text-sm text-heading"
                 />
               </div>
               <div>
-                <label className="block text-xs text-gray-400 mb-1">Actual Stone (gm)</label>
+                <label className="block text-xs text-ink-400 mb-1">Actual Stone (gm)</label>
                 <input
                   type="number"
                   step="0.001"
@@ -813,11 +813,11 @@ export default function BarcodeDept() {
                   onChange={(e) =>
                     setTagForm({ ...tagForm, actual_stone_weight_gm: parseFloat(e.target.value) || 0 })
                   }
-                  className="w-full bg-[#0a0a0a] border border-white/10 rounded-lg px-3 py-2 text-sm text-white"
+                  className="w-full bg-canvas border border-fg/10 rounded-lg px-3 py-2 text-sm text-heading"
                 />
               </div>
               <div>
-                <label className="block text-xs text-gray-400 mb-1">Diamond (ct)</label>
+                <label className="block text-xs text-ink-400 mb-1">Diamond (ct)</label>
                 <input
                   type="number"
                   step="0.001"
@@ -826,11 +826,11 @@ export default function BarcodeDept() {
                   onChange={(e) =>
                     setTagForm({ ...tagForm, actual_diamond_weight_ct: parseFloat(e.target.value) || 0 })
                   }
-                  className="w-full bg-[#0a0a0a] border border-white/10 rounded-lg px-3 py-2 text-sm text-white"
+                  className="w-full bg-canvas border border-fg/10 rounded-lg px-3 py-2 text-sm text-heading"
                 />
               </div>
               <div>
-                <label className="block text-xs text-gray-400 mb-1">Making Charge (%)</label>
+                <label className="block text-xs text-ink-400 mb-1">Making Charge (%)</label>
                 <input
                   type="number"
                   step="0.1"
@@ -839,11 +839,11 @@ export default function BarcodeDept() {
                   onChange={(e) =>
                     setTagForm({ ...tagForm, making_charge_pct: parseFloat(e.target.value) || 0 })
                   }
-                  className="w-full bg-[#0a0a0a] border border-white/10 rounded-lg px-3 py-2 text-sm text-white"
+                  className="w-full bg-canvas border border-fg/10 rounded-lg px-3 py-2 text-sm text-heading"
                 />
               </div>
               <div>
-                <label className="block text-xs text-gray-400 mb-1">Stone / Extra Charge (₹)</label>
+                <label className="block text-xs text-ink-400 mb-1">Stone / Extra Charge (₹)</label>
                 <input
                   type="number"
                   step="1"
@@ -852,33 +852,33 @@ export default function BarcodeDept() {
                   onChange={(e) =>
                     setTagForm({ ...tagForm, stone_charge: parseFloat(e.target.value) || 0 })
                   }
-                  className="w-full bg-[#0a0a0a] border border-white/10 rounded-lg px-3 py-2 text-sm text-white"
+                  className="w-full bg-canvas border border-fg/10 rounded-lg px-3 py-2 text-sm text-heading"
                 />
               </div>
             </div>
 
             {modalEstimatedPrice && (
-              <div className="bg-[#0a0a0a] border border-yellow-500/25 rounded-xl p-3 space-y-2 text-xs">
-                <div className="flex justify-between items-center text-yellow-400 font-bold uppercase tracking-wider">
+              <div className="bg-canvas border border-gold-500/25 rounded-xl p-3 space-y-2 text-xs">
+                <div className="flex justify-between items-center text-gold-400 font-bold uppercase tracking-wider">
                   <span>Live Pricing Engine Preview</span>
                   <span>Rate ₹{modalEstimatedPrice.matchedRate.toLocaleString('en-IN')}/g</span>
                 </div>
                 <div className="grid grid-cols-4 gap-2">
                   <div>
-                    <span className="text-gray-500 block">Metal</span>
-                    <span className="text-white font-semibold">₹{modalEstimatedPrice.metalValue.toLocaleString('en-IN')}</span>
+                    <span className="text-ink-500 block">Metal</span>
+                    <span className="text-heading font-semibold">₹{modalEstimatedPrice.metalValue.toLocaleString('en-IN')}</span>
                   </div>
                   <div>
-                    <span className="text-gray-500 block">Making</span>
-                    <span className="text-white font-semibold">₹{modalEstimatedPrice.makingCharge.toLocaleString('en-IN')}</span>
+                    <span className="text-ink-500 block">Making</span>
+                    <span className="text-heading font-semibold">₹{modalEstimatedPrice.makingCharge.toLocaleString('en-IN')}</span>
                   </div>
                   <div>
-                    <span className="text-gray-500 block">Stone/Dia</span>
-                    <span className="text-white font-semibold">₹{modalEstimatedPrice.stoneAndDiamond.toLocaleString('en-IN')}</span>
+                    <span className="text-ink-500 block">Stone/Dia</span>
+                    <span className="text-heading font-semibold">₹{modalEstimatedPrice.stoneAndDiamond.toLocaleString('en-IN')}</span>
                   </div>
                   <div>
-                    <span className="text-gray-500 block">Total ({modalEstimatedPrice.gstRate}% GST)</span>
-                    <span className="text-yellow-400 font-bold">₹{modalEstimatedPrice.total.toLocaleString('en-IN')}</span>
+                    <span className="text-ink-500 block">Total ({modalEstimatedPrice.gstRate}% GST)</span>
+                    <span className="text-gold-400 font-bold">₹{modalEstimatedPrice.total.toLocaleString('en-IN')}</span>
                   </div>
                 </div>
               </div>
@@ -889,27 +889,27 @@ export default function BarcodeDept() {
               placeholder="HUID (if stamped)"
               value={tagForm.huid}
               onChange={(e) => setTagForm({ ...tagForm, huid: e.target.value.toUpperCase() })}
-              className="w-full bg-[#0a0a0a] border border-white/10 rounded-lg px-3 py-2 text-sm text-white font-mono"
+              className="w-full bg-canvas border border-fg/10 rounded-lg px-3 py-2 text-sm text-heading font-mono"
             />
             <input
               type="text"
               placeholder="Weight mismatch note (if difference > 0.02g)"
               value={tagForm.mismatch_reason}
               onChange={(e) => setTagForm({ ...tagForm, mismatch_reason: e.target.value })}
-              className="w-full bg-[#0a0a0a] border border-white/10 rounded-lg px-3 py-2 text-sm text-white"
+              className="w-full bg-canvas border border-fg/10 rounded-lg px-3 py-2 text-sm text-heading"
             />
             <div className="flex justify-end gap-2 pt-2">
               <button
                 type="button"
                 onClick={() => setTagTarget(null)}
-                className="px-4 py-2 text-sm text-gray-400"
+                className="px-4 py-2 text-sm text-ink-400"
               >
                 Cancel
               </button>
               <button
                 type="submit"
                 disabled={saving}
-                className="px-4 py-2 bg-yellow-500 text-black font-bold rounded-xl text-sm"
+                className="px-4 py-2 bg-gold-500 text-on-accent font-bold rounded-xl text-sm"
               >
                 {saving ? 'Tagging & Pricing...' : 'Generate Barcode, Price & Save Draft'}
               </button>

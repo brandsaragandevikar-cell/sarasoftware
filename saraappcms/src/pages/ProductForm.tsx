@@ -399,24 +399,24 @@ export default function ProductForm() {
   };
 
   if (loading) {
-    return <div className="flex justify-center py-20"><Loader2 className="w-8 h-8 text-indigo-500 animate-spin" /></div>;
+    return <div className="flex justify-center py-20"><Loader2 className="w-8 h-8 text-info-500 animate-spin" /></div>;
   }
 
   return (
     <div className="max-w-5xl mx-auto pb-8">
       <div className="flex items-center space-x-4 mb-8">
-        <button type="button" onClick={() => navigate('/products')} className="p-2 text-gray-400 hover:text-white bg-[#141414] rounded-lg border border-white/5">
+        <button type="button" onClick={() => navigate('/products')} className="p-2 text-ink-400 hover:text-heading bg-surface rounded-lg border border-fg/5">
           <ArrowLeft className="w-5 h-5" />
         </button>
         <div className="flex-1">
-          <h2 className="text-[20px] font-semibold text-white mb-1">{isEditing ? 'Edit Product' : 'New Product'}</h2>
-          <p className="text-gray-400">Add detailed product specs and component pricing.</p>
+          <h2 className="text-[20px] font-semibold text-heading mb-1">{isEditing ? 'Edit Product' : 'New Product'}</h2>
+          <p className="text-ink-400">Add detailed product specs and component pricing.</p>
         </div>
         {!isEditing && (
           <button
             type="button"
             onClick={() => navigate('/products/import')}
-            className="flex items-center space-x-2 px-4 py-2 bg-[#141414] text-white border border-white/10 rounded-lg hover:bg-white/5 transition"
+            className="flex items-center space-x-2 px-4 py-2 bg-surface text-heading border border-fg/10 rounded-lg hover:bg-fg/5 transition"
           >
             <UploadCloud className="w-4 h-4" />
             <span>Bulk Import</span>
@@ -426,41 +426,41 @@ export default function ProductForm() {
 
       <form onSubmit={handleSave} className="space-y-8">
         {linkedPieces.length > 0 && (
-          <div className="bg-amber-500/10 border border-amber-500/30 rounded-2xl p-6 space-y-3">
+          <div className="bg-warning-500/10 border border-warning-500/30 rounded-2xl p-6 space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-2 text-amber-300 font-bold text-sm uppercase tracking-wider">
+              <div className="flex items-center gap-2 text-warning-300 font-bold text-sm uppercase tracking-wider">
                 <Barcode className="w-4 h-4" />
                 <span>Linked Barcoded Stock ({linkedPieces.length} piece)</span>
               </div>
               {linkedPieces.every((p) => p.is_catalog_ready) ? (
-                <span className="px-3 py-1 rounded-full text-xs font-semibold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
+                <span className="px-3 py-1 rounded-full text-xs font-semibold bg-success-500/15 text-success-300 border border-success-500/30">
                   Catalog Ready • Unlocked for Barcode Outward
                 </span>
               ) : (
-                <span className="px-3 py-1 rounded-full text-xs font-semibold bg-amber-500/20 text-amber-200 border border-amber-500/40">
+                <span className="px-3 py-1 rounded-full text-xs font-semibold bg-warning-500/20 text-warning-200 border border-warning-500/40">
                   Awaiting Enrichment &amp; Publish for Barcode Outward
                 </span>
               )}
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
               {linkedPieces.map((lp) => (
-                <div key={lp.id} className="bg-[#0a0a0a] border border-white/10 rounded-xl px-4 py-3 space-y-1">
+                <div key={lp.id} className="bg-canvas border border-fg/10 rounded-xl px-4 py-3 space-y-1">
                   <div className="font-mono font-bold text-cyan-300">
-                    {lp.barcode || lp.piece_code} <span className="text-gray-400 font-normal">({lp.piece_code})</span>
+                    {lp.barcode || lp.piece_code} <span className="text-ink-400 font-normal">({lp.piece_code})</span>
                   </div>
-                  <div className="text-gray-300">
+                  <div className="text-ink-300">
                     {lp.material} {lp.purity} • Gross {lp.actual_gross_weight_gm ?? lp.gross_weight_gm}g / Net {lp.actual_net_weight_gm ?? lp.net_gold_weight_gm}g
                     {lp.diamond_weight_ct ? ` / Dia ${lp.diamond_weight_ct}ct` : ''}
                   </div>
                 </div>
               ))}
             </div>
-            <label className="flex items-center gap-2 text-xs text-gray-200 cursor-pointer pt-1">
+            <label className="flex items-center gap-2 text-xs text-ink-200 cursor-pointer pt-1">
               <input
                 type="checkbox"
                 checked={applyToSiblings}
                 onChange={(e) => setApplyToSiblings(e.target.checked)}
-                className="w-4 h-4 rounded border-gray-600 bg-[#0a0a0a] text-indigo-500"
+                className="w-4 h-4 rounded border-ink-600 bg-canvas text-info-500"
               />
               <span>
                 Also apply this Category, Collection, Images &amp; Recommendations to all pending pieces from the same purchase line
@@ -470,24 +470,24 @@ export default function ProductForm() {
         )}
 
         {/* Basic Info */}
-        <div className="bg-[#141414] border border-white/5 rounded-2xl p-8 shadow-2xl">
-          <h3 className="text-lg font-bold text-white mb-6">Basic Information</h3>
+        <div className="bg-surface border border-fg/5 rounded-2xl p-8 shadow-2xl">
+          <h3 className="text-lg font-bold text-heading mb-6">Basic Information</h3>
           <div className="grid grid-cols-2 gap-6">
             <div>
-              <label className="block text-sm font-medium text-gray-400 mb-2">Product Name *</label>
-              <input type="text" required value={formData.name} onChange={e => setFormData({ ...formData, name: e.target.value })} className="w-full bg-[#0a0a0a] border border-white/10 rounded-lg px-3 py-2 text-[14px] text-white focus:border-indigo-500" />
+              <label className="block text-sm font-medium text-ink-400 mb-2">Product Name *</label>
+              <input type="text" required value={formData.name} onChange={e => setFormData({ ...formData, name: e.target.value })} className="w-full bg-canvas border border-fg/10 rounded-lg px-3 py-2 text-[14px] text-heading focus:border-info-500" />
             </div>
             <div>
-              <label className="block text-sm font-medium text-gray-400 mb-2">SKU *</label>
-              <input type="text" required value={formData.sku} onChange={e => setFormData({ ...formData, sku: e.target.value })} className="w-full bg-[#0a0a0a] border border-white/10 rounded-lg px-3 py-2 text-[14px] text-white focus:border-indigo-500 font-mono" />
+              <label className="block text-sm font-medium text-ink-400 mb-2">SKU *</label>
+              <input type="text" required value={formData.sku} onChange={e => setFormData({ ...formData, sku: e.target.value })} className="w-full bg-canvas border border-fg/10 rounded-lg px-3 py-2 text-[14px] text-heading focus:border-info-500 font-mono" />
             </div>
             <div className="col-span-2">
-              <label className="block text-sm font-medium text-gray-400 mb-2">Short Description</label>
-              <input type="text" value={formData.short_description} onChange={e => setFormData({ ...formData, short_description: e.target.value })} className="w-full bg-[#0a0a0a] border border-white/10 rounded-lg px-3 py-2 text-[14px] text-white focus:border-indigo-500" />
+              <label className="block text-sm font-medium text-ink-400 mb-2">Short Description</label>
+              <input type="text" value={formData.short_description} onChange={e => setFormData({ ...formData, short_description: e.target.value })} className="w-full bg-canvas border border-fg/10 rounded-lg px-3 py-2 text-[14px] text-heading focus:border-info-500" />
             </div>
 
             <div>
-              <label className="block text-sm font-medium text-gray-400 mb-2">Category</label>
+              <label className="block text-sm font-medium text-ink-400 mb-2">Category</label>
               <SearchableMultiSelect
                 options={categories}
                 selectedIds={selectedCategoryIds}
@@ -498,7 +498,7 @@ export default function ProductForm() {
               />
             </div>
             <div>
-              <label className="block text-sm font-medium text-gray-400 mb-2">Collection</label>
+              <label className="block text-sm font-medium text-ink-400 mb-2">Collection</label>
               <SearchableMultiSelect
                 options={collections}
                 selectedIds={selectedCollectionIds}
@@ -510,7 +510,7 @@ export default function ProductForm() {
             </div>
 
             <div className="col-span-2">
-              <label className="block text-sm font-medium text-gray-400 mb-2">
+              <label className="block text-sm font-medium text-ink-400 mb-2">
                 Recommended Products (You May Also Like)
               </label>
               <SearchableMultiSelect
@@ -524,8 +524,8 @@ export default function ProductForm() {
             </div>
 
             <div>
-              <label className="block text-sm font-medium text-gray-400 mb-2">Status</label>
-              <select value={formData.status} onChange={e => setFormData({ ...formData, status: e.target.value })} className="w-full bg-[#0a0a0a] border border-white/10 rounded-lg px-3 py-2 text-[14px] text-white focus:border-indigo-500">
+              <label className="block text-sm font-medium text-ink-400 mb-2">Status</label>
+              <select value={formData.status} onChange={e => setFormData({ ...formData, status: e.target.value })} className="w-full bg-canvas border border-fg/10 rounded-lg px-3 py-2 text-[14px] text-heading focus:border-info-500">
                 <option value="ACTIVE">Active</option>
                 <option value="INACTIVE">Inactive</option>
                 <option value="DRAFT">Draft</option>
@@ -533,7 +533,7 @@ export default function ProductForm() {
             </div>
 
             <div>
-              <label className="block text-sm font-medium text-gray-400 mb-2">Gross Weight (g)</label>
+              <label className="block text-sm font-medium text-ink-400 mb-2">Gross Weight (g)</label>
               <input
                 type="number"
                 step="0.001"
@@ -541,12 +541,12 @@ export default function ProductForm() {
                 placeholder="e.g. 5.50"
                 value={formData.gross_weight}
                 onChange={e => setFormData({ ...formData, gross_weight: e.target.value })}
-                className="w-full bg-[#0a0a0a] border border-white/10 rounded-lg px-3 py-2 text-[14px] text-white focus:border-indigo-500"
+                className="w-full bg-canvas border border-fg/10 rounded-lg px-3 py-2 text-[14px] text-heading focus:border-info-500"
               />
             </div>
 
             <div>
-              <label className="block text-sm font-medium text-gray-400 mb-2">Net Weight (g)</label>
+              <label className="block text-sm font-medium text-ink-400 mb-2">Net Weight (g)</label>
               <input
                 type="number"
                 step="0.001"
@@ -554,7 +554,7 @@ export default function ProductForm() {
                 placeholder="e.g. 4.80"
                 value={formData.net_weight}
                 onChange={e => setFormData({ ...formData, net_weight: e.target.value })}
-                className="w-full bg-[#0a0a0a] border border-white/10 rounded-lg px-3 py-2 text-[14px] text-white focus:border-indigo-500"
+                className="w-full bg-canvas border border-fg/10 rounded-lg px-3 py-2 text-[14px] text-heading focus:border-info-500"
               />
             </div>
 
@@ -587,21 +587,21 @@ export default function ProductForm() {
                     }
                     setFormData({ ...formData, is_featured: isChecked });
                   }}
-                  className="w-5 h-5 rounded border-gray-600 bg-[#0a0a0a] text-indigo-500 focus:ring-indigo-500"
+                  className="w-5 h-5 rounded border-ink-600 bg-canvas text-info-500 focus:ring-info-500"
                 />
-                <span className="text-white font-medium">Feature this product on homepage</span>
+                <span className="text-heading font-medium">Feature this product on homepage</span>
               </label>
             </div>
           </div>
 
-          <div className="mt-8 pt-8 border-t border-white/5">
-            <label className="block text-sm font-bold text-white mb-4">Store Availability</label>
+          <div className="mt-8 pt-8 border-t border-fg/5">
+            <label className="block text-sm font-bold text-heading mb-4">Store Availability</label>
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
               {branches.map(b => (
-                <label key={b.id} className="flex items-start space-x-3 cursor-pointer p-4 rounded-xl border border-white/5 bg-[#0a0a0a] hover:bg-white/5 transition">
+                <label key={b.id} className="flex items-start space-x-3 cursor-pointer p-4 rounded-xl border border-fg/5 bg-canvas hover:bg-fg/5 transition">
                   <input
                     type="checkbox"
-                    className="w-5 h-5 rounded border-gray-600 bg-[#141414] text-indigo-500 focus:ring-indigo-500 mt-0.5"
+                    className="w-5 h-5 rounded border-ink-600 bg-surface text-info-500 focus:ring-info-500 mt-0.5"
                     checked={formData.branch_ids.includes(b.id)}
                     onChange={e => {
                       const isChecked = e.target.checked;
@@ -614,8 +614,8 @@ export default function ProductForm() {
                     }}
                   />
                   <div className="flex flex-col">
-                    <span className="text-sm font-medium text-white leading-snug">{b.name}</span>
-                    <span className="text-xs text-gray-500 mt-1">{b.city || 'No city specified'}</span>
+                    <span className="text-sm font-medium text-heading leading-snug">{b.name}</span>
+                    <span className="text-xs text-ink-500 mt-1">{b.city || 'No city specified'}</span>
                   </div>
                 </label>
               ))}
@@ -624,15 +624,15 @@ export default function ProductForm() {
         </div>
 
         {/* Images */}
-        <div className="bg-[#141414] border border-white/5 rounded-2xl p-8 shadow-2xl">
+        <div className="bg-surface border border-fg/5 rounded-2xl p-8 shadow-2xl">
           <div className="flex justify-between items-center mb-6">
-            <h3 className="text-lg font-bold text-white">Product Images</h3>
+            <h3 className="text-lg font-bold text-heading">Product Images</h3>
             <div className="flex space-x-4">
-              <label className="flex items-center space-x-2 text-sm text-indigo-400 hover:text-indigo-300 cursor-pointer">
+              <label className="flex items-center space-x-2 text-sm text-info-400 hover:text-info-300 cursor-pointer">
                 <UploadCloud className="w-4 h-4" /> <span>Upload Image(s)</span>
                 <input type="file" accept="image/*" multiple className="hidden" onChange={handleImageUpload} />
               </label>
-              <button type="button" onClick={addImage} className="flex items-center space-x-2 text-sm text-indigo-400 hover:text-indigo-300">
+              <button type="button" onClick={addImage} className="flex items-center space-x-2 text-sm text-info-400 hover:text-info-300">
                 <Plus className="w-4 h-4" /> <span>Add URL</span>
               </button>
             </div>
@@ -640,14 +640,14 @@ export default function ProductForm() {
 
           <div className="space-y-4">
             {formData.images.map((img: any, i: number) => (
-              <div key={i} className="flex items-start space-x-4 bg-[#0a0a0a] p-4 rounded-xl border border-white/5">
-                <div className="w-16 h-16 shrink-0 bg-[#1a1a1a] rounded-lg flex items-center justify-center border border-white/10 overflow-hidden">
-                  {img.image_url ? <img src={img.image_url?.startsWith('/') ? `${BACKEND_ORIGIN}${img.image_url}` : img.image_url} alt="" className="w-full h-full object-cover" /> : <ImageIcon className="w-6 h-6 text-gray-600" />}
+              <div key={i} className="flex items-start space-x-4 bg-canvas p-4 rounded-xl border border-fg/5">
+                <div className="w-16 h-16 shrink-0 bg-surface-2 rounded-lg flex items-center justify-center border border-fg/10 overflow-hidden">
+                  {img.image_url ? <img src={img.image_url?.startsWith('/') ? `${BACKEND_ORIGIN}${img.image_url}` : img.image_url} alt="" className="w-full h-full object-cover" /> : <ImageIcon className="w-6 h-6 text-ink-600" />}
                 </div>
                 <div className="flex-1 space-y-3">
-                  <input type="text" placeholder="Image URL or Path (e.g. /uploads/... or https://...)" required value={img.image_url} onChange={e => updateImage(i, 'image_url', e.target.value)} className="w-full bg-transparent border-b border-white/10 px-2 py-1 text-white focus:outline-none focus:border-indigo-500" />
+                  <input type="text" placeholder="Image URL or Path (e.g. /uploads/... or https://...)" required value={img.image_url} onChange={e => updateImage(i, 'image_url', e.target.value)} className="w-full bg-transparent border-b border-fg/10 px-2 py-1 text-heading focus:outline-none focus:border-info-500" />
                   <div className="flex space-x-4 px-2">
-                    <label className="flex items-center space-x-2 text-sm text-gray-400">
+                    <label className="flex items-center space-x-2 text-sm text-ink-400">
                       <input type="radio" name="primary_image" checked={img.is_primary} onChange={() => {
                         const newImgs = formData.images.map((img: any) => ({ ...img, is_primary: false }));
                         newImgs[i].is_primary = true;
@@ -657,34 +657,34 @@ export default function ProductForm() {
                     </label>
                   </div>
                 </div>
-                <button type="button" onClick={() => removeImage(i)} className="p-2 text-gray-500 hover:text-red-400 mt-2">
+                <button type="button" onClick={() => removeImage(i)} className="p-2 text-ink-500 hover:text-danger-400 mt-2">
                   <Trash2 className="w-4 h-4" />
                 </button>
               </div>
             ))}
-            {formData.images.length === 0 && <div className="text-center py-6 text-gray-500 text-sm border border-dashed border-white/10 rounded-xl">No images added.</div>}
+            {formData.images.length === 0 && <div className="text-center py-6 text-ink-500 text-sm border border-dashed border-fg/10 rounded-xl">No images added.</div>}
           </div>
         </div>
 
         {/* Components */}
-        <div className="bg-[#141414] border border-white/5 rounded-2xl p-8 shadow-2xl">
+        <div className="bg-surface border border-fg/5 rounded-2xl p-8 shadow-2xl">
           <div className="flex justify-between items-center mb-6">
             <div>
-              <h3 className="text-lg font-bold text-white mb-1">Pricing Components</h3>
-              <p className="text-xs text-gray-500">Define the metal, stones, and labor charges that make up the final price.</p>
+              <h3 className="text-lg font-bold text-heading mb-1">Pricing Components</h3>
+              <p className="text-xs text-ink-500">Define the metal, stones, and labor charges that make up the final price.</p>
             </div>
-            <button type="button" onClick={addComponent} className="flex items-center space-x-2 px-3 py-1.5 bg-indigo-500/10 text-indigo-400 rounded-lg hover:bg-indigo-500/20 text-sm font-medium">
+            <button type="button" onClick={addComponent} className="flex items-center space-x-2 px-3 py-1.5 bg-info-500/10 text-info-400 rounded-lg hover:bg-info-500/20 text-sm font-medium">
               <Plus className="w-4 h-4" /> <span>Add Component</span>
             </button>
           </div>
 
           <div className="space-y-4">
             {formData.components.map((comp: any, i: number) => (
-              <div key={i} className="bg-[#0a0a0a] p-5 rounded-xl border border-white/5 relative group">
+              <div key={i} className="bg-canvas p-5 rounded-xl border border-fg/5 relative group">
                 <div className="grid grid-cols-4 gap-4">
                   <div>
-                    <label className="block text-xs font-medium text-gray-500 mb-1 uppercase tracking-wider">Type</label>
-                    <select value={comp.component_type} onChange={e => updateComponent(i, 'component_type', e.target.value)} className="w-full bg-[#141414] border border-white/10 rounded text-sm px-2 py-1.5 text-white">
+                    <label className="block text-xs font-medium text-ink-500 mb-1 uppercase tracking-wider">Type</label>
+                    <select value={comp.component_type} onChange={e => updateComponent(i, 'component_type', e.target.value)} className="w-full bg-surface border border-fg/10 rounded text-sm px-2 py-1.5 text-heading">
                       <option value="METAL">Metal</option>
                       <option value="DIAMOND">Diamond</option>
                       <option value="STONE">Stone</option>
@@ -693,80 +693,80 @@ export default function ProductForm() {
                     </select>
                   </div>
                   <div>
-                    <label className="block text-xs font-medium text-gray-500 mb-1 uppercase tracking-wider">Material</label>
-                    <input type="text" placeholder="e.g. GOLD" value={comp.material || ''} onChange={e => updateComponent(i, 'material', e.target.value)} className="w-full bg-[#141414] border border-white/10 rounded text-sm px-2 py-1.5 text-white" />
+                    <label className="block text-xs font-medium text-ink-500 mb-1 uppercase tracking-wider">Material</label>
+                    <input type="text" placeholder="e.g. GOLD" value={comp.material || ''} onChange={e => updateComponent(i, 'material', e.target.value)} className="w-full bg-surface border border-fg/10 rounded text-sm px-2 py-1.5 text-heading" />
                   </div>
                   <div>
-                    <label className="block text-xs font-medium text-gray-500 mb-1 uppercase tracking-wider">Purity</label>
-                    <input type="text" placeholder="e.g. 22K" value={comp.purity || ''} onChange={e => updateComponent(i, 'purity', e.target.value)} className="w-full bg-[#141414] border border-white/10 rounded text-sm px-2 py-1.5 text-white" />
+                    <label className="block text-xs font-medium text-ink-500 mb-1 uppercase tracking-wider">Purity</label>
+                    <input type="text" placeholder="e.g. 22K" value={comp.purity || ''} onChange={e => updateComponent(i, 'purity', e.target.value)} className="w-full bg-surface border border-fg/10 rounded text-sm px-2 py-1.5 text-heading" />
                   </div>
                   <div>
-                    <label className="block text-xs font-medium text-gray-500 mb-1 uppercase tracking-wider">Rate Link</label>
-                    <input type="text" placeholder="e.g. GOLD_22K" value={comp.rate_source || ''} onChange={e => updateComponent(i, 'rate_source', e.target.value)} className="w-full bg-[#141414] border border-white/10 rounded text-sm px-2 py-1.5 text-white font-mono" />
+                    <label className="block text-xs font-medium text-ink-500 mb-1 uppercase tracking-wider">Rate Link</label>
+                    <input type="text" placeholder="e.g. GOLD_22K" value={comp.rate_source || ''} onChange={e => updateComponent(i, 'rate_source', e.target.value)} className="w-full bg-surface border border-fg/10 rounded text-sm px-2 py-1.5 text-heading font-mono" />
                   </div>
 
                   <div>
-                    <label className="block text-xs font-medium text-gray-500 mb-1 uppercase tracking-wider">Weight</label>
-                    <input type="number" step="0.001" value={comp.weight || ''} onChange={e => updateComponent(i, 'weight', e.target.value)} className="w-full bg-[#141414] border border-white/10 rounded text-sm px-2 py-1.5 text-white" />
+                    <label className="block text-xs font-medium text-ink-500 mb-1 uppercase tracking-wider">Weight</label>
+                    <input type="number" step="0.001" value={comp.weight || ''} onChange={e => updateComponent(i, 'weight', e.target.value)} className="w-full bg-surface border border-fg/10 rounded text-sm px-2 py-1.5 text-heading" />
                   </div>
                   <div>
-                    <label className="block text-xs font-medium text-gray-500 mb-1 uppercase tracking-wider">Unit</label>
-                    <input type="text" placeholder="e.g. GM, CT" value={comp.weight_unit || ''} onChange={e => updateComponent(i, 'weight_unit', e.target.value)} className="w-full bg-[#141414] border border-white/10 rounded text-sm px-2 py-1.5 text-white" />
+                    <label className="block text-xs font-medium text-ink-500 mb-1 uppercase tracking-wider">Unit</label>
+                    <input type="text" placeholder="e.g. GM, CT" value={comp.weight_unit || ''} onChange={e => updateComponent(i, 'weight_unit', e.target.value)} className="w-full bg-surface border border-fg/10 rounded text-sm px-2 py-1.5 text-heading" />
                   </div>
                   <div>
-                    <label className="block text-xs font-medium text-gray-500 mb-1 uppercase tracking-wider">Fixed Charge (₹)</label>
-                    <input type="number" value={comp.fixed_charge || ''} onChange={e => updateComponent(i, 'fixed_charge', e.target.value)} className="w-full bg-[#141414] border border-white/10 rounded text-sm px-2 py-1.5 text-white" />
+                    <label className="block text-xs font-medium text-ink-500 mb-1 uppercase tracking-wider">Fixed Charge (₹)</label>
+                    <input type="number" value={comp.fixed_charge || ''} onChange={e => updateComponent(i, 'fixed_charge', e.target.value)} className="w-full bg-surface border border-fg/10 rounded text-sm px-2 py-1.5 text-heading" />
                   </div>
                   <div>
-                    <label className="block text-xs font-medium text-gray-500 mb-1 uppercase tracking-wider">% Charge (e.g. Tax)</label>
-                    <input type="number" value={comp.percentage_charge || ''} onChange={e => updateComponent(i, 'percentage_charge', e.target.value)} className="w-full bg-[#141414] border border-white/10 rounded text-sm px-2 py-1.5 text-white" />
+                    <label className="block text-xs font-medium text-ink-500 mb-1 uppercase tracking-wider">% Charge (e.g. Tax)</label>
+                    <input type="number" value={comp.percentage_charge || ''} onChange={e => updateComponent(i, 'percentage_charge', e.target.value)} className="w-full bg-surface border border-fg/10 rounded text-sm px-2 py-1.5 text-heading" />
                   </div>
                 </div>
 
-                <button type="button" onClick={() => removeComponent(i)} className="absolute top-2 right-2 p-1.5 bg-red-500/10 text-red-400 rounded opacity-0 group-hover:opacity-100 transition-opacity hover:bg-red-500/20">
+                <button type="button" onClick={() => removeComponent(i)} className="absolute top-2 right-2 p-1.5 bg-danger-500/10 text-danger-400 rounded opacity-0 group-hover:opacity-100 transition-opacity hover:bg-danger-500/20">
                   <Trash2 className="w-4 h-4" />
                 </button>
               </div>
             ))}
-            {formData.components.length === 0 && <div className="text-center py-6 text-gray-500 text-sm border border-dashed border-white/10 rounded-xl">No pricing components defined. Product will show as ₹0.</div>}
+            {formData.components.length === 0 && <div className="text-center py-6 text-ink-500 text-sm border border-dashed border-fg/10 rounded-xl">No pricing components defined. Product will show as ₹0.</div>}
           </div>
 
           {formData.components.length > 0 && pricePreview && (
-            <div className="mt-6 bg-[#0a0a0a] border border-yellow-500/25 rounded-xl p-4 space-y-3">
+            <div className="mt-6 bg-canvas border border-gold-500/25 rounded-xl p-4 space-y-3">
               <div className="flex items-center justify-between">
-                <span className="text-xs font-bold uppercase tracking-wider text-yellow-400">
+                <span className="text-xs font-bold uppercase tracking-wider text-gold-400">
                   Live Pricing Engine Preview
                 </span>
-                <span className="text-xs text-gray-400">
+                <span className="text-xs text-ink-400">
                   {previewLoading ? 'Recalculating...' : `GST ${pricePreview.gst_rate}% applied`}
                 </span>
               </div>
               <div className="grid grid-cols-2 sm:grid-cols-6 gap-3 text-xs">
                 <div>
-                  <span className="text-gray-500 block">Gold / Metal</span>
-                  <span className="text-white font-semibold">₹{pricePreview.price_breakup.gold.toLocaleString('en-IN')}</span>
+                  <span className="text-ink-500 block">Gold / Metal</span>
+                  <span className="text-heading font-semibold">₹{pricePreview.price_breakup.gold.toLocaleString('en-IN')}</span>
                 </div>
                 <div>
-                  <span className="text-gray-500 block">Diamond</span>
-                  <span className="text-white font-semibold">₹{pricePreview.price_breakup.diamond.toLocaleString('en-IN')}</span>
+                  <span className="text-ink-500 block">Diamond</span>
+                  <span className="text-heading font-semibold">₹{pricePreview.price_breakup.diamond.toLocaleString('en-IN')}</span>
                 </div>
                 <div>
-                  <span className="text-gray-500 block">Making</span>
-                  <span className="text-white font-semibold">₹{pricePreview.price_breakup.making.toLocaleString('en-IN')}</span>
+                  <span className="text-ink-500 block">Making</span>
+                  <span className="text-heading font-semibold">₹{pricePreview.price_breakup.making.toLocaleString('en-IN')}</span>
                 </div>
                 <div>
-                  <span className="text-gray-500 block">Stone / Other</span>
-                  <span className="text-white font-semibold">
+                  <span className="text-ink-500 block">Stone / Other</span>
+                  <span className="text-heading font-semibold">
                     ₹{(pricePreview.price_breakup.stone + pricePreview.price_breakup.other).toLocaleString('en-IN')}
                   </span>
                 </div>
                 <div>
-                  <span className="text-gray-500 block">GST ({pricePreview.gst_rate}%)</span>
-                  <span className="text-white font-semibold">₹{pricePreview.price_breakup.gst.toLocaleString('en-IN')}</span>
+                  <span className="text-ink-500 block">GST ({pricePreview.gst_rate}%)</span>
+                  <span className="text-heading font-semibold">₹{pricePreview.price_breakup.gst.toLocaleString('en-IN')}</span>
                 </div>
                 <div>
-                  <span className="text-gray-500 block">Final Total</span>
-                  <span className="text-yellow-400 font-bold text-sm">₹{pricePreview.price.toLocaleString('en-IN')}</span>
+                  <span className="text-ink-500 block">Final Total</span>
+                  <span className="text-gold-400 font-bold text-sm">₹{pricePreview.price.toLocaleString('en-IN')}</span>
                 </div>
               </div>
             </div>
@@ -774,8 +774,8 @@ export default function ProductForm() {
         </div>
 
         <div className="flex flex-wrap justify-end gap-4">
-          <button type="button" onClick={() => navigate('/products')} className="px-6 py-3 rounded-xl text-gray-400 font-medium hover:text-white transition">Cancel</button>
-          <button type="submit" disabled={saving} className="px-8 py-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold transition flex items-center space-x-2 disabled:opacity-50">
+          <button type="button" onClick={() => navigate('/products')} className="px-6 py-3 rounded-xl text-ink-400 font-medium hover:text-heading transition">Cancel</button>
+          <button type="submit" disabled={saving} className="px-8 py-3 rounded-xl bg-info-600 hover:bg-info-700 text-on-color font-bold transition flex items-center space-x-2 disabled:opacity-50">
             {saving ? <Loader2 className="w-5 h-5 animate-spin" /> : <Save className="w-5 h-5" />}
             <span>Save Product</span>
           </button>
@@ -784,7 +784,7 @@ export default function ProductForm() {
               type="button"
               disabled={saving}
               onClick={() => void submitProduct(true)}
-              className="px-8 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold transition flex items-center space-x-2 disabled:opacity-50"
+              className="px-8 py-3 rounded-xl bg-success-600 hover:bg-success-700 text-on-color font-bold transition flex items-center space-x-2 disabled:opacity-50"
             >
               {saving ? <Loader2 className="w-5 h-5 animate-spin" /> : <CheckCircle2 className="w-5 h-5" />}
               <span>Save &amp; Approve for Barcode Outward</span>

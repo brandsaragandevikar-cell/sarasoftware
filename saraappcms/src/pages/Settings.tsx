@@ -183,7 +183,7 @@ export default function Settings() {
   if (loading) {
     return (
       <div className="flex justify-center py-20">
-        <Loader2 className="w-8 h-8 text-yellow-500 animate-spin" />
+        <Loader2 className="w-8 h-8 text-gold-500 animate-spin" />
       </div>
     );
   }
@@ -192,11 +192,11 @@ export default function Settings() {
     <div className="max-w-7xl mx-auto pb-8 space-y-8">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h2 className="text-[20px] font-semibold text-white tracking-tight flex items-center gap-2.5">
-            <SettingsIcon className="w-5 h-5 text-yellow-400" />
+          <h2 className="text-[20px] font-semibold text-heading tracking-tight flex items-center gap-2.5">
+            <SettingsIcon className="w-5 h-5 text-gold-400" />
             <span>Billing Configuration, Series &amp; Purities</span>
           </h2>
-          <p className="text-sm text-gray-400 mt-1">
+          <p className="text-sm text-ink-400 mt-1">
             Configure branch invoice/voucher series, tax, rounding, reversal window, SaraCRM WhatsApp toggle, and metal purities.
           </p>
         </div>
@@ -205,16 +205,16 @@ export default function Settings() {
           <button
             type="button"
             onClick={() => setIsRoleMatrixOpen(true)}
-            className="inline-flex items-center gap-2 px-4 py-2.5 bg-[#141414] hover:bg-white/5 border border-white/10 hover:border-yellow-500/40 text-gray-200 hover:text-white text-sm font-semibold rounded-xl transition shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-yellow-500"
+            className="inline-flex items-center gap-2 px-4 py-2.5 bg-surface hover:bg-fg/5 border border-fg/10 hover:border-gold-500/40 text-ink-200 hover:text-heading text-sm font-semibold rounded-xl transition shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-gold-500"
           >
-            <ShieldCheck className="w-4 h-4 text-yellow-400" />
+            <ShieldCheck className="w-4 h-4 text-gold-400" />
             <span>Role &amp; Permissions</span>
           </button>
         )}
       </div>
 
       {!perms.canEditBillingConfig && (
-        <div className="bg-amber-500/10 border border-amber-500/20 p-4 rounded-xl flex items-center gap-2 text-amber-300 text-sm">
+        <div className="bg-warning-500/10 border border-warning-500/20 p-4 rounded-xl flex items-center gap-2 text-warning-300 text-sm">
           <ShieldAlert className="w-4 h-4" />
           <span>Read-only view. Only Super Admin / Admin can update billing configuration.</span>
         </div>
@@ -223,19 +223,19 @@ export default function Settings() {
       {/* Billing Configuration */}
       <form
         onSubmit={handleSaveConfig}
-        className="bg-[#141414] border border-white/10 rounded-2xl p-6 space-y-5"
+        className="bg-surface border border-fg/10 rounded-2xl p-6 space-y-5"
       >
-        <div className="flex flex-wrap items-center justify-between gap-4 border-b border-white/5 pb-4">
+        <div className="flex flex-wrap items-center justify-between gap-4 border-b border-fg/5 pb-4">
           <div>
-            <h3 className="text-lg font-bold text-white">Billing & Tax Configuration</h3>
-            <p className="text-xs text-gray-400">
+            <h3 className="text-lg font-bold text-heading">Billing & Tax Configuration</h3>
+            <p className="text-xs text-ink-400">
               Configured rules apply automatically during Cashier Invoice Finalization ({configs.length} saved rule sets).
             </p>
           </div>
           <select
             value={selectedBranchId}
             onChange={(e) => setSelectedBranchId(e.target.value)}
-            className="bg-[#0a0a0a] border border-white/10 rounded-xl px-4 py-2 text-sm text-white"
+            className="bg-canvas border border-fg/10 rounded-xl px-4 py-2 text-sm text-heading"
           >
             <option value="">Global Default Policy</option>
             {branches.map((b) => (
@@ -248,18 +248,18 @@ export default function Settings() {
 
         <div className="grid grid-cols-1 sm:grid-cols-5 gap-4">
           <div>
-            <label className="block text-xs font-bold text-gray-400 uppercase mb-1">Default GST %</label>
+            <label className="block text-xs font-bold text-ink-400 uppercase mb-1">Default GST %</label>
             <input
               type="number"
               step="0.1"
               disabled={!perms.canEditBillingConfig}
               value={form.default_gst_rate}
               onChange={(e) => setForm({ ...form, default_gst_rate: parseFloat(e.target.value) || 0 })}
-              className="w-full bg-[#0a0a0a] border border-white/10 rounded-lg px-3 py-2 text-white text-sm"
+              className="w-full bg-canvas border border-fg/10 rounded-lg px-3 py-2 text-heading text-sm"
             />
           </div>
           <div>
-            <label className="block text-xs font-bold text-gray-400 uppercase mb-1">Default Making %</label>
+            <label className="block text-xs font-bold text-ink-400 uppercase mb-1">Default Making %</label>
             <input
               type="number"
               step="0.5"
@@ -268,11 +268,11 @@ export default function Settings() {
               onChange={(e) =>
                 setForm({ ...form, default_making_charge_pct: parseFloat(e.target.value) || 0 })
               }
-              className="w-full bg-[#0a0a0a] border border-white/10 rounded-lg px-3 py-2 text-white text-sm"
+              className="w-full bg-canvas border border-fg/10 rounded-lg px-3 py-2 text-heading text-sm"
             />
           </div>
           <div>
-            <label className="block text-xs font-bold text-gray-400 uppercase mb-1">
+            <label className="block text-xs font-bold text-ink-400 uppercase mb-1">
               Cashier Max Disc %
             </label>
             <input
@@ -285,16 +285,16 @@ export default function Settings() {
               onChange={(e) =>
                 setForm({ ...form, cashier_max_discount_pct: parseFloat(e.target.value) || 0 })
               }
-              className="w-full bg-[#0a0a0a] border border-white/10 rounded-lg px-3 py-2 text-white text-sm"
+              className="w-full bg-canvas border border-fg/10 rounded-lg px-3 py-2 text-heading text-sm"
             />
           </div>
           <div>
-            <label className="block text-xs font-bold text-gray-400 uppercase mb-1">Rounding Mode</label>
+            <label className="block text-xs font-bold text-ink-400 uppercase mb-1">Rounding Mode</label>
             <select
               disabled={!perms.canEditBillingConfig}
               value={form.rounding_mode}
               onChange={(e) => setForm({ ...form, rounding_mode: e.target.value })}
-              className="w-full bg-[#0a0a0a] border border-white/10 rounded-lg px-3 py-2 text-white text-sm"
+              className="w-full bg-canvas border border-fg/10 rounded-lg px-3 py-2 text-heading text-sm"
             >
               <option value="NEAREST_RUPEE">Nearest Rupee</option>
               <option value="ROUND_UP">Round Up</option>
@@ -303,7 +303,7 @@ export default function Settings() {
             </select>
           </div>
           <div>
-            <label className="block text-xs font-bold text-gray-400 uppercase mb-1">
+            <label className="block text-xs font-bold text-ink-400 uppercase mb-1">
               Reversal Window (Days)
             </label>
             <input
@@ -311,19 +311,19 @@ export default function Settings() {
               disabled={!perms.canEditBillingConfig}
               value={form.reversal_window_days}
               onChange={(e) => setForm({ ...form, reversal_window_days: parseInt(e.target.value, 10) || 0 })}
-              className="w-full bg-[#0a0a0a] border border-white/10 rounded-lg px-3 py-2 text-white text-sm"
+              className="w-full bg-canvas border border-fg/10 rounded-lg px-3 py-2 text-heading text-sm"
             />
           </div>
         </div>
 
-        <div className="flex flex-wrap gap-6 text-sm text-gray-200 pt-2">
+        <div className="flex flex-wrap gap-6 text-sm text-ink-200 pt-2">
           <label className="flex items-center gap-2">
             <input
               type="checkbox"
               disabled={!perms.canEditBillingConfig}
               checked={form.whatsapp_enabled}
               onChange={(e) => setForm({ ...form, whatsapp_enabled: e.target.checked })}
-              className="accent-yellow-500"
+              className="accent-gold-500"
             />
             <span>Enable SaraCRM WhatsApp Invoice Delivery (Customer-requested)</span>
           </label>
@@ -333,7 +333,7 @@ export default function Settings() {
               disabled={!perms.canEditBillingConfig}
               checked={form.require_supervisor_for_reversal}
               onChange={(e) => setForm({ ...form, require_supervisor_for_reversal: e.target.checked })}
-              className="accent-yellow-500"
+              className="accent-gold-500"
             />
             <span>Require Supervisor Approval for Reversals</span>
           </label>
@@ -343,7 +343,7 @@ export default function Settings() {
               disabled={!perms.canEditBillingConfig}
               checked={form.allow_manual_rate_override}
               onChange={(e) => setForm({ ...form, allow_manual_rate_override: e.target.checked })}
-              className="accent-yellow-500"
+              className="accent-gold-500"
             />
             <span>Allow Manual Metal Rate Override in Billing</span>
           </label>
@@ -354,7 +354,7 @@ export default function Settings() {
             <button
               type="submit"
               disabled={saving}
-              className="flex items-center gap-2 px-5 py-2.5 bg-yellow-500 hover:bg-yellow-400 text-black font-bold rounded-xl text-sm"
+              className="flex items-center gap-2 px-5 py-2.5 bg-gold-500 hover:bg-gold-400 text-on-accent font-bold rounded-xl text-sm"
             >
               <Save className="w-4 h-4" />
               <span>{saving ? 'Saving...' : 'Save Billing Config'}</span>
@@ -365,13 +365,13 @@ export default function Settings() {
 
       {/* Voucher & Invoice Document Series */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        <div className="lg:col-span-2 bg-[#141414] border border-white/10 rounded-2xl p-6 space-y-4">
-          <h3 className="text-lg font-bold text-white flex items-center gap-2">
-            <FileDigit className="w-5 h-5 text-yellow-400" /> Voucher & Invoice Series
+        <div className="lg:col-span-2 bg-surface border border-fg/10 rounded-2xl p-6 space-y-4">
+          <h3 className="text-lg font-bold text-heading flex items-center gap-2">
+            <FileDigit className="w-5 h-5 text-gold-400" /> Voucher & Invoice Series
           </h3>
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm">
-              <thead className="bg-[#1a1a1a] text-xs uppercase text-gray-400">
+              <thead className="bg-surface-2 text-xs uppercase text-ink-400">
                 <tr>
                   <th className="px-3 py-2">Document Type</th>
                   <th className="px-3 py-2">Branch</th>
@@ -380,14 +380,14 @@ export default function Settings() {
                   <th className="px-3 py-2">Next #</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-white/5">
+              <tbody className="divide-y divide-fg/5">
                 {series.map((s) => (
                   <tr key={s.id}>
-                    <td className="px-3 py-2 font-mono text-xs text-white">{s.doc_type}</td>
-                    <td className="px-3 py-2 text-gray-400">{s.branch?.code || 'GLOBAL'}</td>
-                    <td className="px-3 py-2 font-mono text-yellow-400 font-bold">{s.prefix}</td>
-                    <td className="px-3 py-2 text-gray-300">{s.fiscal_year}</td>
-                    <td className="px-3 py-2 font-mono text-emerald-400">{s.next_seq}</td>
+                    <td className="px-3 py-2 font-mono text-xs text-heading">{s.doc_type}</td>
+                    <td className="px-3 py-2 text-ink-400">{s.branch?.code || 'GLOBAL'}</td>
+                    <td className="px-3 py-2 font-mono text-gold-400 font-bold">{s.prefix}</td>
+                    <td className="px-3 py-2 text-ink-300">{s.fiscal_year}</td>
+                    <td className="px-3 py-2 font-mono text-success-400">{s.next_seq}</td>
                   </tr>
                 ))}
               </tbody>
@@ -395,11 +395,11 @@ export default function Settings() {
           </div>
 
           {perms.canEditBillingConfig && (
-            <form onSubmit={handleSaveSeries} className="grid grid-cols-2 sm:grid-cols-5 gap-2 pt-3 border-t border-white/5">
+            <form onSubmit={handleSaveSeries} className="grid grid-cols-2 sm:grid-cols-5 gap-2 pt-3 border-t border-fg/5">
               <select
                 value={seriesForm.doc_type}
                 onChange={(e) => setSeriesForm({ ...seriesForm, doc_type: e.target.value })}
-                className="bg-[#0a0a0a] border border-white/10 rounded-lg px-2 py-2 text-xs text-white"
+                className="bg-canvas border border-fg/10 rounded-lg px-2 py-2 text-xs text-heading"
               >
                 <option value="PURCHASE_INWARD">PURCHASE_INWARD</option>
                 <option value="BARCODE_INWARD">BARCODE_INWARD</option>
@@ -412,7 +412,7 @@ export default function Settings() {
               <select
                 value={seriesForm.branch_id}
                 onChange={(e) => setSeriesForm({ ...seriesForm, branch_id: e.target.value })}
-                className="bg-[#0a0a0a] border border-white/10 rounded-lg px-2 py-2 text-xs text-white"
+                className="bg-canvas border border-fg/10 rounded-lg px-2 py-2 text-xs text-heading"
               >
                 <option value="">GLOBAL</option>
                 {branches.map((b) => (
@@ -425,18 +425,18 @@ export default function Settings() {
                 placeholder="Prefix"
                 value={seriesForm.prefix}
                 onChange={(e) => setSeriesForm({ ...seriesForm, prefix: e.target.value.toUpperCase() })}
-                className="bg-[#0a0a0a] border border-white/10 rounded-lg px-2 py-2 text-xs text-white"
+                className="bg-canvas border border-fg/10 rounded-lg px-2 py-2 text-xs text-heading"
               />
               <input
                 type="text"
                 required
                 value={seriesForm.fiscal_year}
                 onChange={(e) => setSeriesForm({ ...seriesForm, fiscal_year: e.target.value })}
-                className="bg-[#0a0a0a] border border-white/10 rounded-lg px-2 py-2 text-xs text-white"
+                className="bg-canvas border border-fg/10 rounded-lg px-2 py-2 text-xs text-heading"
               />
               <button
                 type="submit"
-                className="bg-indigo-600 hover:bg-indigo-700 text-white font-bold rounded-lg text-xs px-3 py-2"
+                className="bg-info-600 hover:bg-info-700 text-on-color font-bold rounded-lg text-xs px-3 py-2"
               >
                 Upsert Series
               </button>
@@ -445,28 +445,28 @@ export default function Settings() {
         </div>
 
         {/* Purity Master */}
-        <div className="bg-[#141414] border border-white/10 rounded-2xl p-6 space-y-4">
-          <h3 className="text-lg font-bold text-white">Purity Master</h3>
+        <div className="bg-surface border border-fg/10 rounded-2xl p-6 space-y-4">
+          <h3 className="text-lg font-bold text-heading">Purity Master</h3>
           <div className="space-y-2 max-h-60 overflow-y-auto">
             {purities.map((p) => (
               <div
                 key={p.id}
-                className="flex items-center justify-between bg-[#0a0a0a] border border-white/5 rounded-lg px-3 py-2 text-sm"
+                className="flex items-center justify-between bg-canvas border border-fg/5 rounded-lg px-3 py-2 text-sm"
               >
-                <span className="text-white font-semibold">
+                <span className="text-heading font-semibold">
                   {p.material} • {p.purity}
                 </span>
-                <span className="font-mono text-yellow-400">{p.fineness_pct}%</span>
+                <span className="font-mono text-gold-400">{p.fineness_pct}%</span>
               </div>
             ))}
           </div>
           {perms.canEditBillingConfig && (
-            <form onSubmit={handleAddPurity} className="space-y-2 pt-2 border-t border-white/5">
+            <form onSubmit={handleAddPurity} className="space-y-2 pt-2 border-t border-fg/5">
               <div className="grid grid-cols-2 gap-2">
                 <select
                   value={purityForm.material}
                   onChange={(e) => setPurityForm({ ...purityForm, material: e.target.value })}
-                  className="bg-[#0a0a0a] border border-white/10 rounded-lg px-2 py-2 text-xs text-white"
+                  className="bg-canvas border border-fg/10 rounded-lg px-2 py-2 text-xs text-heading"
                 >
                   <option value="GOLD">GOLD</option>
                   <option value="SILVER">SILVER</option>
@@ -479,12 +479,12 @@ export default function Settings() {
                   placeholder="Purity (e.g. 22K)"
                   value={purityForm.purity}
                   onChange={(e) => setPurityForm({ ...purityForm, purity: e.target.value.toUpperCase() })}
-                  className="bg-[#0a0a0a] border border-white/10 rounded-lg px-2 py-2 text-xs text-white"
+                  className="bg-canvas border border-fg/10 rounded-lg px-2 py-2 text-xs text-heading"
                 />
               </div>
               <button
                 type="submit"
-                className="w-full py-2 bg-white/10 hover:bg-white/15 text-white text-xs font-bold rounded-lg"
+                className="w-full py-2 bg-fg/10 hover:bg-fg/15 text-heading text-xs font-bold rounded-lg"
               >
                 + Add / Update Purity
               </button>

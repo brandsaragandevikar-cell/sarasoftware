@@ -121,18 +121,18 @@ export function DataTable<TData extends object>({
   const to = Math.min((pageIndex + 1) * pageSize, filteredCount);
 
   return (
-    <div className="w-full bg-[#141414] border border-white/5 rounded-2xl overflow-hidden flex flex-col shadow-2xl">
+    <div className="w-full bg-surface border border-fg/5 rounded-2xl overflow-hidden flex flex-col shadow-2xl">
       {/* Toolbar */}
-      <div className="p-4 border-b border-white/5 bg-[#1a1a1a] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div className="p-4 border-b border-fg/5 bg-surface-2 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="relative w-full sm:w-72">
           <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-            <Search className="h-4 w-4 text-gray-400" />
+            <Search className="h-4 w-4 text-ink-400" />
           </div>
           <input
             type="text"
             value={globalFilter}
             onChange={e => setGlobalFilter(e.target.value)}
-            className="block w-full pl-10 pr-3 py-2 border border-white/10 rounded-lg bg-[#0a0a0a] text-gray-300 placeholder-gray-500 focus:outline-none focus:ring-1 focus:ring-indigo-500 focus:border-indigo-500 text-sm transition-colors"
+            className="block w-full pl-10 pr-3 py-2 border border-fg/10 rounded-lg bg-canvas text-ink-300 placeholder-ink-500 focus:outline-none focus:ring-1 focus:ring-info-500 focus:border-info-500 text-sm transition-colors"
             placeholder="Search all columns..."
           />
         </div>
@@ -141,7 +141,7 @@ export function DataTable<TData extends object>({
           {selectedRows.length > 0 && onDeleteSelected && (
             <button
               onClick={handleBulkDelete}
-              className="flex items-center space-x-2 px-3 py-2 bg-red-600/20 text-red-500 hover:bg-red-600/30 border border-red-500/20 rounded-lg text-sm font-medium transition-colors"
+              className="flex items-center space-x-2 px-3 py-2 bg-danger-600/20 text-danger-500 hover:bg-danger-600/30 border border-danger-500/20 rounded-lg text-sm font-medium transition-colors"
             >
               <Trash2 className="w-4 h-4" />
               <span>Delete ({selectedRows.length})</span>
@@ -154,7 +154,7 @@ export function DataTable<TData extends object>({
                 onBulkEditSelected(selectedRows.map(row => row.id));
                 setRowSelection({});
               }}
-              className="flex items-center space-x-2 px-3 py-2 bg-indigo-600/20 text-indigo-400 hover:bg-indigo-600/30 border border-indigo-500/20 rounded-lg text-sm font-medium transition-colors"
+              className="flex items-center space-x-2 px-3 py-2 bg-info-600/20 text-info-400 hover:bg-info-600/30 border border-info-500/20 rounded-lg text-sm font-medium transition-colors"
             >
               <Settings2 className="w-4 h-4" />
               <span>Edit ({selectedRows.length})</span>
@@ -165,7 +165,7 @@ export function DataTable<TData extends object>({
 
           <button
             onClick={handleExport}
-            className="flex items-center space-x-2 px-3 py-2 bg-[#2a2a2a] text-white hover:bg-[#333] border border-white/10 rounded-lg text-sm font-medium transition-colors"
+            className="flex items-center space-x-2 px-3 py-2 bg-surface-3 text-heading hover:bg-surface-3 border border-fg/10 rounded-lg text-sm font-medium transition-colors"
           >
             <Download className="w-4 h-4" />
             <span>Export</span>
@@ -174,7 +174,7 @@ export function DataTable<TData extends object>({
           <div className="relative">
             <button
               onClick={() => setIsColumnDropdownOpen(v => !v)}
-              className="flex items-center space-x-2 px-3 py-2 bg-[#2a2a2a] text-white hover:bg-[#333] border border-white/10 rounded-lg text-sm font-medium transition-colors"
+              className="flex items-center space-x-2 px-3 py-2 bg-surface-3 text-heading hover:bg-surface-3 border border-fg/10 rounded-lg text-sm font-medium transition-colors"
             >
               <Settings2 className="w-4 h-4" />
               <span>Columns</span>
@@ -182,14 +182,14 @@ export function DataTable<TData extends object>({
             {isColumnDropdownOpen && (
               <>
                 <div className="fixed inset-0 z-10" onClick={() => setIsColumnDropdownOpen(false)} />
-                <div className="absolute right-0 mt-2 w-48 rounded-md shadow-lg bg-[#1a1a1a] ring-1 ring-black/10 z-20 border border-white/10 py-1">
+                <div className="absolute right-0 mt-2 w-48 rounded-md shadow-lg bg-surface-2 ring-1 ring-scrim/10 z-20 border border-fg/10 py-1">
                   {table.getAllLeafColumns().map(column => {
                     if (column.id === 'select' || column.id === 'actions') return null;
                     return (
-                      <label key={column.id} className="flex items-center px-4 py-2 text-sm text-gray-300 hover:bg-white/5 cursor-pointer">
+                      <label key={column.id} className="flex items-center px-4 py-2 text-sm text-ink-300 hover:bg-fg/5 cursor-pointer">
                         <input
                           type="checkbox"
-                          className="mr-3 h-4 w-4 rounded border-gray-600 text-indigo-600 focus:ring-indigo-500 bg-[#0a0a0a]"
+                          className="mr-3 h-4 w-4 rounded border-ink-600 text-info-600 focus:ring-info-500 bg-canvas"
                           checked={column.getIsVisible()}
                           onChange={column.getToggleVisibilityHandler()}
                         />
@@ -207,22 +207,22 @@ export function DataTable<TData extends object>({
       {/* Table */}
       <div className="overflow-x-auto">
         <table className="w-full text-left border-collapse">
-          <thead className="bg-[#1f1f1f] border-b border-white/5">
+          <thead className="bg-surface-2 border-b border-fg/5">
             {table.getHeaderGroups().map(headerGroup => (
               <tr key={headerGroup.id}>
                 {headerGroup.headers.map(header => (
                   <th
                     key={header.id}
-                    className="px-6 py-4 text-xs font-semibold text-gray-400 uppercase tracking-wider whitespace-nowrap"
+                    className="px-6 py-4 text-xs font-semibold text-ink-400 uppercase tracking-wider whitespace-nowrap"
                   >
                     {!header.isPlaceholder && (
                       <div
-                        className={`flex items-center space-x-1 ${header.column.getCanSort() ? 'cursor-pointer select-none hover:text-white transition-colors' : ''}`}
+                        className={`flex items-center space-x-1 ${header.column.getCanSort() ? 'cursor-pointer select-none hover:text-heading transition-colors' : ''}`}
                         onClick={header.column.getToggleSortingHandler()}
                       >
                         <span>{flexRender(header.column.columnDef.header, header.getContext())}</span>
-                        {header.column.getIsSorted() === 'asc' && <ChevronDown className="w-3.5 h-3.5 rotate-180 text-indigo-400" />}
-                        {header.column.getIsSorted() === 'desc' && <ChevronDown className="w-3.5 h-3.5 text-indigo-400" />}
+                        {header.column.getIsSorted() === 'asc' && <ChevronDown className="w-3.5 h-3.5 rotate-180 text-info-400" />}
+                        {header.column.getIsSorted() === 'desc' && <ChevronDown className="w-3.5 h-3.5 text-info-400" />}
                       </div>
                     )}
                   </th>
@@ -230,12 +230,12 @@ export function DataTable<TData extends object>({
               </tr>
             ))}
           </thead>
-          <tbody className="divide-y divide-white/5">
+          <tbody className="divide-y divide-fg/5">
             {table.getRowModel().rows.length > 0 ? (
               table.getRowModel().rows.map(row => (
                 <tr
                   key={row.id}
-                  className={`hover:bg-white/[0.02] transition-colors ${row.getIsSelected() ? 'bg-indigo-500/[0.03]' : ''}`}
+                  className={`hover:bg-fg/[0.02] transition-colors ${row.getIsSelected() ? 'bg-info-500/[0.03]' : ''}`}
                 >
                   {row.getVisibleCells().map(cell => (
                     <td key={cell.id} className="px-6 py-4">
@@ -246,7 +246,7 @@ export function DataTable<TData extends object>({
               ))
             ) : (
               <tr>
-                <td colSpan={columns.length} className="px-6 py-16 text-center text-gray-500">
+                <td colSpan={columns.length} className="px-6 py-16 text-center text-ink-500">
                   No records found.
                 </td>
               </tr>
@@ -256,15 +256,15 @@ export function DataTable<TData extends object>({
       </div>
 
       {/* Pagination Footer */}
-      <div className="border-t border-white/5 bg-[#1a1a1a] px-6 py-4 flex flex-wrap items-center justify-between gap-4">
+      <div className="border-t border-fg/5 bg-surface-2 px-6 py-4 flex flex-wrap items-center justify-between gap-4">
         <div className="flex items-center space-x-4">
-          <span className="text-sm text-gray-400">
-            Showing <span className="text-white font-medium">{from}</span>–<span className="text-white font-medium">{to}</span> of <span className="text-white font-medium">{filteredCount}</span>
+          <span className="text-sm text-ink-400">
+            Showing <span className="text-heading font-medium">{from}</span>–<span className="text-heading font-medium">{to}</span> of <span className="text-heading font-medium">{filteredCount}</span>
           </span>
           <select
             value={pageSize}
             onChange={e => table.setPageSize(Number(e.target.value))}
-            className="bg-[#0a0a0a] border border-white/10 text-gray-300 text-sm rounded-lg p-1.5 outline-none focus:ring-1 focus:ring-indigo-500"
+            className="bg-canvas border border-fg/10 text-ink-300 text-sm rounded-lg p-1.5 outline-none focus:ring-1 focus:ring-info-500"
           >
             {[10, 50, 100, 500].map(n => (
               <option key={n} value={n}>Show {n}</option>
@@ -273,19 +273,19 @@ export function DataTable<TData extends object>({
         </div>
 
         <nav className="inline-flex rounded-md shadow-sm -space-x-px">
-          <button onClick={() => table.setPageIndex(0)} disabled={!table.getCanPreviousPage()} className="px-2 py-2 rounded-l-md border border-white/10 bg-[#2a2a2a] text-gray-400 hover:bg-[#333] disabled:opacity-40 transition-colors">
+          <button onClick={() => table.setPageIndex(0)} disabled={!table.getCanPreviousPage()} className="px-2 py-2 rounded-l-md border border-fg/10 bg-surface-3 text-ink-400 hover:bg-surface-3 disabled:opacity-40 transition-colors">
             <ChevronsLeft className="h-4 w-4" />
           </button>
-          <button onClick={() => table.previousPage()} disabled={!table.getCanPreviousPage()} className="px-2 py-2 border border-white/10 bg-[#2a2a2a] text-gray-400 hover:bg-[#333] disabled:opacity-40 transition-colors">
+          <button onClick={() => table.previousPage()} disabled={!table.getCanPreviousPage()} className="px-2 py-2 border border-fg/10 bg-surface-3 text-ink-400 hover:bg-surface-3 disabled:opacity-40 transition-colors">
             <ChevronLeft className="h-4 w-4" />
           </button>
-          <span className="px-4 py-2 border border-white/10 bg-[#141414] text-sm text-gray-300">
+          <span className="px-4 py-2 border border-fg/10 bg-surface text-sm text-ink-300">
             Page {pageIndex + 1} of {table.getPageCount() || 1}
           </span>
-          <button onClick={() => table.nextPage()} disabled={!table.getCanNextPage()} className="px-2 py-2 border border-white/10 bg-[#2a2a2a] text-gray-400 hover:bg-[#333] disabled:opacity-40 transition-colors">
+          <button onClick={() => table.nextPage()} disabled={!table.getCanNextPage()} className="px-2 py-2 border border-fg/10 bg-surface-3 text-ink-400 hover:bg-surface-3 disabled:opacity-40 transition-colors">
             <ChevronRight className="h-4 w-4" />
           </button>
-          <button onClick={() => table.setPageIndex(table.getPageCount() - 1)} disabled={!table.getCanNextPage()} className="px-2 py-2 rounded-r-md border border-white/10 bg-[#2a2a2a] text-gray-400 hover:bg-[#333] disabled:opacity-40 transition-colors">
+          <button onClick={() => table.setPageIndex(table.getPageCount() - 1)} disabled={!table.getCanNextPage()} className="px-2 py-2 rounded-r-md border border-fg/10 bg-surface-3 text-ink-400 hover:bg-surface-3 disabled:opacity-40 transition-colors">
             <ChevronsRight className="h-4 w-4" />
           </button>
         </nav>

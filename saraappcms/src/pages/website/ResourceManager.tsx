@@ -166,41 +166,41 @@ export function ResourceManager({ def }: { def: ResourceDef }) {
     <div>
       <div className="mb-5 flex flex-wrap items-start justify-between gap-4">
         <div>
-          <p className="max-w-2xl text-gray-400">{def.description}</p>
-          <p className="mt-1 text-xs text-gray-500">
+          <p className="max-w-2xl text-ink-400">{def.description}</p>
+          <p className="mt-1 text-xs text-ink-500">
             {rows.length} total · {liveCount} showing on the website now
           </p>
         </div>
-        <button onClick={() => open('new')} className="flex items-center space-x-2 rounded-lg bg-indigo-600 px-4 py-2 text-white transition hover:bg-indigo-700">
+        <button onClick={() => open('new')} className="flex items-center space-x-2 rounded-lg bg-info-600 px-4 py-2 text-on-color transition hover:bg-info-700">
           <Plus className="h-4 w-4" />
           <span>Add {def.singular}</span>
         </button>
       </div>
 
       {error && (
-        <div className="mb-5 flex items-start space-x-3 rounded-xl border border-red-500/20 bg-red-500/10 p-4 text-red-400">
+        <div className="mb-5 flex items-start space-x-3 rounded-xl border border-danger-500/20 bg-danger-500/10 p-4 text-danger-400">
           <AlertCircle className="h-5 w-5 shrink-0" />
           <p>{error}</p>
         </div>
       )}
 
-      <div className="mb-3 flex items-center gap-2 rounded-lg border border-white/10 bg-[#0a0a0a] px-3">
-        <Search className="h-4 w-4 text-gray-500" />
-        <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search…" className="h-10 w-full bg-transparent text-[14px] text-white outline-none" />
+      <div className="mb-3 flex items-center gap-2 rounded-lg border border-fg/10 bg-canvas px-3">
+        <Search className="h-4 w-4 text-ink-500" />
+        <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search…" className="h-10 w-full bg-transparent text-[14px] text-heading outline-none" />
       </div>
 
       {loading ? (
         <div className="flex justify-center py-16">
-          <Loader2 className="h-8 w-8 animate-spin text-indigo-500" />
+          <Loader2 className="h-8 w-8 animate-spin text-info-500" />
         </div>
       ) : filtered.length === 0 ? (
-        <div className="rounded-xl border border-dashed border-white/10 py-14 text-center text-gray-500">
+        <div className="rounded-xl border border-dashed border-fg/10 py-14 text-center text-ink-500">
           {rows.length === 0 ? `No ${def.label.toLowerCase()} yet. The website shows its built-in defaults until you add some.` : 'No matches.'}
         </div>
       ) : (
-        <div className="overflow-hidden rounded-xl border border-white/5 bg-[#141414]">
+        <div className="overflow-hidden rounded-xl border border-fg/5 bg-surface">
           <table className="w-full text-left text-[14px]">
-            <thead className="border-b border-white/5 bg-[#1a1a1a] text-xs uppercase tracking-wide text-gray-500">
+            <thead className="border-b border-fg/5 bg-surface-2 text-xs uppercase tracking-wide text-ink-500">
               <tr>
                 {def.imageField && <th className="px-4 py-3">Image</th>}
                 <th className="px-4 py-3">{def.fields.find((f) => f.name === def.titleField)?.label ?? 'Title'}</th>
@@ -208,48 +208,48 @@ export function ResourceManager({ def }: { def: ResourceDef }) {
                 <th className="px-4 py-3 text-right">Actions</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-white/5">
+            <tbody className="divide-y divide-fg/5">
               {filtered.map((row) => {
                 const state = isLive(row, def.scheduled);
                 const img = def.imageField ? previewUrl(row[def.imageField] as string | null) : undefined;
                 const path = def.publicPath?.(row);
                 return (
-                  <tr key={row.id} className="hover:bg-white/[0.02]">
+                  <tr key={row.id} className="hover:bg-fg/[0.02]">
                     {def.imageField && (
                       <td className="px-4 py-3">
-                        {img ? <img src={img} alt="" className="h-12 w-20 rounded-md object-cover" /> : <div className="h-12 w-20 rounded-md bg-[#0a0a0a]" />}
+                        {img ? <img src={img} alt="" className="h-12 w-20 rounded-md object-cover" /> : <div className="h-12 w-20 rounded-md bg-canvas" />}
                       </td>
                     )}
                     <td className="px-4 py-3">
-                      <p className="font-semibold text-white">{String(row[def.titleField] ?? '(untitled)')}</p>
+                      <p className="font-semibold text-heading">{String(row[def.titleField] ?? '(untitled)')}</p>
                       {def.subtitleField && row[def.subtitleField] ? (
-                        <p className="line-clamp-1 text-[13px] text-gray-500">{String(row[def.subtitleField])}</p>
+                        <p className="line-clamp-1 text-[13px] text-ink-500">{String(row[def.subtitleField])}</p>
                       ) : null}
                     </td>
                     <td className="px-4 py-3">
                       <span
                         className={`inline-flex rounded-full border px-2.5 py-0.5 text-xs font-medium ${
-                          state.live ? 'border-emerald-500/20 bg-emerald-500/10 text-emerald-300' : 'border-white/10 bg-white/5 text-gray-400'
+                          state.live ? 'border-success-500/20 bg-success-500/10 text-success-300' : 'border-fg/10 bg-fg/5 text-ink-400'
                         }`}
                       >
                         {state.live ? 'Live' : 'Not shown'}
                       </span>
-                      {state.note && <p className="mt-1 text-xs text-gray-500">{state.note}</p>}
+                      {state.note && <p className="mt-1 text-xs text-ink-500">{state.note}</p>}
                     </td>
                     <td className="px-4 py-3">
                       <div className="flex items-center justify-end space-x-1">
                         {path && state.live && (
-                          <a href={`${WEBSITE_ORIGIN}${path}`} target="_blank" rel="noreferrer" title="View on website" className="rounded-lg p-2 text-gray-400 transition hover:bg-white/5 hover:text-white">
+                          <a href={`${WEBSITE_ORIGIN}${path}`} target="_blank" rel="noreferrer" title="View on website" className="rounded-lg p-2 text-ink-400 transition hover:bg-fg/5 hover:text-heading">
                             <ExternalLink className="h-4 w-4" />
                           </a>
                         )}
-                        <button onClick={() => void toggle(row)} title={row.status === 'ACTIVE' ? 'Hide' : 'Show'} className="rounded-lg p-2 text-gray-400 transition hover:bg-white/5 hover:text-white">
+                        <button onClick={() => void toggle(row)} title={row.status === 'ACTIVE' ? 'Hide' : 'Show'} className="rounded-lg p-2 text-ink-400 transition hover:bg-fg/5 hover:text-heading">
                           {row.status === 'ACTIVE' ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                         </button>
-                        <button onClick={() => open(row)} title="Edit" className="rounded-lg p-2 text-gray-400 transition hover:bg-white/5 hover:text-white">
+                        <button onClick={() => open(row)} title="Edit" className="rounded-lg p-2 text-ink-400 transition hover:bg-fg/5 hover:text-heading">
                           <Edit2 className="h-4 w-4" />
                         </button>
-                        <button onClick={() => void remove(row)} title="Delete" className="rounded-lg p-2 text-gray-400 transition hover:bg-red-500/10 hover:text-red-400">
+                        <button onClick={() => void remove(row)} title="Delete" className="rounded-lg p-2 text-ink-400 transition hover:bg-danger-500/10 hover:text-danger-400">
                           <Trash2 className="h-4 w-4" />
                         </button>
                       </div>
@@ -263,36 +263,36 @@ export function ResourceManager({ def }: { def: ResourceDef }) {
       )}
 
       {editing && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm">
-          <div className="flex max-h-[92vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-white/10 bg-[#141414] shadow-2xl">
-            <div className="flex items-center justify-between border-b border-white/5 bg-[#1a1a1a] p-5">
-              <h3 className="text-lg font-bold text-white">{editing === 'new' ? `New ${def.singular}` : `Edit ${def.singular}`}</h3>
-              <button onClick={() => setEditing(null)} className="text-2xl leading-none text-gray-400 transition hover:text-white" aria-label="Close">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-scrim/80 p-4 backdrop-blur-sm">
+          <div className="flex max-h-[92vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-fg/10 bg-surface shadow-2xl">
+            <div className="flex items-center justify-between border-b border-fg/5 bg-surface-2 p-5">
+              <h3 className="text-lg font-bold text-heading">{editing === 'new' ? `New ${def.singular}` : `Edit ${def.singular}`}</h3>
+              <button onClick={() => setEditing(null)} className="text-2xl leading-none text-ink-400 transition hover:text-heading" aria-label="Close">
                 &times;
               </button>
             </div>
             <form onSubmit={save} className="flex-1 space-y-5 overflow-y-auto p-5">
               {def.fields.map((f) => (
                 <div key={f.name}>
-                  <label className="mb-1.5 block text-sm font-medium text-gray-400">
+                  <label className="mb-1.5 block text-sm font-medium text-ink-400">
                     {f.label}
-                    {f.required && <span className="text-red-400"> *</span>}
+                    {f.required && <span className="text-danger-400"> *</span>}
                   </label>
                   {renderField(f)}
-                  {f.help && <p className="mt-1 text-xs text-gray-500">{f.help}</p>}
+                  {f.help && <p className="mt-1 text-xs text-ink-500">{f.help}</p>}
                 </div>
               ))}
               {formError && (
-                <div className="flex items-start gap-2 rounded-lg border border-red-500/20 bg-red-500/10 p-3 text-sm text-red-400">
+                <div className="flex items-start gap-2 rounded-lg border border-danger-500/20 bg-danger-500/10 p-3 text-sm text-danger-400">
                   <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
                   {formError}
                 </div>
               )}
-              <div className="flex justify-end space-x-3 border-t border-white/5 pt-4">
-                <button type="button" onClick={() => setEditing(null)} className="px-5 py-2.5 font-medium text-gray-400 transition hover:text-white">
+              <div className="flex justify-end space-x-3 border-t border-fg/5 pt-4">
+                <button type="button" onClick={() => setEditing(null)} className="px-5 py-2.5 font-medium text-ink-400 transition hover:text-heading">
                   Cancel
                 </button>
-                <button type="submit" disabled={saving} className="rounded-lg bg-indigo-600 px-5 py-2.5 font-medium text-white transition hover:bg-indigo-700 disabled:opacity-50">
+                <button type="submit" disabled={saving} className="rounded-lg bg-info-600 px-5 py-2.5 font-medium text-on-color transition hover:bg-info-700 disabled:opacity-50">
                   {saving ? 'Saving…' : 'Save'}
                 </button>
               </div>

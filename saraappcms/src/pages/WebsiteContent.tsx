@@ -25,20 +25,20 @@ export default function WebsiteContent() {
     <div className="mx-auto max-w-6xl pb-8">
       <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
         <div>
-          <h2 className="mb-2 text-[20px] font-semibold text-white">Website</h2>
-          <p className="text-gray-400">Manage the public website: banners, top bar, offers, pages, blog, gallery and customer inquiries.</p>
+          <h2 className="mb-2 text-[20px] font-semibold text-heading">Website</h2>
+          <p className="text-ink-400">Manage the public website: banners, top bar, offers, pages, blog, gallery and customer inquiries.</p>
         </div>
-        <a href={WEBSITE_ORIGIN} target="_blank" rel="noreferrer" className="flex items-center gap-2 rounded-lg border border-white/10 bg-[#1a1a1a] px-4 py-2 text-white transition hover:bg-[#2a2a2a]">
+        <a href={WEBSITE_ORIGIN} target="_blank" rel="noreferrer" className="flex items-center gap-2 rounded-lg border border-fg/10 bg-surface-2 px-4 py-2 text-heading transition hover:bg-surface-3">
           <ExternalLink className="h-4 w-4" /> Open website
         </a>
       </div>
 
-      <div className="mb-6 flex gap-1 overflow-x-auto border-b border-white/5">
+      <div className="mb-6 flex gap-1 overflow-x-auto border-b border-fg/5">
         {tabs.map((t) => (
           <button
             key={t.key}
             onClick={() => setTab(t.key)}
-            className={`whitespace-nowrap border-b-2 px-4 py-2.5 text-[14px] transition ${tab === t.key ? 'border-indigo-500 text-white' : 'border-transparent text-gray-400 hover:text-white'}`}
+            className={`whitespace-nowrap border-b-2 px-4 py-2.5 text-[14px] transition ${tab === t.key ? 'border-info-500 text-heading' : 'border-transparent text-ink-400 hover:text-heading'}`}
           >
             {t.label}
           </button>
@@ -48,7 +48,7 @@ export default function WebsiteContent() {
       {tab === 'inquiries' && <InquiriesInbox />}
       {tab === 'settings' && <SettingsPanel />}
       {resource && <ResourceManager key={resource.key} def={resource} />}
-      {tabs.length === 0 && <p className="text-gray-500">You do not have access to website content.</p>}
+      {tabs.length === 0 && <p className="text-ink-500">You do not have access to website content.</p>}
     </div>
   );
 }

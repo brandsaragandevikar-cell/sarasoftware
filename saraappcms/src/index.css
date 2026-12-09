@@ -1,19 +1,349 @@
 @import "tailwindcss";
 
+/*
+ * SARA CMS theme
+ * --------------
+ * Every colour in the app comes from the variables below. Components use the
+ * Tailwind names on the left (bg-surface, text-heading, border-fg/10,
+ * text-ink-400, bg-gold-500, text-danger-400 …) and never raw hex or Tailwind
+ * palette colours. Light is the default; <html data-theme="dark"> switches to
+ * dark. Any element can force a theme for its subtree with data-theme="…".
+ *
+ *   canvas     page background            surface / surface-2 / surface-3  cards, rows, chips
+ *   inset      recessed areas             fg        overlay base for borders & hovers (use with /opacity)
+ *   heading    strongest text             body      default text
+ *   ink-*      neutral text/border scale  scrim     modal backdrops
+ *   on-color   text on solid info/success/danger buttons
+ *   on-accent  text on gold buttons
+ *   gold-*     brand accent   success-*  danger-*  warning-*  info-*
+ */
+
+@theme inline {
+  --color-canvas: var(--sara-canvas);
+  --color-surface: var(--sara-surface);
+  --color-surface-2: var(--sara-surface-2);
+  --color-surface-3: var(--sara-surface-3);
+  --color-inset: var(--sara-inset);
+  --color-fg: var(--sara-fg);
+  --color-heading: var(--sara-heading);
+  --color-body: var(--sara-body);
+  --color-scrim: var(--sara-scrim);
+  --color-on-color: var(--sara-on-color);
+  --color-on-accent: var(--sara-on-accent);
+  --color-ink-50: var(--sara-ink-50);
+  --color-ink-100: var(--sara-ink-100);
+  --color-ink-200: var(--sara-ink-200);
+  --color-ink-300: var(--sara-ink-300);
+  --color-ink-400: var(--sara-ink-400);
+  --color-ink-500: var(--sara-ink-500);
+  --color-ink-600: var(--sara-ink-600);
+  --color-ink-700: var(--sara-ink-700);
+  --color-ink-800: var(--sara-ink-800);
+  --color-ink-900: var(--sara-ink-900);
+  --color-ink-950: var(--sara-ink-950);
+  --color-gold-50: var(--sara-gold-50);
+  --color-gold-100: var(--sara-gold-100);
+  --color-gold-200: var(--sara-gold-200);
+  --color-gold-300: var(--sara-gold-300);
+  --color-gold-400: var(--sara-gold-400);
+  --color-gold-500: var(--sara-gold-500);
+  --color-gold-600: var(--sara-gold-600);
+  --color-gold-700: var(--sara-gold-700);
+  --color-gold-800: var(--sara-gold-800);
+  --color-gold-900: var(--sara-gold-900);
+  --color-gold-950: var(--sara-gold-950);
+  --color-warning-50: var(--sara-warning-50);
+  --color-warning-100: var(--sara-warning-100);
+  --color-warning-200: var(--sara-warning-200);
+  --color-warning-300: var(--sara-warning-300);
+  --color-warning-400: var(--sara-warning-400);
+  --color-warning-500: var(--sara-warning-500);
+  --color-warning-600: var(--sara-warning-600);
+  --color-warning-700: var(--sara-warning-700);
+  --color-warning-800: var(--sara-warning-800);
+  --color-warning-900: var(--sara-warning-900);
+  --color-warning-950: var(--sara-warning-950);
+  --color-success-50: var(--sara-success-50);
+  --color-success-100: var(--sara-success-100);
+  --color-success-200: var(--sara-success-200);
+  --color-success-300: var(--sara-success-300);
+  --color-success-400: var(--sara-success-400);
+  --color-success-500: var(--sara-success-500);
+  --color-success-600: var(--sara-success-600);
+  --color-success-700: var(--sara-success-700);
+  --color-success-800: var(--sara-success-800);
+  --color-success-900: var(--sara-success-900);
+  --color-success-950: var(--sara-success-950);
+  --color-danger-50: var(--sara-danger-50);
+  --color-danger-100: var(--sara-danger-100);
+  --color-danger-200: var(--sara-danger-200);
+  --color-danger-300: var(--sara-danger-300);
+  --color-danger-400: var(--sara-danger-400);
+  --color-danger-500: var(--sara-danger-500);
+  --color-danger-600: var(--sara-danger-600);
+  --color-danger-700: var(--sara-danger-700);
+  --color-danger-800: var(--sara-danger-800);
+  --color-danger-900: var(--sara-danger-900);
+  --color-danger-950: var(--sara-danger-950);
+  --color-info-50: var(--sara-info-50);
+  --color-info-100: var(--sara-info-100);
+  --color-info-200: var(--sara-info-200);
+  --color-info-300: var(--sara-info-300);
+  --color-info-400: var(--sara-info-400);
+  --color-info-500: var(--sara-info-500);
+  --color-info-600: var(--sara-info-600);
+  --color-info-700: var(--sara-info-700);
+  --color-info-800: var(--sara-info-800);
+  --color-info-900: var(--sara-info-900);
+  --color-info-950: var(--sara-info-950);
+}
+
 @theme {
-  --color-sara-gold: #D4AF37;
-  --color-sara-dark: #121212;
-  --color-sara-panel: #1e1e1e;
-  --color-sara-text: #e0e0e0;
   --font-sans: 'Inter Variable', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
   --font-heading: 'Inter Variable', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
 }
 
+:root {
+  --sara-font-size: 14px;
+  --sara-heading-size: 20px;
+
+  /* sidebar (aside) */
+  --sara-aside-width: calc(var(--spacing) * 65); /* 260px */
+  --sara-aside-font-size: 12px;
+}
+
+:root,
+[data-theme="light"] {
+  color-scheme: light;
+  --sara-canvas: #f5f6f8;
+  --sara-surface: #ffffff;
+  --sara-surface-2: #f9fafb;
+  --sara-surface-3: #e5e7eb;
+  --sara-inset: #f3f4f6;
+  --sara-fg: #0f172a;
+  --sara-heading: #111827;
+  --sara-body: #1f2937;
+  --sara-scrim: #000000;
+  --sara-on-color: #ffffff;
+  --sara-on-accent: #000000;
+
+  /* neutral text / border scale (was gray-*) */
+  --sara-ink-50: #111827;
+  --sara-ink-100: #111827;
+  --sara-ink-200: #1f2937;
+  --sara-ink-300: #374151;
+  --sara-ink-400: #4b5563;
+  --sara-ink-500: #6b7280;
+  --sara-ink-600: #9ca3af;
+  --sara-ink-700: #d1d5db;
+  --sara-ink-800: #e5e7eb;
+  --sara-ink-900: #f3f4f6;
+  --sara-ink-950: #f9fafb;
+
+  /* gold (was yellow-*) */
+  --sara-gold-50: #fefce8;
+  --sara-gold-100: #fef9c3;
+  --sara-gold-200: #713f12;
+  --sara-gold-300: #854d0e;
+  --sara-gold-400: #a16207;
+  --sara-gold-500: #ca8a04;
+  --sara-gold-600: #a16207;
+  --sara-gold-700: #854d0e;
+  --sara-gold-800: #fef08a;
+  --sara-gold-900: #fef9c3;
+  --sara-gold-950: #fefce8;
+
+  /* warning (was amber-*) */
+  --sara-warning-50: #fffbeb;
+  --sara-warning-100: #fef3c7;
+  --sara-warning-200: #92400e;
+  --sara-warning-300: #92400e;
+  --sara-warning-400: #b45309;
+  --sara-warning-500: #d97706;
+  --sara-warning-600: #d97706;
+  --sara-warning-700: #b45309;
+  --sara-warning-800: #fde68a;
+  --sara-warning-900: #fef3c7;
+  --sara-warning-950: #fffbeb;
+
+  /* success (was emerald-*) */
+  --sara-success-50: #ecfdf5;
+  --sara-success-100: #d1fae5;
+  --sara-success-200: #065f46;
+  --sara-success-300: #065f46;
+  --sara-success-400: #047857;
+  --sara-success-500: #059669;
+  --sara-success-600: #059669;
+  --sara-success-700: #047857;
+  --sara-success-800: #a7f3d0;
+  --sara-success-900: #d1fae5;
+  --sara-success-950: #ecfdf5;
+
+  /* danger (was red-*) */
+  --sara-danger-50: #fef2f2;
+  --sara-danger-100: #fee2e2;
+  --sara-danger-200: #991b1b;
+  --sara-danger-300: #991b1b;
+  --sara-danger-400: #b91c1c;
+  --sara-danger-500: #dc2626;
+  --sara-danger-600: #dc2626;
+  --sara-danger-700: #b91c1c;
+  --sara-danger-800: #fecaca;
+  --sara-danger-900: #fee2e2;
+  --sara-danger-950: #fef2f2;
+
+  /* info (was indigo-*) */
+  --sara-info-50: #eef2ff;
+  --sara-info-100: #e0e7ff;
+  --sara-info-200: #3730a3;
+  --sara-info-300: #3730a3;
+  --sara-info-400: #4338ca;
+  --sara-info-500: #4f46e5;
+  --sara-info-600: #4f46e5;
+  --sara-info-700: #4338ca;
+  --sara-info-800: #c7d2fe;
+  --sara-info-900: #e0e7ff;
+  --sara-info-950: #eef2ff;
+
+  /* decorative hues used by role badges & tags (Tailwind vars, re-tuned per theme) */
+  --color-rose-200: #9f1239;
+  --color-rose-300: #9f1239;
+  --color-rose-400: #be123c;
+  --color-purple-200: #6b21a8;
+  --color-purple-300: #6b21a8;
+  --color-purple-400: #7e22ce;
+  --color-fuchsia-200: #86198f;
+  --color-fuchsia-300: #86198f;
+  --color-fuchsia-400: #a21caf;
+  --color-cyan-200: #155e75;
+  --color-cyan-300: #155e75;
+  --color-cyan-400: #0e7490;
+  --color-teal-200: #115e59;
+  --color-teal-300: #115e59;
+  --color-teal-400: #0f766e;
+  --color-pink-200: #9d174d;
+  --color-pink-300: #9d174d;
+  --color-pink-400: #be185d;
+}
+
+[data-theme="dark"] {
+  color-scheme: dark;
+  --sara-canvas: #0a0a0a;
+  --sara-surface: #141414;
+  --sara-surface-2: #1a1a1a;
+  --sara-surface-3: #2a2a2a;
+  --sara-inset: #0f0f11;
+  --sara-fg: #ffffff;
+  --sara-heading: #ffffff;
+  --sara-body: #e0e0e0;
+  --sara-scrim: #000000;
+  --sara-on-color: #ffffff;
+  --sara-on-accent: #000000;
+
+  /* neutral text / border scale (was gray-*) */
+  --sara-ink-50: #f9fafb;
+  --sara-ink-100: #f3f4f6;
+  --sara-ink-200: #e5e7eb;
+  --sara-ink-300: #d1d5db;
+  --sara-ink-400: #9ca3af;
+  --sara-ink-500: #6b7280;
+  --sara-ink-600: #4b5563;
+  --sara-ink-700: #374151;
+  --sara-ink-800: #1f2937;
+  --sara-ink-900: #111827;
+  --sara-ink-950: #030712;
+
+  /* gold (was yellow-*) */
+  --sara-gold-50: #fefce8;
+  --sara-gold-100: #fef9c3;
+  --sara-gold-200: #fef08a;
+  --sara-gold-300: #fde047;
+  --sara-gold-400: #facc15;
+  --sara-gold-500: #eab308;
+  --sara-gold-600: #ca8a04;
+  --sara-gold-700: #a16207;
+  --sara-gold-800: #854d0e;
+  --sara-gold-900: #713f12;
+  --sara-gold-950: #422006;
+
+  /* warning (was amber-*) */
+  --sara-warning-50: #fffbeb;
+  --sara-warning-100: #fef3c7;
+  --sara-warning-200: #fde68a;
+  --sara-warning-300: #fcd34d;
+  --sara-warning-400: #fbbf24;
+  --sara-warning-500: #f59e0b;
+  --sara-warning-600: #d97706;
+  --sara-warning-700: #b45309;
+  --sara-warning-800: #92400e;
+  --sara-warning-900: #78350f;
+  --sara-warning-950: #451a03;
+
+  /* success (was emerald-*) */
+  --sara-success-50: #ecfdf5;
+  --sara-success-100: #d1fae5;
+  --sara-success-200: #a7f3d0;
+  --sara-success-300: #6ee7b7;
+  --sara-success-400: #34d399;
+  --sara-success-500: #10b981;
+  --sara-success-600: #059669;
+  --sara-success-700: #047857;
+  --sara-success-800: #065f46;
+  --sara-success-900: #064e3b;
+  --sara-success-950: #022c22;
+
+  /* danger (was red-*) */
+  --sara-danger-50: #fef2f2;
+  --sara-danger-100: #fee2e2;
+  --sara-danger-200: #fecaca;
+  --sara-danger-300: #fca5a5;
+  --sara-danger-400: #f87171;
+  --sara-danger-500: #ef4444;
+  --sara-danger-600: #dc2626;
+  --sara-danger-700: #b91c1c;
+  --sara-danger-800: #991b1b;
+  --sara-danger-900: #7f1d1d;
+  --sara-danger-950: #450a0a;
+
+  /* info (was indigo-*) */
+  --sara-info-50: #eef2ff;
+  --sara-info-100: #e0e7ff;
+  --sara-info-200: #c7d2fe;
+  --sara-info-300: #a5b4fc;
+  --sara-info-400: #818cf8;
+  --sara-info-500: #6366f1;
+  --sara-info-600: #4f46e5;
+  --sara-info-700: #4338ca;
+  --sara-info-800: #3730a3;
+  --sara-info-900: #312e81;
+  --sara-info-950: #1e1b4b;
+
+  /* decorative hues used by role badges & tags (Tailwind vars, re-tuned per theme) */
+  --color-rose-200: #fecdd3;
+  --color-rose-300: #fda4af;
+  --color-rose-400: #fb7185;
+  --color-purple-200: #e9d5ff;
+  --color-purple-300: #d8b4fe;
+  --color-purple-400: #c084fc;
+  --color-fuchsia-200: #f5d0fe;
+  --color-fuchsia-300: #f0abfc;
+  --color-fuchsia-400: #e879f9;
+  --color-cyan-200: #a5f3fc;
+  --color-cyan-300: #67e8f9;
+  --color-cyan-400: #22d3ee;
+  --color-teal-200: #99f6e4;
+  --color-teal-300: #5eead4;
+  --color-teal-400: #2dd4bf;
+  --color-pink-200: #fbcfe8;
+  --color-pink-300: #f9a8d4;
+  --color-pink-400: #f472b6;
+}
+
 @layer base {
   html, body {
-    @apply bg-sara-dark text-sara-text antialiased;
+    @apply bg-canvas text-body antialiased;
     font-family: var(--font-sans);
-    font-size: 14px;
+    font-size: var(--sara-font-size);
     line-height: 1.5;
     margin: 0;
     padding: 0;
@@ -28,7 +358,7 @@
 
   h1, h2 {
     font-family: var(--font-heading);
-    font-size: 20px;
+    font-size: var(--sara-heading-size);
     line-height: 1.35;
   }
 
@@ -36,7 +366,7 @@
   select,
   textarea {
     font-family: var(--font-sans);
-    font-size: 14px;
+    font-size: var(--sara-font-size);
   }
 
   button {

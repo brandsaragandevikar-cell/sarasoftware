@@ -29,7 +29,7 @@ import { ImageField } from './website/ImageField';
 
 const EMPTY_WEB = { slug: '', whatsapp: '', email: '', opening_hours: '', map_url: '', latitude: '', longitude: '', image_url: '', website_description: '' };
 type WebFields = typeof EMPTY_WEB;
-const webInput = 'w-full bg-[#0a0a0a] border border-white/10 rounded-lg px-3 py-2 text-[14px] text-white focus:border-yellow-500 outline-none';
+const webInput = 'w-full bg-canvas border border-fg/10 rounded-lg px-3 py-2 text-[14px] text-heading focus:border-gold-500 outline-none';
 
 interface BranchStaffMember {
   assignmentId: string;
@@ -50,8 +50,8 @@ const BRANCH_STAFF_ROLES = [
     shortLabel: 'Sales',
     label: 'Sales Executives',
     optionLabel: 'Sales Executive',
-    badgeClass: 'bg-indigo-500/10 text-indigo-400 border-indigo-500/20',
-    headingClass: 'text-indigo-400',
+    badgeClass: 'bg-info-500/10 text-info-400 border-info-500/20',
+    headingClass: 'text-info-400',
   },
   {
     key: 'cashiers',
@@ -59,8 +59,8 @@ const BRANCH_STAFF_ROLES = [
     shortLabel: 'Cashier',
     label: 'Cashiers',
     optionLabel: 'Cashier',
-    badgeClass: 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20',
-    headingClass: 'text-emerald-400',
+    badgeClass: 'bg-success-500/10 text-success-400 border-success-500/20',
+    headingClass: 'text-success-400',
   },
   {
     key: 'managers',
@@ -86,8 +86,8 @@ const BRANCH_STAFF_ROLES = [
     shortLabel: 'Purchase Op',
     label: 'Purchase Operators',
     optionLabel: 'Purchase Operator',
-    badgeClass: 'bg-amber-500/10 text-amber-300 border-amber-500/20',
-    headingClass: 'text-amber-300',
+    badgeClass: 'bg-warning-500/10 text-warning-300 border-warning-500/20',
+    headingClass: 'text-warning-300',
   },
   {
     key: 'barcodeOperators',
@@ -104,8 +104,8 @@ const BRANCH_STAFF_ROLES = [
     shortLabel: 'Product Mgr',
     label: 'Product Managers',
     optionLabel: 'Product Manager',
-    badgeClass: 'bg-sky-500/10 text-sky-300 border-sky-500/20',
-    headingClass: 'text-sky-300',
+    badgeClass: 'bg-info-500/10 text-info-300 border-info-500/20',
+    headingClass: 'text-info-300',
   },
   {
     key: 'priceManagers',
@@ -113,8 +113,8 @@ const BRANCH_STAFF_ROLES = [
     shortLabel: 'Price Mgr',
     label: 'Price Managers',
     optionLabel: 'Price Manager',
-    badgeClass: 'bg-orange-500/10 text-orange-300 border-orange-500/20',
-    headingClass: 'text-orange-300',
+    badgeClass: 'bg-warning-500/10 text-warning-300 border-warning-500/20',
+    headingClass: 'text-warning-300',
   },
 ] as const;
 
@@ -455,7 +455,7 @@ export default function Branches() {
         accessorKey: 'code',
         header: 'Code',
         cell: ({ row }) => (
-          <span className="font-mono text-yellow-400 font-extrabold text-sm px-2.5 py-1 bg-yellow-500/10 rounded-md border border-yellow-500/20">
+          <span className="font-mono text-gold-400 font-extrabold text-sm px-2.5 py-1 bg-gold-500/10 rounded-md border border-gold-500/20">
             {row.original.code}
           </span>
         ),
@@ -466,8 +466,8 @@ export default function Branches() {
         header: 'Location & Branch',
         cell: ({ row }) => (
           <div>
-            <p className="font-bold text-white text-base">{row.original.name}</p>
-            <div className="flex items-center text-gray-400 text-sm mt-1">
+            <p className="font-bold text-heading text-base">{row.original.name}</p>
+            <div className="flex items-center text-ink-400 text-sm mt-1">
               <MapPin className="w-3.5 h-3.5 mr-1" />
               {row.original.city}
             </div>
@@ -477,7 +477,7 @@ export default function Branches() {
       {
         accessorKey: 'phone',
         header: 'Contact',
-        cell: ({ row }) => <span className="text-gray-300">{row.original.phone || '-'}</span>,
+        cell: ({ row }) => <span className="text-ink-300">{row.original.phone || '-'}</span>,
       },
       {
         id: 'staffCounts',
@@ -491,7 +491,7 @@ export default function Branches() {
 
           if (activeBadges.length === 0) {
             return (
-              <span className="inline-flex items-center px-2.5 py-0.5 rounded text-xs bg-white/5 text-gray-400 border border-white/10">
+              <span className="inline-flex items-center px-2.5 py-0.5 rounded text-xs bg-fg/5 text-ink-400 border border-fg/10">
                 0 Staff Assigned
               </span>
             );
@@ -517,8 +517,8 @@ export default function Branches() {
         cell: ({ row }) => (
           <span
             className={`inline-flex items-center px-2.5 py-1 rounded-full text-xs font-medium ${row.original.status === 'ACTIVE'
-              ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20'
-              : 'bg-red-500/10 text-red-400 border border-red-500/20'
+              ? 'bg-success-500/10 text-success-400 border border-success-500/20'
+              : 'bg-danger-500/10 text-danger-400 border border-danger-500/20'
               }`}
           >
             {row.original.status === 'ACTIVE' ? 'Active' : 'Inactive'}
@@ -532,20 +532,20 @@ export default function Branches() {
           <div className="flex items-center space-x-2">
             <button
               onClick={() => handleOpenStaffRoster(row.original)}
-              className="px-3 py-1.5 bg-yellow-500/10 hover:bg-yellow-500/20 text-yellow-400 text-xs font-bold rounded-lg border border-yellow-500/30 transition flex items-center gap-1.5"
+              className="px-3 py-1.5 bg-gold-500/10 hover:bg-gold-500/20 text-gold-400 text-xs font-bold rounded-lg border border-gold-500/30 transition flex items-center gap-1.5"
             >
               <Users className="w-3.5 h-3.5" />
               <span>Staff Roster ({row.original.counts?.totalStaff || 0})</span>
             </button>
             <button
               onClick={() => handleOpenModal(row.original)}
-              className="p-2 text-gray-400 hover:text-white hover:bg-white/5 rounded-lg transition"
+              className="p-2 text-ink-400 hover:text-heading hover:bg-fg/5 rounded-lg transition"
             >
               <Edit2 className="w-4 h-4" />
             </button>
             <button
               onClick={() => handleDelete(row.original.id)}
-              className="p-2 text-gray-400 hover:text-red-400 hover:bg-red-500/10 rounded-lg transition"
+              className="p-2 text-ink-400 hover:text-danger-400 hover:bg-danger-500/10 rounded-lg transition"
             >
               <Trash2 className="w-4 h-4" />
             </button>
@@ -561,22 +561,22 @@ export default function Branches() {
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-8">
         <div>
-          <h2 className="text-[20px] font-semibold text-white mb-1 tracking-tight">Showroom Branches</h2>
-          <p className="text-gray-400 text-[14px]">
+          <h2 className="text-[20px] font-semibold text-heading mb-1 tracking-tight">Showroom Branches</h2>
+          <p className="text-ink-400 text-[14px]">
             Dynamic branch management & staff assignment across SARA jewellery stores.
           </p>
         </div>
         <div className="flex items-center gap-3">
           <button
             onClick={handleOpenHistoryModal}
-            className="flex items-center space-x-2 px-3.5 py-2 bg-[#171717] border border-white/10 text-gray-300 rounded-lg hover:text-white hover:bg-white/5 transition text-[14px] font-medium"
+            className="flex items-center space-x-2 px-3.5 py-2 bg-surface-2 border border-fg/10 text-ink-300 rounded-lg hover:text-heading hover:bg-fg/5 transition text-[14px] font-medium"
           >
-            <History className="w-4 h-4 text-yellow-400" />
+            <History className="w-4 h-4 text-gold-400" />
             <span>Transfer History</span>
           </button>
           <button
             onClick={() => handleOpenModal()}
-            className="flex items-center space-x-2 px-3.5 py-2 bg-yellow-500 text-black font-semibold rounded-lg hover:bg-yellow-400 transition text-[14px] shadow-lg shadow-yellow-500/20"
+            className="flex items-center space-x-2 px-3.5 py-2 bg-gold-500 text-on-accent font-semibold rounded-lg hover:bg-gold-400 transition text-[14px] shadow-lg shadow-gold-500/20"
           >
             <Plus className="w-4 h-4" />
             <span>Add Branch</span>
@@ -586,22 +586,22 @@ export default function Branches() {
 
       <SummaryCards
         cards={[
-          { label: 'Total Showroom Branches', value: branches.length, color: 'text-yellow-400' },
+          { label: 'Total Showroom Branches', value: branches.length, color: 'text-gold-400' },
           {
             label: 'Active Network Branches',
             value: branches.filter((b) => b.status === 'ACTIVE').length,
-            color: 'text-emerald-400',
+            color: 'text-success-400',
           },
           {
             label: 'Total Staff Assigned',
             value: branches.reduce((sum, b) => sum + (b.counts?.totalStaff || 0), 0),
-            color: 'text-indigo-400',
+            color: 'text-info-400',
           },
         ]}
       />
 
       {error && (
-        <div className="bg-red-500/10 border border-red-500/20 p-4 rounded-xl mb-8 flex items-start space-x-3 text-red-400">
+        <div className="bg-danger-500/10 border border-danger-500/20 p-4 rounded-xl mb-8 flex items-start space-x-3 text-danger-400">
           <AlertCircle className="w-5 h-5" />
           <p>{error}</p>
         </div>
@@ -609,7 +609,7 @@ export default function Branches() {
 
       {loading ? (
         <div className="flex justify-center py-20">
-          <Loader2 className="w-8 h-8 text-yellow-500 animate-spin" />
+          <Loader2 className="w-8 h-8 text-gold-500 animate-spin" />
         </div>
       ) : (
         <DataTable data={branches} columns={columns} tableName="Branches" />
@@ -617,11 +617,11 @@ export default function Branches() {
 
       {/* MODAL 1: Add/Edit Branch */}
       {isModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm">
-          <div className="bg-[#141414] border border-white/10 rounded-2xl w-full max-w-lg overflow-hidden shadow-2xl flex flex-col max-h-[92vh]">
-            <div className="flex justify-between items-center p-6 border-b border-white/5 bg-[#1a1a1a]">
-              <h3 className="text-xl font-bold text-white">{editingId ? 'Edit Branch' : 'New Branch'}</h3>
-              <button onClick={() => setIsModalOpen(false)} className="text-gray-400 hover:text-white transition text-2xl">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-scrim/80 backdrop-blur-sm">
+          <div className="bg-surface border border-fg/10 rounded-2xl w-full max-w-lg overflow-hidden shadow-2xl flex flex-col max-h-[92vh]">
+            <div className="flex justify-between items-center p-6 border-b border-fg/5 bg-surface-2">
+              <h3 className="text-xl font-bold text-heading">{editingId ? 'Edit Branch' : 'New Branch'}</h3>
+              <button onClick={() => setIsModalOpen(false)} className="text-ink-400 hover:text-heading transition text-2xl">
                 &times;
               </button>
             </div>
@@ -629,7 +629,7 @@ export default function Branches() {
             <form onSubmit={handleSave} className="p-6 space-y-5 overflow-y-auto">
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-xs font-bold text-gray-400 uppercase mb-1">
+                  <label className="block text-xs font-bold text-ink-400 uppercase mb-1">
                     Branch Code (Unique) *
                   </label>
                   <input
@@ -638,16 +638,16 @@ export default function Branches() {
                     placeholder="e.g. WAG, ALK"
                     value={formData.code}
                     onChange={(e) => setFormData({ ...formData, code: e.target.value.toUpperCase() })}
-                    className="w-full bg-[#0a0a0a] border border-white/10 rounded-lg px-3 py-2 text-[14px] text-white font-mono uppercase focus:border-yellow-500 outline-none"
+                    className="w-full bg-canvas border border-fg/10 rounded-lg px-3 py-2 text-[14px] text-heading font-mono uppercase focus:border-gold-500 outline-none"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-xs font-bold text-gray-400 uppercase mb-1">Status</label>
+                  <label className="block text-xs font-bold text-ink-400 uppercase mb-1">Status</label>
                   <select
                     value={formData.status}
                     onChange={(e) => setFormData({ ...formData, status: e.target.value })}
-                    className="w-full bg-[#0a0a0a] border border-white/10 rounded-lg px-3 py-2 text-[14px] text-white focus:border-yellow-500 outline-none"
+                    className="w-full bg-canvas border border-fg/10 rounded-lg px-3 py-2 text-[14px] text-heading focus:border-gold-500 outline-none"
                   >
                     <option value="ACTIVE">Active</option>
                     <option value="INACTIVE">Inactive</option>
@@ -655,7 +655,7 @@ export default function Branches() {
                 </div>
 
                 <div className="col-span-2">
-                  <label className="block text-xs font-bold text-gray-400 uppercase mb-1">
+                  <label className="block text-xs font-bold text-ink-400 uppercase mb-1">
                     Branch Name *
                   </label>
                   <input
@@ -663,105 +663,105 @@ export default function Branches() {
                     required
                     value={formData.name}
                     onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                    className="w-full bg-[#0a0a0a] border border-white/10 rounded-lg px-3 py-2 text-[14px] text-white focus:border-yellow-500 outline-none"
+                    className="w-full bg-canvas border border-fg/10 rounded-lg px-3 py-2 text-[14px] text-heading focus:border-gold-500 outline-none"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-xs font-bold text-gray-400 uppercase mb-1">City</label>
+                  <label className="block text-xs font-bold text-ink-400 uppercase mb-1">City</label>
                   <input
                     type="text"
                     value={formData.city}
                     onChange={(e) => setFormData({ ...formData, city: e.target.value })}
-                    className="w-full bg-[#0a0a0a] border border-white/10 rounded-lg px-3 py-2 text-[14px] text-white focus:border-yellow-500 outline-none"
+                    className="w-full bg-canvas border border-fg/10 rounded-lg px-3 py-2 text-[14px] text-heading focus:border-gold-500 outline-none"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-xs font-bold text-gray-400 uppercase mb-1">Phone</label>
+                  <label className="block text-xs font-bold text-ink-400 uppercase mb-1">Phone</label>
                   <input
                     type="tel"
                     value={formData.phone}
                     onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
-                    className="w-full bg-[#0a0a0a] border border-white/10 rounded-lg px-3 py-2 text-[14px] text-white focus:border-yellow-500 outline-none"
+                    className="w-full bg-canvas border border-fg/10 rounded-lg px-3 py-2 text-[14px] text-heading focus:border-gold-500 outline-none"
                   />
                 </div>
 
                 <div className="col-span-2">
-                  <label className="block text-xs font-bold text-gray-400 uppercase mb-1">Address</label>
+                  <label className="block text-xs font-bold text-ink-400 uppercase mb-1">Address</label>
                   <textarea
                     value={formData.address}
                     onChange={(e) => setFormData({ ...formData, address: e.target.value })}
-                    className="w-full bg-[#0a0a0a] border border-white/10 rounded-lg px-3 py-2 text-[14px] text-white h-20 resize-none focus:border-yellow-500 outline-none"
+                    className="w-full bg-canvas border border-fg/10 rounded-lg px-3 py-2 text-[14px] text-heading h-20 resize-none focus:border-gold-500 outline-none"
                   />
                 </div>
               </div>
 
-              <div className="rounded-xl border border-white/10">
+              <div className="rounded-xl border border-fg/10">
                 <button
                   type="button"
                   onClick={() => setShowWeb((v) => !v)}
-                  className="flex w-full items-center justify-between px-4 py-3 text-left text-sm font-semibold text-white"
+                  className="flex w-full items-center justify-between px-4 py-3 text-left text-sm font-semibold text-heading"
                 >
                   <span>Website details (showroom page)</span>
-                  <span className="text-gray-400">{showWeb ? '−' : '+'}</span>
+                  <span className="text-ink-400">{showWeb ? '−' : '+'}</span>
                 </button>
                 {showWeb && (
-                  <div className="grid grid-cols-2 gap-4 border-t border-white/10 p-4">
+                  <div className="grid grid-cols-2 gap-4 border-t border-fg/10 p-4">
                     <div className="col-span-2">
-                      <label className="block text-xs font-bold text-gray-400 uppercase mb-1">Page address</label>
+                      <label className="block text-xs font-bold text-ink-400 uppercase mb-1">Page address</label>
                       <input className={webInput} placeholder="e.g. alkapuri-vadodara" value={webData.slug}
                         onChange={(e) => setWebData({ ...webData, slug: e.target.value.toLowerCase().replace(/\s+/g, '-') })} />
-                      <p className="mt-1 text-xs text-gray-500">Website page: /stores/{webData.slug || '<page-address>'}. Leave empty to use the branch code.</p>
+                      <p className="mt-1 text-xs text-ink-500">Website page: /stores/{webData.slug || '<page-address>'}. Leave empty to use the branch code.</p>
                     </div>
                     <div>
-                      <label className="block text-xs font-bold text-gray-400 uppercase mb-1">WhatsApp</label>
+                      <label className="block text-xs font-bold text-ink-400 uppercase mb-1">WhatsApp</label>
                       <input className={webInput} placeholder="919913387779" value={webData.whatsapp} onChange={(e) => setWebData({ ...webData, whatsapp: e.target.value.replace(/\D/g, '') })} />
                     </div>
                     <div>
-                      <label className="block text-xs font-bold text-gray-400 uppercase mb-1">Email</label>
+                      <label className="block text-xs font-bold text-ink-400 uppercase mb-1">Email</label>
                       <input type="email" className={webInput} value={webData.email} onChange={(e) => setWebData({ ...webData, email: e.target.value })} />
                     </div>
                     <div className="col-span-2">
-                      <label className="block text-xs font-bold text-gray-400 uppercase mb-1">Opening hours</label>
+                      <label className="block text-xs font-bold text-ink-400 uppercase mb-1">Opening hours</label>
                       <textarea className={`${webInput} h-16 resize-none`} placeholder={'Mon–Sat 11:00 AM – 8:00 PM\nSunday closed'} value={webData.opening_hours} onChange={(e) => setWebData({ ...webData, opening_hours: e.target.value })} />
                     </div>
                     <div className="col-span-2">
-                      <label className="block text-xs font-bold text-gray-400 uppercase mb-1">Google Maps link</label>
+                      <label className="block text-xs font-bold text-ink-400 uppercase mb-1">Google Maps link</label>
                       <input className={webInput} placeholder="https://maps.app.goo.gl/…" value={webData.map_url} onChange={(e) => setWebData({ ...webData, map_url: e.target.value })} />
                     </div>
                     <div>
-                      <label className="block text-xs font-bold text-gray-400 uppercase mb-1">Latitude</label>
+                      <label className="block text-xs font-bold text-ink-400 uppercase mb-1">Latitude</label>
                       <input inputMode="decimal" className={webInput} placeholder="22.3106" value={webData.latitude} onChange={(e) => setWebData({ ...webData, latitude: e.target.value })} />
                     </div>
                     <div>
-                      <label className="block text-xs font-bold text-gray-400 uppercase mb-1">Longitude</label>
+                      <label className="block text-xs font-bold text-ink-400 uppercase mb-1">Longitude</label>
                       <input inputMode="decimal" className={webInput} placeholder="73.1700" value={webData.longitude} onChange={(e) => setWebData({ ...webData, longitude: e.target.value })} />
                     </div>
                     <div className="col-span-2">
-                      <label className="block text-xs font-bold text-gray-400 uppercase mb-1">Showroom photo</label>
+                      <label className="block text-xs font-bold text-ink-400 uppercase mb-1">Showroom photo</label>
                       <ImageField value={webData.image_url} onChange={(v) => setWebData({ ...webData, image_url: v })} />
                     </div>
                     <div className="col-span-2">
-                      <label className="block text-xs font-bold text-gray-400 uppercase mb-1">About this showroom</label>
+                      <label className="block text-xs font-bold text-ink-400 uppercase mb-1">About this showroom</label>
                       <textarea className={`${webInput} h-20 resize-none`} value={webData.website_description} onChange={(e) => setWebData({ ...webData, website_description: e.target.value })} />
                     </div>
                   </div>
                 )}
               </div>
 
-              <div className="flex justify-end space-x-3 pt-4 border-t border-white/5">
+              <div className="flex justify-end space-x-3 pt-4 border-t border-fg/5">
                 <button
                   type="button"
                   onClick={() => setIsModalOpen(false)}
-                  className="px-5 py-2.5 text-gray-400 hover:text-white transition font-medium"
+                  className="px-5 py-2.5 text-ink-400 hover:text-heading transition font-medium"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={saving}
-                  className="px-5 py-2.5 bg-yellow-500 text-black font-bold rounded-lg hover:bg-yellow-400 transition"
+                  className="px-5 py-2.5 bg-gold-500 text-on-accent font-bold rounded-lg hover:bg-gold-400 transition"
                 >
                   {saving ? 'Saving...' : 'Save Branch'}
                 </button>
@@ -773,15 +773,15 @@ export default function Branches() {
 
       {/* MODAL 2: Branch Staff Roster */}
       {selectedBranchForStaff && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85 backdrop-blur-sm">
-          <div className="bg-[#141414] border border-white/10 rounded-2xl w-full max-w-4xl overflow-hidden shadow-2xl flex flex-col max-h-[90vh]">
-            <div className="flex justify-between items-center p-6 border-b border-white/5 bg-[#1a1a1a]">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-scrim/85 backdrop-blur-sm">
+          <div className="bg-surface border border-fg/10 rounded-2xl w-full max-w-4xl overflow-hidden shadow-2xl flex flex-col max-h-[90vh]">
+            <div className="flex justify-between items-center p-6 border-b border-fg/5 bg-surface-2">
               <div>
-                <h3 className="text-xl font-bold text-white flex items-center gap-2">
-                  <Building2 className="w-5 h-5 text-yellow-400" />
+                <h3 className="text-xl font-bold text-heading flex items-center gap-2">
+                  <Building2 className="w-5 h-5 text-gold-400" />
                   Staff Roster: {selectedBranchForStaff.name} ({selectedBranchForStaff.code})
                 </h3>
-                <p className="text-xs text-gray-400 mt-1">
+                <p className="text-xs text-ink-400 mt-1">
                   All assigned branch roles &amp; staff details ({rosterData?.totalCount || 0} active members; Super Admin &amp; Admin excluded).
                 </p>
               </div>
@@ -790,13 +790,13 @@ export default function Branches() {
                   <>
                     <button
                       onClick={() => setIsCreateStaffModalOpen(true)}
-                      className="px-3.5 py-1.5 bg-yellow-500 text-black rounded-lg text-xs font-bold hover:bg-yellow-400 transition"
+                      className="px-3.5 py-1.5 bg-gold-500 text-on-accent rounded-lg text-xs font-bold hover:bg-gold-400 transition"
                     >
                       + Create &amp; Assign Staff
                     </button>
                     <button
                       onClick={handleOpenAssignModal}
-                      className="px-3.5 py-1.5 bg-indigo-600 text-white rounded-lg text-xs font-bold hover:bg-indigo-700 transition"
+                      className="px-3.5 py-1.5 bg-info-600 text-on-color rounded-lg text-xs font-bold hover:bg-info-700 transition"
                     >
                       + Assign Existing
                     </button>
@@ -804,7 +804,7 @@ export default function Branches() {
                 )}
                 <button
                   onClick={() => setSelectedBranchForStaff(null)}
-                  className="text-gray-400 hover:text-white transition text-2xl"
+                  className="text-ink-400 hover:text-heading transition text-2xl"
                 >
                   &times;
                 </button>
@@ -814,12 +814,12 @@ export default function Branches() {
             <div className="p-6 overflow-y-auto space-y-6">
               {loadingRoster ? (
                 <div className="flex justify-center py-12">
-                  <Loader2 className="w-6 h-6 text-yellow-400 animate-spin" />
+                  <Loader2 className="w-6 h-6 text-gold-400 animate-spin" />
                 </div>
               ) : (
                 <>
                   {/* Role Summary Strip */}
-                  <div className="flex flex-wrap gap-2 pb-2 border-b border-white/5">
+                  <div className="flex flex-wrap gap-2 pb-2 border-b border-fg/5">
                     {BRANCH_STAFF_ROLES.map((meta) => {
                       const list: BranchStaffMember[] = rosterData?.[meta.key] || [];
                       return (
@@ -828,7 +828,7 @@ export default function Branches() {
                           className={`px-2.5 py-1 rounded-lg text-xs font-semibold border ${
                             list.length > 0
                               ? meta.badgeClass
-                              : 'bg-white/[0.02] text-gray-500 border-white/5'
+                              : 'bg-fg/[0.02] text-ink-500 border-fg/5'
                           }`}
                         >
                           {meta.shortLabel}: {list.length}
@@ -838,7 +838,7 @@ export default function Branches() {
                   </div>
 
                   {(rosterData?.totalCount || 0) === 0 ? (
-                    <p className="text-sm text-gray-400 italic bg-[#0a0a0a] p-4 rounded-xl text-center">
+                    <p className="text-sm text-ink-400 italic bg-canvas p-4 rounded-xl text-center">
                       No operational staff members assigned to this branch yet.
                     </p>
                   ) : (
@@ -856,36 +856,36 @@ export default function Branches() {
                               return (
                                 <div
                                   key={emp.assignmentId}
-                                  className="bg-[#1a1a1a] border border-white/5 rounded-xl p-4 flex justify-between items-start gap-3"
+                                  className="bg-surface-2 border border-fg/5 rounded-xl p-4 flex justify-between items-start gap-3"
                                 >
                                   <div className="space-y-1 min-w-0">
                                     <div className="flex flex-wrap items-center gap-2">
-                                      <span className="font-bold text-white">{emp.name}</span>
+                                      <span className="font-bold text-heading">{emp.name}</span>
                                       <span className={`px-2 py-0.5 rounded text-[11px] font-medium border ${empRoleMeta?.badgeClass || meta.badgeClass}`}>
                                         {empRoleMeta?.optionLabel || emp.assignedRole}
                                       </span>
                                       {emp.isPrimary && (
-                                        <span className="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-yellow-500/15 text-yellow-300 border border-yellow-500/30">
+                                        <span className="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-gold-500/15 text-gold-300 border border-gold-500/30">
                                           Primary
                                         </span>
                                       )}
                                     </div>
-                                    <div className="text-xs text-yellow-400 font-mono">
+                                    <div className="text-xs text-gold-400 font-mono">
                                       {emp.employeeCode}
                                     </div>
-                                    <div className="text-xs text-gray-400">
+                                    <div className="text-xs text-ink-400">
                                       {emp.mobile ? formatIndianPhone(emp.mobile) : '-'}
                                       {emp.email ? ` • ${emp.email}` : ''}
                                     </div>
                                     {emp.effectiveFrom && (
-                                      <div className="text-[11px] text-gray-500">
+                                      <div className="text-[11px] text-ink-500">
                                         Active since {new Date(emp.effectiveFrom).toLocaleDateString('en-IN')}
                                       </div>
                                     )}
                                   </div>
                                   <button
                                     onClick={() => handleOpenTransferModal(emp)}
-                                    className="px-3 py-1.5 bg-yellow-500/10 hover:bg-yellow-500/20 text-yellow-400 rounded-lg text-xs font-bold border border-yellow-500/30 transition flex items-center gap-1 shrink-0"
+                                    className="px-3 py-1.5 bg-gold-500/10 hover:bg-gold-500/20 text-gold-400 rounded-lg text-xs font-bold border border-gold-500/30 transition flex items-center gap-1 shrink-0"
                                   >
                                     <ArrowRightLeft className="w-3 h-3" />
                                     <span>Transfer</span>
@@ -902,10 +902,10 @@ export default function Branches() {
               )}
             </div>
 
-            <div className="p-2 border-t border-white/5 bg-[#171717] flex justify-end">
+            <div className="p-2 border-t border-fg/5 bg-surface-2 flex justify-end">
               <button
                 onClick={() => setSelectedBranchForStaff(null)}
-                className="px-5 py-2 bg-white/10 hover:bg-white/20 text-white rounded-lg transition text-sm font-semibold"
+                className="px-5 py-2 bg-fg/10 hover:bg-fg/20 text-heading rounded-lg transition text-sm font-semibold"
               >
                 Close Roster
               </button>
@@ -916,18 +916,18 @@ export default function Branches() {
 
       {/* MODAL 3: Assign Employee Modal */}
       {isAssignModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85 backdrop-blur-sm">
-          <div className="bg-[#141414] border border-white/10 rounded-2xl w-full max-w-md overflow-hidden shadow-2xl">
-            <div className="flex justify-between items-center p-6 border-b border-white/5 bg-[#1a1a1a]">
-              <h3 className="text-lg font-bold text-white">Assign Staff to Branch</h3>
-              <button onClick={() => setIsAssignModalOpen(false)} className="text-gray-400 hover:text-white transition">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-scrim/85 backdrop-blur-sm">
+          <div className="bg-surface border border-fg/10 rounded-2xl w-full max-w-md overflow-hidden shadow-2xl">
+            <div className="flex justify-between items-center p-6 border-b border-fg/5 bg-surface-2">
+              <h3 className="text-lg font-bold text-heading">Assign Staff to Branch</h3>
+              <button onClick={() => setIsAssignModalOpen(false)} className="text-ink-400 hover:text-heading transition">
                 &times;
               </button>
             </div>
 
             <form onSubmit={handleAssignSave} className="p-6 space-y-4">
               <div>
-                <label className="block text-xs font-bold text-gray-400 uppercase mb-1">
+                <label className="block text-xs font-bold text-ink-400 uppercase mb-1">
                   Select Employee *
                 </label>
                 <select
@@ -941,7 +941,7 @@ export default function Branches() {
                       role: selected?.role || assignForm.role,
                     });
                   }}
-                  className="w-full bg-[#0a0a0a] border border-white/10 rounded-lg px-3 py-2 text-[14px] text-white focus:border-yellow-500 outline-none"
+                  className="w-full bg-canvas border border-fg/10 rounded-lg px-3 py-2 text-[14px] text-heading focus:border-gold-500 outline-none"
                 >
                   {availableStaff.map((s) => (
                     <option key={s.id} value={s.id}>
@@ -952,13 +952,13 @@ export default function Branches() {
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-gray-400 uppercase mb-1">
+                <label className="block text-xs font-bold text-ink-400 uppercase mb-1">
                   Assigned Role *
                 </label>
                 <select
                   value={assignForm.role}
                   onChange={(e) => setAssignForm({ ...assignForm, role: e.target.value })}
-                  className="w-full bg-[#0a0a0a] border border-white/10 rounded-lg px-3 py-2 text-[14px] text-white focus:border-yellow-500 outline-none"
+                  className="w-full bg-canvas border border-fg/10 rounded-lg px-3 py-2 text-[14px] text-heading focus:border-gold-500 outline-none"
                 >
                   {BRANCH_STAFF_ROLES.map((meta) => (
                     <option key={meta.role} value={meta.role}>
@@ -974,25 +974,25 @@ export default function Branches() {
                   id="primaryCheck"
                   checked={assignForm.is_primary}
                   onChange={(e) => setAssignForm({ ...assignForm, is_primary: e.target.checked })}
-                  className="w-4 h-4 rounded text-yellow-500"
+                  className="w-4 h-4 rounded text-gold-500"
                 />
-                <label htmlFor="primaryCheck" className="text-sm text-gray-300">
+                <label htmlFor="primaryCheck" className="text-sm text-ink-300">
                   Set as primary branch assignment
                 </label>
               </div>
 
-              <div className="flex justify-end space-x-3 pt-4 border-t border-white/5">
+              <div className="flex justify-end space-x-3 pt-4 border-t border-fg/5">
                 <button
                   type="button"
                   onClick={() => setIsAssignModalOpen(false)}
-                  className="px-4 py-2 text-gray-400 hover:text-white transition text-sm font-medium"
+                  className="px-4 py-2 text-ink-400 hover:text-heading transition text-sm font-medium"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={assigning}
-                  className="px-5 py-2 bg-indigo-600 text-white font-bold rounded-lg hover:bg-indigo-700 transition text-sm"
+                  className="px-5 py-2 bg-info-600 text-on-color font-bold rounded-lg hover:bg-info-700 transition text-sm"
                 >
                   {assigning ? 'Assigning...' : 'Assign Staff'}
                 </button>
@@ -1004,24 +1004,24 @@ export default function Branches() {
 
       {/* MODAL 3B: Create & Assign New Staff to This Branch */}
       {isCreateStaffModalOpen && selectedBranchForStaff && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85 backdrop-blur-sm">
-          <div className="bg-[#141414] border border-white/10 rounded-2xl w-full max-w-md overflow-hidden shadow-2xl">
-            <div className="flex justify-between items-center p-6 border-b border-white/5 bg-[#1a1a1a]">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-scrim/85 backdrop-blur-sm">
+          <div className="bg-surface border border-fg/10 rounded-2xl w-full max-w-md overflow-hidden shadow-2xl">
+            <div className="flex justify-between items-center p-6 border-b border-fg/5 bg-surface-2">
               <div>
-                <h3 className="text-lg font-bold text-white">Create Staff for {selectedBranchForStaff.code}</h3>
-                <p className="text-xs text-gray-400 mt-0.5">{selectedBranchForStaff.name}</p>
+                <h3 className="text-lg font-bold text-heading">Create Staff for {selectedBranchForStaff.code}</h3>
+                <p className="text-xs text-ink-400 mt-0.5">{selectedBranchForStaff.name}</p>
               </div>
-              <button onClick={() => setIsCreateStaffModalOpen(false)} className="text-gray-400 hover:text-white text-2xl">
+              <button onClick={() => setIsCreateStaffModalOpen(false)} className="text-ink-400 hover:text-heading text-2xl">
                 &times;
               </button>
             </div>
             <form onSubmit={handleCreateStaffForBranch} className="p-6 space-y-4">
               <div>
-                <label className="block text-xs font-bold text-gray-400 uppercase mb-1">Role *</label>
+                <label className="block text-xs font-bold text-ink-400 uppercase mb-1">Role *</label>
                 <select
                   value={newStaffForm.role}
                   onChange={(e) => setNewStaffForm({ ...newStaffForm, role: e.target.value })}
-                  className="w-full bg-[#0a0a0a] border border-white/10 rounded-lg px-3 py-2 text-[14px] text-white focus:border-yellow-500 outline-none"
+                  className="w-full bg-canvas border border-fg/10 rounded-lg px-3 py-2 text-[14px] text-heading focus:border-gold-500 outline-none"
                 >
                   {BRANCH_STAFF_ROLES.map((meta) => (
                     <option key={meta.role} value={meta.role}>
@@ -1031,60 +1031,60 @@ export default function Branches() {
                 </select>
               </div>
               <div>
-                <label className="block text-xs font-bold text-gray-400 uppercase mb-1">Full Name *</label>
+                <label className="block text-xs font-bold text-ink-400 uppercase mb-1">Full Name *</label>
                 <input
                   type="text"
                   required
                   value={newStaffForm.name}
                   onChange={(e) => setNewStaffForm({ ...newStaffForm, name: e.target.value })}
-                  className="w-full bg-[#0a0a0a] border border-white/10 rounded-lg px-3 py-2 text-[14px] text-white focus:border-yellow-500 outline-none"
+                  className="w-full bg-canvas border border-fg/10 rounded-lg px-3 py-2 text-[14px] text-heading focus:border-gold-500 outline-none"
                 />
               </div>
               <div>
-                <label className="block text-xs font-bold text-gray-400 uppercase mb-1">Mobile *</label>
+                <label className="block text-xs font-bold text-ink-400 uppercase mb-1">Mobile *</label>
                 <input
                   type="tel"
                   required
                   value={newStaffForm.mobile}
                   onChange={(e) => setNewStaffForm({ ...newStaffForm, mobile: e.target.value })}
                   placeholder="+91 98980 45120"
-                  className="w-full bg-[#0a0a0a] border border-white/10 rounded-lg px-3 py-2 text-[14px] text-white focus:border-yellow-500 outline-none"
+                  className="w-full bg-canvas border border-fg/10 rounded-lg px-3 py-2 text-[14px] text-heading focus:border-gold-500 outline-none"
                 />
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-bold text-gray-400 uppercase mb-1">Password *</label>
+                  <label className="block text-xs font-bold text-ink-400 uppercase mb-1">Password *</label>
                   <PasswordInput
                     required
                     minLength={6}
                     value={newStaffForm.password}
                     onChange={(e) => setNewStaffForm({ ...newStaffForm, password: e.target.value })}
-                    className="w-full bg-[#0a0a0a] border border-white/10 rounded-lg px-3 py-2 text-[14px] text-white focus:border-yellow-500 outline-none"
+                    className="w-full bg-canvas border border-fg/10 rounded-lg px-3 py-2 text-[14px] text-heading focus:border-gold-500 outline-none"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-bold text-gray-400 uppercase mb-1">Code (Optional)</label>
+                  <label className="block text-xs font-bold text-ink-400 uppercase mb-1">Code (Optional)</label>
                   <input
                     type="text"
                     value={newStaffForm.employee_code}
                     onChange={(e) => setNewStaffForm({ ...newStaffForm, employee_code: e.target.value.toUpperCase() })}
                     placeholder="Auto"
-                    className="w-full bg-[#0a0a0a] border border-white/10 rounded-lg px-3 py-2 text-[14px] text-white font-mono uppercase focus:border-yellow-500 outline-none"
+                    className="w-full bg-canvas border border-fg/10 rounded-lg px-3 py-2 text-[14px] text-heading font-mono uppercase focus:border-gold-500 outline-none"
                   />
                 </div>
               </div>
-              <div className="flex justify-end gap-3 pt-4 border-t border-white/5">
+              <div className="flex justify-end gap-3 pt-4 border-t border-fg/5">
                 <button
                   type="button"
                   onClick={() => setIsCreateStaffModalOpen(false)}
-                  className="px-4 py-2 text-gray-400 hover:text-white text-sm"
+                  className="px-4 py-2 text-ink-400 hover:text-heading text-sm"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={creatingStaff}
-                  className="px-5 py-2 bg-yellow-500 text-black font-bold rounded-lg hover:bg-yellow-400 text-sm"
+                  className="px-5 py-2 bg-gold-500 text-on-accent font-bold rounded-lg hover:bg-gold-400 text-sm"
                 >
                   {creatingStaff ? 'Creating...' : 'Create & Assign'}
                 </button>
@@ -1096,33 +1096,33 @@ export default function Branches() {
 
       {/* MODAL 4: Transfer Employee Modal */}
       {isTransferModalOpen && transferTargetEmployee && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85 backdrop-blur-sm">
-          <div className="bg-[#141414] border border-white/10 rounded-2xl w-full max-w-md overflow-hidden shadow-2xl">
-            <div className="flex justify-between items-center p-6 border-b border-white/5 bg-[#1a1a1a]">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-scrim/85 backdrop-blur-sm">
+          <div className="bg-surface border border-fg/10 rounded-2xl w-full max-w-md overflow-hidden shadow-2xl">
+            <div className="flex justify-between items-center p-6 border-b border-fg/5 bg-surface-2">
               <div>
-                <h3 className="text-lg font-bold text-white flex items-center gap-2">
-                  <ArrowRightLeft className="w-5 h-5 text-yellow-400" />
+                <h3 className="text-lg font-bold text-heading flex items-center gap-2">
+                  <ArrowRightLeft className="w-5 h-5 text-gold-400" />
                   Transfer Employee
                 </h3>
-                <p className="text-xs text-gray-400 mt-1">
+                <p className="text-xs text-ink-400 mt-1">
                   Moving {transferTargetEmployee.name} ({transferTargetEmployee.employeeCode})
                 </p>
               </div>
-              <button onClick={() => setIsTransferModalOpen(false)} className="text-gray-400 hover:text-white transition">
+              <button onClick={() => setIsTransferModalOpen(false)} className="text-ink-400 hover:text-heading transition">
                 &times;
               </button>
             </div>
 
             <form onSubmit={handleTransferSave} className="p-6 space-y-4">
               <div>
-                <label className="block text-xs font-bold text-gray-400 uppercase mb-1">
+                <label className="block text-xs font-bold text-ink-400 uppercase mb-1">
                   Destination Showroom Branch *
                 </label>
                 <select
                   required
                   value={transferForm.destination_branch_id}
                   onChange={(e) => setTransferForm({ ...transferForm, destination_branch_id: e.target.value })}
-                  className="w-full bg-[#0a0a0a] border border-white/10 rounded-lg px-4 py-2.5 text-white focus:border-yellow-500 outline-none"
+                  className="w-full bg-canvas border border-fg/10 rounded-lg px-4 py-2.5 text-heading focus:border-gold-500 outline-none"
                 >
                   {branches
                     .filter((b) => b.id !== selectedBranchForStaff?.id)
@@ -1135,7 +1135,7 @@ export default function Branches() {
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-gray-400 uppercase mb-1">
+                <label className="block text-xs font-bold text-ink-400 uppercase mb-1">
                   Effective Date *
                 </label>
                 <input
@@ -1143,38 +1143,38 @@ export default function Branches() {
                   required
                   value={transferForm.effective_date}
                   onChange={(e) => setTransferForm({ ...transferForm, effective_date: e.target.value })}
-                  className="w-full bg-[#0a0a0a] border border-white/10 rounded-lg px-4 py-2.5 text-white focus:border-yellow-500 outline-none"
+                  className="w-full bg-canvas border border-fg/10 rounded-lg px-4 py-2.5 text-heading focus:border-gold-500 outline-none"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-gray-400 uppercase mb-1">
+                <label className="block text-xs font-bold text-ink-400 uppercase mb-1">
                   Transfer Reason / Notes
                 </label>
                 <textarea
                   placeholder="e.g. Relocated to Waghodia showroom expansion"
                   value={transferForm.reason}
                   onChange={(e) => setTransferForm({ ...transferForm, reason: e.target.value })}
-                  className="w-full bg-[#0a0a0a] border border-white/10 rounded-lg px-4 py-2.5 text-white h-20 resize-none focus:border-yellow-500 outline-none"
+                  className="w-full bg-canvas border border-fg/10 rounded-lg px-4 py-2.5 text-heading h-20 resize-none focus:border-gold-500 outline-none"
                 />
               </div>
 
-              <div className="bg-[#1e1e1e] p-3 rounded-lg border border-yellow-500/20 text-xs text-yellow-300">
+              <div className="bg-surface-2 p-3 rounded-lg border border-gold-500/20 text-xs text-gold-300">
                 ⚠️ Past schemes and payments will continue to retain {transferTargetEmployee.name}'s original branch and attribution.
               </div>
 
-              <div className="flex justify-end space-x-3 pt-4 border-t border-white/5">
+              <div className="flex justify-end space-x-3 pt-4 border-t border-fg/5">
                 <button
                   type="button"
                   onClick={() => setIsTransferModalOpen(false)}
-                  className="px-4 py-2 text-gray-400 hover:text-white transition text-sm font-medium"
+                  className="px-4 py-2 text-ink-400 hover:text-heading transition text-sm font-medium"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={transferring}
-                  className="px-5 py-2 bg-yellow-500 text-black font-bold rounded-lg hover:bg-yellow-400 transition text-sm"
+                  className="px-5 py-2 bg-gold-500 text-on-accent font-bold rounded-lg hover:bg-gold-400 transition text-sm"
                 >
                   {transferring ? 'Transferring...' : 'Confirm Transfer'}
                 </button>
@@ -1186,21 +1186,21 @@ export default function Branches() {
 
       {/* MODAL 5: Permanent Transfer History Audit Log */}
       {isHistoryModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85 backdrop-blur-sm">
-          <div className="bg-[#141414] border border-white/10 rounded-2xl w-full max-w-4xl overflow-hidden shadow-2xl flex flex-col max-h-[90vh]">
-            <div className="flex justify-between items-center p-6 border-b border-white/5 bg-[#1a1a1a]">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-scrim/85 backdrop-blur-sm">
+          <div className="bg-surface border border-fg/10 rounded-2xl w-full max-w-4xl overflow-hidden shadow-2xl flex flex-col max-h-[90vh]">
+            <div className="flex justify-between items-center p-6 border-b border-fg/5 bg-surface-2">
               <div>
-                <h3 className="text-xl font-bold text-white flex items-center gap-2">
-                  <History className="w-5 h-5 text-yellow-400" />
+                <h3 className="text-xl font-bold text-heading flex items-center gap-2">
+                  <History className="w-5 h-5 text-gold-400" />
                   Permanent Employee Transfer History (Audit Trail)
                 </h3>
-                <p className="text-xs text-gray-400 mt-1">
+                <p className="text-xs text-ink-400 mt-1">
                   Complete audit log of all historical staff movements between branches.
                 </p>
               </div>
               <button
                 onClick={() => setIsHistoryModalOpen(false)}
-                className="text-gray-400 hover:text-white transition text-2xl"
+                className="text-ink-400 hover:text-heading transition text-2xl"
               >
                 &times;
               </button>
@@ -1209,14 +1209,14 @@ export default function Branches() {
             <div className="p-6 overflow-y-auto">
               {loadingHistory ? (
                 <div className="flex justify-center py-12">
-                  <Loader2 className="w-6 h-6 text-yellow-400 animate-spin" />
+                  <Loader2 className="w-6 h-6 text-gold-400 animate-spin" />
                 </div>
               ) : transferHistoryList.length === 0 ? (
-                <p className="text-center text-gray-500 py-12">No employee transfers recorded yet.</p>
+                <p className="text-center text-ink-500 py-12">No employee transfers recorded yet.</p>
               ) : (
                 <table className="w-full text-left border-collapse text-xs">
                   <thead>
-                    <tr className="border-b border-white/10 text-gray-400 bg-[#171717] uppercase">
+                    <tr className="border-b border-fg/10 text-ink-400 bg-surface-2 uppercase">
                       <th className="py-2.5 px-3">Date</th>
                       <th className="py-2.5 px-3">Employee</th>
                       <th className="py-2.5 px-3">Role</th>
@@ -1226,24 +1226,24 @@ export default function Branches() {
                       <th className="py-2.5 px-3">Authorized By</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-white/5 text-gray-200">
+                  <tbody className="divide-y divide-fg/5 text-ink-200">
                     {transferHistoryList.map((h) => (
-                      <tr key={h.id} className="hover:bg-white/[0.02]">
-                        <td className="py-3 px-3 text-gray-400">
+                      <tr key={h.id} className="hover:bg-fg/[0.02]">
+                        <td className="py-3 px-3 text-ink-400">
                           {new Date(h.effectiveAt).toLocaleDateString('en-IN')}
                         </td>
-                        <td className="py-3 px-3 font-bold text-white">
+                        <td className="py-3 px-3 font-bold text-heading">
                           {h.employeeName} ({h.employeeCode})
                         </td>
                         <td className="py-3 px-3">
-                          <span className="px-2 py-0.5 rounded text-[10px] bg-indigo-500/20 text-indigo-400 font-bold">
+                          <span className="px-2 py-0.5 rounded text-[10px] bg-info-500/20 text-info-400 font-bold">
                             {h.role}
                           </span>
                         </td>
-                        <td className="py-3 px-3 text-gray-300">{h.fromBranch}</td>
-                        <td className="py-3 px-3 font-bold text-yellow-400">{h.toBranch}</td>
-                        <td className="py-3 px-3 text-gray-400 max-w-xs truncate">{h.reason || '-'}</td>
-                        <td className="py-3 px-3 text-gray-400">{h.transferredBy}</td>
+                        <td className="py-3 px-3 text-ink-300">{h.fromBranch}</td>
+                        <td className="py-3 px-3 font-bold text-gold-400">{h.toBranch}</td>
+                        <td className="py-3 px-3 text-ink-400 max-w-xs truncate">{h.reason || '-'}</td>
+                        <td className="py-3 px-3 text-ink-400">{h.transferredBy}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -1251,10 +1251,10 @@ export default function Branches() {
               )}
             </div>
 
-            <div className="p-2 border-t border-white/5 bg-[#171717] flex justify-end">
+            <div className="p-2 border-t border-fg/5 bg-surface-2 flex justify-end">
               <button
                 onClick={() => setIsHistoryModalOpen(false)}
-                className="px-5 py-2 bg-white/10 hover:bg-white/20 text-white rounded-lg transition text-sm font-semibold"
+                className="px-5 py-2 bg-fg/10 hover:bg-fg/20 text-heading rounded-lg transition text-sm font-semibold"
               >
                 Close
               </button>

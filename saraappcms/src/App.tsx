@@ -23,6 +23,7 @@ import {
 import { NavLink, Routes, Route, Navigate } from 'react-router-dom';
 import { ProductUploader } from './components/ProductUploader';
 import Login from './pages/Login';
+import { ThemeToggle } from './components/ThemeToggle';
 import { useAuthStore } from './store/authStore';
 import { getRolePermissionSpec } from './config/rolePermissions';
 import { API_BASE } from './utils/api';
@@ -97,9 +98,9 @@ function App() {
     perms.canViewCustomers360 || role === 'CASHIER' || role === 'MANAGER' || hasSpecialDayBilling;
 
   const navLinkClass = ({ isActive }: { isActive: boolean }) =>
-    `flex items-center space-x-3 px-3.5 py-2.5 rounded-lg text-[14px] transition-colors ${isActive
-      ? 'bg-indigo-500/10 text-indigo-400'
-      : 'text-gray-400 hover:text-white hover:bg-white/5'
+    `flex items-center space-x-3 px-3.5 py-2.5 rounded-lg transition-colors ${isActive
+      ? 'bg-info-500/10 text-info-400'
+      : 'text-ink-400 hover:text-heading hover:bg-fg/5'
     }`;
 
   const handleSignOut = () => {
@@ -114,16 +115,16 @@ function App() {
     .join('');
 
   return (
-    <div className="h-screen bg-sara-dark text-sara-text font-sans text-[14px] flex overflow-hidden">
+    <div className="h-screen bg-canvas text-body font-sans text-[14px] flex overflow-hidden">
       {/* Sidebar */}
-      <aside className="w-72 bg-[#141414] border-r border-white/5 flex flex-col transition-all">
-        <div className="h-16 flex items-center px-6 border-b border-white/5">
+      <aside className="w-(--sara-aside-width) shrink-0 text-(length:--sara-aside-font-size) bg-surface border-r border-fg/5 flex flex-col transition-all">
+        <div className="h-16 flex items-center px-6 border-b border-fg/5">
           <div className="flex items-center space-x-3">
-            <div className="w-9 h-9 rounded-lg bg-gradient-to-br from-yellow-400 to-yellow-600 flex items-center justify-center">
-              <span className="text-black font-bold text-[18px]">S</span>
+            <div className="w-9 h-9 rounded-lg bg-gradient-to-br from-gold-400 to-gold-600 flex items-center justify-center">
+              <span className="text-on-accent font-bold text-[18px]">S</span>
             </div>
-            <h1 className="text-[20px] font-semibold tracking-tight text-white">
-              SARA <span className="text-gray-400 font-normal">CMS</span>
+            <h1 className="text-[20px] font-semibold tracking-tight text-heading">
+              SARA <span className="text-ink-400 font-normal">CMS</span>
             </h1>
           </div>
         </div>
@@ -197,8 +198,8 @@ function App() {
 
           {perms.canViewSchemes && (
             <NavLink to="/schemes" className={navLinkClass}>
-              <Coins className="w-5 h-5 text-yellow-400" />
-              <span className="font-medium text-yellow-400">Jewellery Schemes</span>
+              <Coins className="w-5 h-5 text-gold-400" />
+              <span className="font-medium text-gold-400">Jewellery Schemes</span>
             </NavLink>
           )}
 
@@ -252,10 +253,10 @@ function App() {
           </NavLink>
         </nav>
 
-        <div className="p-2 border-t border-white/5">
+        <div className="p-2 border-t border-fg/5">
           <button
             onClick={handleSignOut}
-            className="flex items-center space-x-3 px-4 py-3 w-full text-gray-400 hover:text-red-400 hover:bg-red-500/10 rounded-xl transition-colors"
+            className="flex items-center space-x-3 px-4 py-3 w-full text-ink-400 hover:text-danger-400 hover:bg-danger-500/10 rounded-xl transition-colors"
           >
             <LogOut className="w-5 h-5" />
             <span className="font-medium">Sign Out / Switch Role</span>
@@ -264,9 +265,9 @@ function App() {
       </aside>
 
       {/* Main Content */}
-      <main className="flex-1 overflow-y-auto overflow-x-hidden relative bg-[#0a0a0a]">
+      <main className="flex-1 overflow-y-auto overflow-x-hidden relative bg-canvas">
         {/* Top Header */}
-        <header className="h-16 flex items-center justify-between px-8 border-b border-white/5 sticky top-0 z-10 bg-[#0a0a0a]/80 backdrop-blur-md">
+        <header className="h-16 flex items-center justify-between px-8 border-b border-fg/5 sticky top-0 z-10 bg-canvas/80 backdrop-blur-md">
           <div className="flex items-center gap-2 flex-wrap">
             <span
               className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold border ${perms.badgeClass}`}
@@ -275,8 +276,8 @@ function App() {
               <span>{perms.label}</span>
             </span>
             {user?.assignedBranches && user.assignedBranches.length > 0 && (
-              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs bg-white/5 border border-white/10 text-gray-300">
-                <MapPin className="w-3 h-3 text-yellow-400" />
+              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs bg-fg/5 border border-fg/10 text-ink-300">
+                <MapPin className="w-3 h-3 text-gold-400" />
                 <span>
                   {user.assignedBranches.map((b) => `${b.name} (${b.code})`).join(', ')}
                 </span>
@@ -285,15 +286,16 @@ function App() {
           </div>
 
           <div className="flex items-center space-x-4">
+            <ThemeToggle />
             {user && (
               <div className="text-right hidden sm:block">
-                <p className="text-sm font-semibold text-white">{user.name}</p>
-                <p className="text-[11px] text-gray-400 font-mono">
+                <p className="text-sm font-semibold text-heading">{user.name}</p>
+                <p className="text-[11px] text-ink-400 font-mono">
                   {user.employee_code || user.mobile || user.email}
                 </p>
               </div>
             )}
-            <div className="w-10 h-10 rounded-full bg-indigo-500/20 border border-indigo-500/30 flex items-center justify-center text-indigo-400 font-bold">
+            <div className="w-10 h-10 rounded-full bg-info-500/20 border border-info-500/30 flex items-center justify-center text-info-400 font-bold">
               {initials || 'U'}
             </div>
           </div>
@@ -303,7 +305,7 @@ function App() {
         <div className="p-6 relative z-10">
           <Suspense
             fallback={
-              <div className="flex items-center justify-center py-24 text-slate-400 text-sm">Loading…</div>
+              <div className="flex items-center justify-center py-24 text-ink-400 text-sm">Loading…</div>
             }
           >
           <Routes>
@@ -382,7 +384,7 @@ function App() {
                 perms.canViewCatalog ? (
                   <>
                     <div className="mb-8">
-                      <h3 className="text-xl text-gray-400">Bulk Operations</h3>
+                      <h3 className="text-xl text-ink-400">Bulk Operations</h3>
                     </div>
                     <div className="flex justify-center mt-12">
                       <ProductUploader />

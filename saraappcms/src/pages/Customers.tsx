@@ -163,8 +163,8 @@ interface HistoryDetail {
 
 
 const SOURCE_LABELS: Record<string, { label: string; cls: string }> = {
-  SELF_APP: { label: 'Mobile App Self', cls: 'bg-indigo-500/15 text-indigo-300 border-indigo-500/30' },
-  STAFF_ASSISTED: { label: 'Store Staff Created', cls: 'bg-amber-500/15 text-amber-300 border-amber-500/30' },
+  SELF_APP: { label: 'Mobile App Self', cls: 'bg-info-500/15 text-info-300 border-info-500/30' },
+  STAFF_ASSISTED: { label: 'Store Staff Created', cls: 'bg-warning-500/15 text-warning-300 border-warning-500/30' },
   ADMIN_PANEL: { label: 'Admin Created', cls: 'bg-purple-500/15 text-purple-300 border-purple-500/30' },
 };
 
@@ -503,16 +503,16 @@ export default function Customers() {
         header: 'Customer',
         cell: ({ row }) => (
           <div>
-            <p className="font-bold text-white">{row.original.fullName}</p>
-            <div className="flex items-center gap-1.5 text-xs text-gray-300 font-mono mt-0.5">
-              <Phone className="w-3 h-3 text-yellow-400" />
+            <p className="font-bold text-heading">{row.original.fullName}</p>
+            <div className="flex items-center gap-1.5 text-xs text-ink-300 font-mono mt-0.5">
+              <Phone className="w-3 h-3 text-gold-400" />
               <span>{formatIndianPhone(row.original.phone)}</span>
               {row.original.isPhoneVerified ? (
-                <span className="inline-flex items-center gap-0.5 text-emerald-400 text-[11px]">
+                <span className="inline-flex items-center gap-0.5 text-success-400 text-[11px]">
                   <CheckCircle2 className="w-3 h-3" /> Verified
                 </span>
               ) : (
-                <span className="inline-flex items-center gap-0.5 text-amber-400 text-[11px]">
+                <span className="inline-flex items-center gap-0.5 text-warning-400 text-[11px]">
                   <Clock className="w-3 h-3" /> App OTP Pending
                 </span>
               )}
@@ -520,12 +520,12 @@ export default function Customers() {
             {(row.original.panNumber || row.original.gstNumber) && (
               <div className="flex flex-wrap gap-1 mt-1">
                 {row.original.panNumber && (
-                  <span className="px-1.5 py-0.5 rounded bg-white/5 border border-white/10 text-[10px] font-mono text-gray-300">
+                  <span className="px-1.5 py-0.5 rounded bg-fg/5 border border-fg/10 text-[10px] font-mono text-ink-300">
                     PAN: {row.original.panNumber}
                   </span>
                 )}
                 {row.original.gstNumber && (
-                  <span className="px-1.5 py-0.5 rounded bg-emerald-500/10 border border-emerald-500/30 text-[10px] font-mono text-emerald-300">
+                  <span className="px-1.5 py-0.5 rounded bg-success-500/10 border border-success-500/30 text-[10px] font-mono text-success-300">
                     GSTIN: {row.original.gstNumber}
                   </span>
                 )}
@@ -545,7 +545,7 @@ export default function Customers() {
                 {meta.label}
               </span>
               {row.original.createdByEmployee && (
-                <p className="text-[11px] text-gray-400 mt-1">
+                <p className="text-[11px] text-ink-400 mt-1">
                   By: {row.original.createdByEmployee.name}
                 </p>
               )}
@@ -558,15 +558,15 @@ export default function Customers() {
         header: 'Branches Shopped / Enrolled',
         cell: ({ row }) => {
           const list = row.original.stats.branchesVisited;
-          if (!list.length) return <span className="text-xs text-gray-500 italic">No branch activity yet</span>;
+          if (!list.length) return <span className="text-xs text-ink-500 italic">No branch activity yet</span>;
           return (
             <div className="flex flex-wrap gap-1.5">
               {list.map((b) => (
                 <span
                   key={b.id}
-                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-white/5 border border-white/10 text-xs text-gray-200"
+                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-fg/5 border border-fg/10 text-xs text-ink-200"
                 >
-                  <MapPin className="w-3 h-3 text-yellow-400" />
+                  <MapPin className="w-3 h-3 text-gold-400" />
                   {b.code}
                 </span>
               ))}
@@ -579,10 +579,10 @@ export default function Customers() {
         header: 'Cross-Branch Buying',
         cell: ({ row }) => (
           <div>
-            <p className="font-bold text-emerald-400">
+            <p className="font-bold text-success-400">
               ₹{row.original.stats.totalSpentINR.toLocaleString('en-IN')}
             </p>
-            <p className="text-xs text-gray-400">
+            <p className="text-xs text-ink-400">
               {row.original.stats.invoicesCount} Bill(s) • {row.original.stats.totalGoldBoughtGm} gm
             </p>
           </div>
@@ -593,10 +593,10 @@ export default function Customers() {
         header: 'Gold SIP',
         cell: ({ row }) => (
           <div>
-            <p className="text-sm font-semibold text-yellow-400">
+            <p className="text-sm font-semibold text-gold-400">
               {row.original.stats.schemesCount} Scheme(s)
             </p>
-            <p className="text-xs text-gray-400">
+            <p className="text-xs text-ink-400">
               ₹{row.original.stats.totalSchemePaidINR.toLocaleString('en-IN')} paid
             </p>
           </div>
@@ -610,7 +610,7 @@ export default function Customers() {
             {isAdminTier && (
               <button
                 onClick={() => loadCustomerHistory(row.original.id)}
-                className="px-2.5 py-1.5 bg-yellow-500/10 hover:bg-yellow-500/20 text-yellow-400 text-xs font-bold rounded-lg border border-yellow-500/30 transition inline-flex items-center gap-1"
+                className="px-2.5 py-1.5 bg-gold-500/10 hover:bg-gold-500/20 text-gold-400 text-xs font-bold rounded-lg border border-gold-500/30 transition inline-flex items-center gap-1"
               >
                 <History className="w-3.5 h-3.5" />
                 <span>360°</span>
@@ -619,7 +619,7 @@ export default function Customers() {
             {canCreateOrEdit && (
               <button
                 onClick={() => handleOpenEditCustomer(row.original)}
-                className="px-2.5 py-1.5 bg-white/5 hover:bg-white/10 text-gray-200 text-xs font-semibold rounded-lg border border-white/10 inline-flex items-center gap-1"
+                className="px-2.5 py-1.5 bg-fg/5 hover:bg-fg/10 text-ink-200 text-xs font-semibold rounded-lg border border-fg/10 inline-flex items-center gap-1"
               >
                 <Edit2 className="w-3.5 h-3.5" />
                 <span>Edit</span>
@@ -628,7 +628,7 @@ export default function Customers() {
             {isSalesExec && hasSpecialDayBilling && (
               <button
                 onClick={() => void handleRequestDeletion(row.original)}
-                className="px-2.5 py-1.5 bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 text-xs font-semibold rounded-lg border border-amber-500/30 inline-flex items-center gap-1"
+                className="px-2.5 py-1.5 bg-warning-500/15 hover:bg-warning-500/25 text-warning-300 text-xs font-semibold rounded-lg border border-warning-500/30 inline-flex items-center gap-1"
               >
                 <Trash2 className="w-3.5 h-3.5" />
                 <span>Request Delete</span>
@@ -643,7 +643,7 @@ export default function Customers() {
                     ? 'Permanently delete (0 invoices/schemes/payments)'
                     : 'Blocked: customer has linked invoices, schemes, or payments'
                 }
-                className="px-2.5 py-1.5 bg-red-500/15 hover:bg-red-500/25 disabled:opacity-35 text-red-300 text-xs font-semibold rounded-lg border border-red-500/25 inline-flex items-center gap-1"
+                className="px-2.5 py-1.5 bg-danger-500/15 hover:bg-danger-500/25 disabled:opacity-35 text-danger-300 text-xs font-semibold rounded-lg border border-danger-500/25 inline-flex items-center gap-1"
               >
                 <Trash2 className="w-3.5 h-3.5" />
                 <span>Delete</span>
@@ -673,10 +673,10 @@ export default function Customers() {
     <div className="max-w-7xl mx-auto pb-8">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-8">
         <div>
-          <h2 className="text-[20px] font-semibold text-white mb-1 tracking-tight">
+          <h2 className="text-[20px] font-semibold text-heading mb-1 tracking-tight">
             Customers & Cross-Branch History
           </h2>
-          <p className="text-gray-400 text-sm">
+          <p className="text-ink-400 text-sm">
             Unified patron directory across Mobile App self-registrations and all showroom branches.
           </p>
         </div>
@@ -702,7 +702,7 @@ export default function Customers() {
             });
             setIsCreateOpen(true);
           }}
-          className="flex items-center space-x-2 px-4 py-2.5 bg-yellow-500 text-black font-bold rounded-xl hover:bg-yellow-400 disabled:opacity-40 transition text-sm shadow-lg shadow-yellow-500/20"
+          className="flex items-center space-x-2 px-4 py-2.5 bg-gold-500 text-on-accent font-bold rounded-xl hover:bg-gold-400 disabled:opacity-40 transition text-sm shadow-lg shadow-gold-500/20"
         >
           <UserPlus className="w-4 h-4" />
           <span>Register Customer</span>
@@ -711,7 +711,7 @@ export default function Customers() {
 
       <SummaryCards
         cards={[
-          { label: 'Total Customers', value: customers.length, color: 'text-yellow-400' },
+          { label: 'Total Customers', value: customers.length, color: 'text-gold-400' },
           {
             label: 'Multi-Branch Shoppers',
             value: multiBranchCustomers,
@@ -720,12 +720,12 @@ export default function Customers() {
           {
             label: 'App Self-Registered',
             value: customers.filter((c) => c.registrationSource === 'SELF_APP').length,
-            color: 'text-indigo-400',
+            color: 'text-info-400',
           },
           {
             label: 'Lifetime Jewellery Spend',
             value: `₹${totalCrossBranchRevenue.toLocaleString('en-IN')}`,
-            color: 'text-emerald-400',
+            color: 'text-success-400',
           },
         ]}
       />
@@ -734,7 +734,7 @@ export default function Customers() {
         <select
           value={branchFilter}
           onChange={(e) => setBranchFilter(e.target.value)}
-          className="bg-[#141414] border border-white/10 rounded-xl px-4 py-2 text-sm text-gray-200 outline-none focus:border-yellow-500"
+          className="bg-surface border border-fg/10 rounded-xl px-4 py-2 text-sm text-ink-200 outline-none focus:border-gold-500"
         >
           <option value="">All Branches</option>
           {branches.map((b) => (
@@ -747,7 +747,7 @@ export default function Customers() {
         <select
           value={sourceFilter}
           onChange={(e) => setSourceFilter(e.target.value)}
-          className="bg-[#141414] border border-white/10 rounded-xl px-4 py-2 text-sm text-gray-200 outline-none focus:border-yellow-500"
+          className="bg-surface border border-fg/10 rounded-xl px-4 py-2 text-sm text-ink-200 outline-none focus:border-gold-500"
         >
           <option value="">All Registration Sources</option>
           <option value="SELF_APP">Mobile App Self-Registered</option>
@@ -757,21 +757,21 @@ export default function Customers() {
       </div>
 
       {deletionRequests.length > 0 && (
-        <div className="bg-[#141414] border border-amber-500/25 rounded-2xl p-5 mb-6 space-y-3">
-          <h3 className="text-sm font-bold uppercase text-amber-300">
+        <div className="bg-surface border border-warning-500/25 rounded-2xl p-5 mb-6 space-y-3">
+          <h3 className="text-sm font-bold uppercase text-warning-300">
             Customer Deletion Requests ({deletionRequests.length})
           </h3>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
             {deletionRequests.map((req) => (
               <div
                 key={req.id}
-                className="bg-[#0a0a0a] border border-white/10 rounded-xl p-3.5 flex items-center justify-between gap-3 text-xs"
+                className="bg-canvas border border-fg/10 rounded-xl p-3.5 flex items-center justify-between gap-3 text-xs"
               >
                 <div className="space-y-0.5">
-                  <div className="font-bold text-white">
-                    {req.customer_name || 'Patron'} • <span className="font-mono text-yellow-400">{req.customer_phone}</span>
+                  <div className="font-bold text-heading">
+                    {req.customer_name || 'Patron'} • <span className="font-mono text-gold-400">{req.customer_phone}</span>
                   </div>
-                  <div className="text-gray-400">
+                  <div className="text-ink-400">
                     Reason: {req.reason} • By: {req.requested_by?.name || 'Staff'}
                   </div>
                   <div className="font-mono text-[11px] text-cyan-300">
@@ -783,14 +783,14 @@ export default function Customers() {
                     <button
                       type="button"
                       onClick={() => void handleReviewDeletionRequest(req, 'APPROVE')}
-                      className="px-2.5 py-1.5 bg-red-600 hover:bg-red-700 text-white font-bold rounded-lg"
+                      className="px-2.5 py-1.5 bg-danger-600 hover:bg-danger-700 text-on-color font-bold rounded-lg"
                     >
                       Approve & Delete
                     </button>
                     <button
                       type="button"
                       onClick={() => void handleReviewDeletionRequest(req, 'REJECT')}
-                      className="px-2.5 py-1.5 bg-white/10 hover:bg-white/20 text-gray-200 font-semibold rounded-lg"
+                      className="px-2.5 py-1.5 bg-fg/10 hover:bg-fg/20 text-ink-200 font-semibold rounded-lg"
                     >
                       Reject
                     </button>
@@ -803,7 +803,7 @@ export default function Customers() {
       )}
 
       {error && (
-        <div className="bg-red-500/10 border border-red-500/20 p-4 rounded-xl mb-6 flex items-center gap-3 text-red-400">
+        <div className="bg-danger-500/10 border border-danger-500/20 p-4 rounded-xl mb-6 flex items-center gap-3 text-danger-400">
           <AlertCircle className="w-5 h-5" />
           <p className="text-sm">{error}</p>
         </div>
@@ -811,7 +811,7 @@ export default function Customers() {
 
       {loading ? (
         <div className="flex justify-center py-20">
-          <Loader2 className="w-8 h-8 text-yellow-500 animate-spin" />
+          <Loader2 className="w-8 h-8 text-gold-500 animate-spin" />
         </div>
       ) : (
         <DataTable data={customers} columns={columns} tableName="Customers" />
@@ -819,10 +819,10 @@ export default function Customers() {
 
       {/* Register Customer Modal */}
       {isCreateOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm">
-          <div className="bg-[#141414] border border-white/10 rounded-2xl w-full max-w-lg max-h-[90vh] flex flex-col overflow-hidden shadow-2xl">
-            <div className="flex justify-between items-center p-6 border-b border-white/5 bg-[#1a1a1a]">
-              <h3 className="text-lg font-bold text-white">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-scrim/80 backdrop-blur-sm">
+          <div className="bg-surface border border-fg/10 rounded-2xl w-full max-w-lg max-h-[90vh] flex flex-col overflow-hidden shadow-2xl">
+            <div className="flex justify-between items-center p-6 border-b border-fg/5 bg-surface-2">
+              <h3 className="text-lg font-bold text-heading">
                 {editingCustomer ? 'Edit Customer Details' : 'Register / Link Customer'}
               </h3>
               <button
@@ -830,14 +830,14 @@ export default function Customers() {
                   setIsCreateOpen(false);
                   setEditingCustomer(null);
                 }}
-                className="text-gray-400 hover:text-white text-2xl"
+                className="text-ink-400 hover:text-heading text-2xl"
               >
                 &times;
               </button>
             </div>
             <form onSubmit={handleCreateCustomer} className="p-6 space-y-4 overflow-y-auto">
               <div>
-                <label className="block text-xs font-bold text-gray-400 uppercase mb-1">Mobile Number *</label>
+                <label className="block text-xs font-bold text-ink-400 uppercase mb-1">Mobile Number *</label>
                 <input
                   type="tel"
                   required
@@ -845,70 +845,70 @@ export default function Customers() {
                   value={createForm.phone}
                   onChange={(e) => setCreateForm({ ...createForm, phone: e.target.value })}
                   placeholder="+91 98980 45120"
-                  className="w-full bg-[#0a0a0a] border border-white/10 rounded-lg px-3 py-2 text-[14px] text-white disabled:opacity-60 focus:border-yellow-500 outline-none"
+                  className="w-full bg-canvas border border-fg/10 rounded-lg px-3 py-2 text-[14px] text-heading disabled:opacity-60 focus:border-gold-500 outline-none"
                 />
               </div>
               <div>
-                <label className="block text-xs font-bold text-gray-400 uppercase mb-1">Full Name *</label>
+                <label className="block text-xs font-bold text-ink-400 uppercase mb-1">Full Name *</label>
                 <input
                   type="text"
                   required
                   value={createForm.full_name}
                   onChange={(e) => setCreateForm({ ...createForm, full_name: e.target.value })}
                   placeholder="e.g. Ramesh Patel"
-                  className="w-full bg-[#0a0a0a] border border-white/10 rounded-lg px-3 py-2 text-[14px] text-white focus:border-yellow-500 outline-none"
+                  className="w-full bg-canvas border border-fg/10 rounded-lg px-3 py-2 text-[14px] text-heading focus:border-gold-500 outline-none"
                 />
               </div>
               <div>
-                <label className="block text-xs font-bold text-gray-400 uppercase mb-1">Email (Optional)</label>
+                <label className="block text-xs font-bold text-ink-400 uppercase mb-1">Email (Optional)</label>
                 <input
                   type="email"
                   value={createForm.email}
                   onChange={(e) => setCreateForm({ ...createForm, email: e.target.value })}
-                  className="w-full bg-[#0a0a0a] border border-white/10 rounded-lg px-3 py-2 text-[14px] text-white focus:border-yellow-500 outline-none"
+                  className="w-full bg-canvas border border-fg/10 rounded-lg px-3 py-2 text-[14px] text-heading focus:border-gold-500 outline-none"
                 />
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-bold text-gray-400 uppercase mb-1">City</label>
+                  <label className="block text-xs font-bold text-ink-400 uppercase mb-1">City</label>
                   <input
                     type="text"
                     value={createForm.city}
                     onChange={(e) => setCreateForm({ ...createForm, city: e.target.value })}
-                    className="w-full bg-[#0a0a0a] border border-white/10 rounded-lg px-3 py-2 text-[14px] text-white focus:border-yellow-500 outline-none"
+                    className="w-full bg-canvas border border-fg/10 rounded-lg px-3 py-2 text-[14px] text-heading focus:border-gold-500 outline-none"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-bold text-gray-400 uppercase mb-1">Pincode</label>
+                  <label className="block text-xs font-bold text-ink-400 uppercase mb-1">Pincode</label>
                   <input
                     type="text"
                     value={createForm.pincode}
                     onChange={(e) => setCreateForm({ ...createForm, pincode: e.target.value })}
-                    className="w-full bg-[#0a0a0a] border border-white/10 rounded-lg px-3 py-2 text-[14px] text-white focus:border-yellow-500 outline-none"
+                    className="w-full bg-canvas border border-fg/10 rounded-lg px-3 py-2 text-[14px] text-heading focus:border-gold-500 outline-none"
                   />
                 </div>
               </div>
               <div>
-                <label className="block text-xs font-bold text-gray-400 uppercase mb-1">Address</label>
+                <label className="block text-xs font-bold text-ink-400 uppercase mb-1">Address</label>
                 <input
                   type="text"
                   value={createForm.address}
                   onChange={(e) => setCreateForm({ ...createForm, address: e.target.value })}
-                  className="w-full bg-[#0a0a0a] border border-white/10 rounded-lg px-3 py-2 text-[14px] text-white focus:border-yellow-500 outline-none"
+                  className="w-full bg-canvas border border-fg/10 rounded-lg px-3 py-2 text-[14px] text-heading focus:border-gold-500 outline-none"
                 />
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-bold text-gray-400 uppercase mb-1">Date of Birth</label>
+                  <label className="block text-xs font-bold text-ink-400 uppercase mb-1">Date of Birth</label>
                   <input
                     type="date"
                     value={createForm.date_of_birth}
                     onChange={(e) => setCreateForm({ ...createForm, date_of_birth: e.target.value })}
-                    className="w-full bg-[#0a0a0a] border border-white/10 rounded-lg px-3 py-2 text-[14px] text-white focus:border-yellow-500 outline-none"
+                    className="w-full bg-canvas border border-fg/10 rounded-lg px-3 py-2 text-[14px] text-heading focus:border-gold-500 outline-none"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-bold text-gray-400 uppercase mb-1">Marital Status</label>
+                  <label className="block text-xs font-bold text-ink-400 uppercase mb-1">Marital Status</label>
                   <select
                     value={createForm.marital_status}
                     onChange={(e) => {
@@ -919,7 +919,7 @@ export default function Customers() {
                         anniversary_date: next === 'MARRIED' ? createForm.anniversary_date : '',
                       });
                     }}
-                    className="w-full bg-[#0a0a0a] border border-white/10 rounded-lg px-3 py-2 text-[14px] text-white focus:border-yellow-500 outline-none"
+                    className="w-full bg-canvas border border-fg/10 rounded-lg px-3 py-2 text-[14px] text-heading focus:border-gold-500 outline-none"
                   >
                     <option value="">Not specified</option>
                     <option value="UNMARRIED">Unmarried</option>
@@ -929,18 +929,18 @@ export default function Customers() {
               </div>
               {createForm.marital_status === 'MARRIED' && (
                 <div>
-                  <label className="block text-xs font-bold text-gray-400 uppercase mb-1">Anniversary Date</label>
+                  <label className="block text-xs font-bold text-ink-400 uppercase mb-1">Anniversary Date</label>
                   <input
                     type="date"
                     value={createForm.anniversary_date}
                     onChange={(e) => setCreateForm({ ...createForm, anniversary_date: e.target.value })}
-                    className="w-full bg-[#0a0a0a] border border-white/10 rounded-lg px-3 py-2 text-[14px] text-white focus:border-yellow-500 outline-none"
+                    className="w-full bg-canvas border border-fg/10 rounded-lg px-3 py-2 text-[14px] text-heading focus:border-gold-500 outline-none"
                   />
                 </div>
               )}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-bold text-gray-400 uppercase mb-1">PAN Card Number</label>
+                  <label className="block text-xs font-bold text-ink-400 uppercase mb-1">PAN Card Number</label>
                   <input
                     type="text"
                     maxLength={10}
@@ -952,11 +952,11 @@ export default function Customers() {
                         pan_number: e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ''),
                       })
                     }
-                    className="w-full bg-[#0a0a0a] border border-white/10 rounded-lg px-3 py-2 text-[14px] text-white font-mono uppercase focus:border-yellow-500 outline-none"
+                    className="w-full bg-canvas border border-fg/10 rounded-lg px-3 py-2 text-[14px] text-heading font-mono uppercase focus:border-gold-500 outline-none"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-bold text-gray-400 uppercase mb-1">Has GST Number?</label>
+                  <label className="block text-xs font-bold text-ink-400 uppercase mb-1">Has GST Number?</label>
                   <select
                     value={createForm.has_gst ? 'YES' : 'NO'}
                     onChange={(e) => {
@@ -967,7 +967,7 @@ export default function Customers() {
                         gst_number: yes ? createForm.gst_number : '',
                       });
                     }}
-                    className="w-full bg-[#0a0a0a] border border-white/10 rounded-lg px-3 py-2 text-[14px] text-white focus:border-yellow-500 outline-none"
+                    className="w-full bg-canvas border border-fg/10 rounded-lg px-3 py-2 text-[14px] text-heading focus:border-gold-500 outline-none"
                   >
                     <option value="NO">No GST</option>
                     <option value="YES">Yes (GST Return Benefit)</option>
@@ -976,7 +976,7 @@ export default function Customers() {
               </div>
               {createForm.has_gst && (
                 <div>
-                  <label className="block text-xs font-bold text-gray-400 uppercase mb-1">GST Number (GSTIN) *</label>
+                  <label className="block text-xs font-bold text-ink-400 uppercase mb-1">GST Number (GSTIN) *</label>
                   <input
                     type="text"
                     required
@@ -989,16 +989,16 @@ export default function Customers() {
                         gst_number: e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ''),
                       })
                     }
-                    className="w-full bg-[#0a0a0a] border border-white/10 rounded-lg px-3 py-2 text-[14px] text-white font-mono uppercase focus:border-yellow-500 outline-none"
+                    className="w-full bg-canvas border border-fg/10 rounded-lg px-3 py-2 text-[14px] text-heading font-mono uppercase focus:border-gold-500 outline-none"
                   />
                 </div>
               )}
               <div>
-                <label className="block text-xs font-bold text-gray-400 uppercase mb-1">Preferred Branch</label>
+                <label className="block text-xs font-bold text-ink-400 uppercase mb-1">Preferred Branch</label>
                 <select
                   value={createForm.preferred_branch_id}
                   onChange={(e) => setCreateForm({ ...createForm, preferred_branch_id: e.target.value })}
-                  className="w-full bg-[#0a0a0a] border border-white/10 rounded-lg px-3 py-2 text-[14px] text-white focus:border-yellow-500 outline-none"
+                  className="w-full bg-canvas border border-fg/10 rounded-lg px-3 py-2 text-[14px] text-heading focus:border-gold-500 outline-none"
                 >
                   <option value="">Not specified</option>
                   {branches.map((b) => (
@@ -1008,21 +1008,21 @@ export default function Customers() {
                   ))}
                 </select>
               </div>
-              <p className="text-xs text-gray-400">
+              <p className="text-xs text-ink-400">
                 If this mobile number already exists from the Mobile App or another showroom, the existing customer profile is safely linked without overwriting their MPIN.
               </p>
-              <div className="flex justify-end gap-3 pt-3 border-t border-white/5">
+              <div className="flex justify-end gap-3 pt-3 border-t border-fg/5">
                 <button
                   type="button"
                   onClick={() => setIsCreateOpen(false)}
-                  className="px-4 py-2 text-gray-400 hover:text-white text-sm"
+                  className="px-4 py-2 text-ink-400 hover:text-heading text-sm"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={saving}
-                  className="px-5 py-2 bg-yellow-500 text-black font-bold rounded-lg hover:bg-yellow-400 text-sm"
+                  className="px-5 py-2 bg-gold-500 text-on-accent font-bold rounded-lg hover:bg-gold-400 text-sm"
                 >
                   {saving ? 'Saving...' : 'Save Customer'}
                 </button>
@@ -1034,19 +1034,19 @@ export default function Customers() {
 
       {/* 360 Cross-Branch Buying History Modal */}
       {selectedCustomerId && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85 backdrop-blur-sm">
-          <div className="bg-[#141414] border border-white/10 rounded-2xl w-full max-w-5xl max-h-[92vh] overflow-hidden shadow-2xl flex flex-col">
-            <div className="flex justify-between items-center p-6 border-b border-white/5 bg-[#1a1a1a]">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-scrim/85 backdrop-blur-sm">
+          <div className="bg-surface border border-fg/10 rounded-2xl w-full max-w-5xl max-h-[92vh] overflow-hidden shadow-2xl flex flex-col">
+            <div className="flex justify-between items-center p-6 border-b border-fg/5 bg-surface-2">
               <div>
-                <h3 className="text-xl font-bold text-white flex items-center gap-2">
-                  <ShoppingBag className="w-5 h-5 text-yellow-400" />
+                <h3 className="text-xl font-bold text-heading flex items-center gap-2">
+                  <ShoppingBag className="w-5 h-5 text-gold-400" />
                   <span>
                     Cross-Branch Buying History:{' '}
                     {historyData?.customer?.fullName || 'Loading...'}
                   </span>
                 </h3>
                 {historyData && (
-                  <p className="text-xs text-gray-400 mt-1">
+                  <p className="text-xs text-ink-400 mt-1">
                     {formatIndianPhone(historyData.customer.phone)} • Source:{' '}
                     {SOURCE_LABELS[historyData.customer.registrationSource]?.label ||
                       historyData.customer.registrationSource}{' '}
@@ -1059,7 +1059,7 @@ export default function Customers() {
                   setSelectedCustomerId(null);
                   setHistoryData(null);
                 }}
-                className="text-gray-400 hover:text-white text-2xl"
+                className="text-ink-400 hover:text-heading text-2xl"
               >
                 &times;
               </button>
@@ -1068,65 +1068,65 @@ export default function Customers() {
             <div className="p-6 overflow-y-auto space-y-6">
               {loadingHistory || !historyData ? (
                 <div className="flex justify-center py-16">
-                  <Loader2 className="w-7 h-7 text-yellow-400 animate-spin" />
+                  <Loader2 className="w-7 h-7 text-gold-400 animate-spin" />
                 </div>
               ) : (
                 <>
                   {/* Combined Totals */}
                   <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-                    <div className="bg-[#1a1a1a] border border-white/5 rounded-xl p-4">
-                      <p className="text-xs text-gray-400">Combined Spend</p>
-                      <p className="text-2xl font-extrabold text-emerald-400 mt-1">
+                    <div className="bg-surface-2 border border-fg/5 rounded-xl p-4">
+                      <p className="text-xs text-ink-400">Combined Spend</p>
+                      <p className="text-2xl font-extrabold text-success-400 mt-1">
                         ₹{historyData.summary.totalSpentINR.toLocaleString('en-IN')}
                       </p>
-                      <p className="text-[11px] text-gray-500 mt-0.5">
+                      <p className="text-[11px] text-ink-500 mt-0.5">
                         Across {historyData.summary.branchesVisitedCount} branch(es)
                       </p>
                     </div>
-                    <div className="bg-[#1a1a1a] border border-white/5 rounded-xl p-4">
-                      <p className="text-xs text-gray-400">Total Jewellery Bills</p>
-                      <p className="text-2xl font-extrabold text-white mt-1">
+                    <div className="bg-surface-2 border border-fg/5 rounded-xl p-4">
+                      <p className="text-xs text-ink-400">Total Jewellery Bills</p>
+                      <p className="text-2xl font-extrabold text-heading mt-1">
                         {historyData.summary.totalInvoices}
                       </p>
-                      <p className="text-[11px] text-gray-500 mt-0.5">
+                      <p className="text-[11px] text-ink-500 mt-0.5">
                         Balance Due: ₹{historyData.summary.totalBalanceDueINR.toLocaleString('en-IN')}
                       </p>
                     </div>
-                    <div className="bg-[#1a1a1a] border border-white/5 rounded-xl p-4">
-                      <p className="text-xs text-gray-400">Gold Weight Bought</p>
-                      <p className="text-2xl font-extrabold text-yellow-400 mt-1">
+                    <div className="bg-surface-2 border border-fg/5 rounded-xl p-4">
+                      <p className="text-xs text-ink-400">Gold Weight Bought</p>
+                      <p className="text-2xl font-extrabold text-gold-400 mt-1">
                         {historyData.summary.totalGoldBoughtGm} gm
                       </p>
-                      <p className="text-[11px] text-gray-500 mt-0.5">Direct Jewellery Purchases</p>
+                      <p className="text-[11px] text-ink-500 mt-0.5">Direct Jewellery Purchases</p>
                     </div>
-                    <div className="bg-[#1a1a1a] border border-white/5 rounded-xl p-4">
-                      <p className="text-xs text-gray-400">Gold SIP Savings</p>
-                      <p className="text-2xl font-extrabold text-indigo-400 mt-1">
+                    <div className="bg-surface-2 border border-fg/5 rounded-xl p-4">
+                      <p className="text-xs text-ink-400">Gold SIP Savings</p>
+                      <p className="text-2xl font-extrabold text-info-400 mt-1">
                         ₹{historyData.summary.totalSchemePaidINR.toLocaleString('en-IN')}
                       </p>
-                      <p className="text-[11px] text-gray-500 mt-0.5">
+                      <p className="text-[11px] text-ink-500 mt-0.5">
                         {historyData.summary.schemesCount} Scheme(s) • {historyData.summary.totalSchemeGoldGm} gm
                       </p>
                     </div>
                   </div>
 
                   {/* Patron Profile, KYC & GST Info */}
-                  <div className="bg-[#1a1a1a] border border-white/5 rounded-xl p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 text-xs">
+                  <div className="bg-surface-2 border border-fg/5 rounded-xl p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 text-xs">
                     <div>
-                      <span className="text-gray-400">Email:</span>{' '}
-                      <span className="text-white font-medium">{historyData.customer.email || '-'}</span>
+                      <span className="text-ink-400">Email:</span>{' '}
+                      <span className="text-heading font-medium">{historyData.customer.email || '-'}</span>
                     </div>
                     <div>
-                      <span className="text-gray-400">Address:</span>{' '}
-                      <span className="text-white font-medium">
+                      <span className="text-ink-400">Address:</span>{' '}
+                      <span className="text-heading font-medium">
                         {[historyData.customer.address, historyData.customer.city, historyData.customer.pincode]
                           .filter(Boolean)
                           .join(', ') || '-'}
                       </span>
                     </div>
                     <div>
-                      <span className="text-gray-400">DOB / Marital:</span>{' '}
-                      <span className="text-white font-medium">
+                      <span className="text-ink-400">DOB / Marital:</span>{' '}
+                      <span className="text-heading font-medium">
                         {historyData.customer.dateOfBirth || '-'}
                         {historyData.customer.maritalStatus
                           ? ` • ${historyData.customer.maritalStatus === 'MARRIED' ? 'Married' : 'Unmarried'}`
@@ -1137,19 +1137,19 @@ export default function Customers() {
                       </span>
                     </div>
                     <div>
-                      <span className="text-gray-400">PAN Card:</span>{' '}
-                      <span className="font-mono text-yellow-400 font-semibold">
+                      <span className="text-ink-400">PAN Card:</span>{' '}
+                      <span className="font-mono text-gold-400 font-semibold">
                         {historyData.customer.panNumber || '-'}
                       </span>
                     </div>
                     <div className="sm:col-span-2">
-                      <span className="text-gray-400">GSTIN (GST Return Benefit):</span>{' '}
+                      <span className="text-ink-400">GSTIN (GST Return Benefit):</span>{' '}
                       {historyData.customer.gstNumber ? (
-                        <span className="font-mono text-emerald-400 font-semibold">
+                        <span className="font-mono text-success-400 font-semibold">
                           {historyData.customer.gstNumber} (GST Benefit Enabled)
                         </span>
                       ) : (
-                        <span className="text-gray-500">Not Registered</span>
+                        <span className="text-ink-500">Not Registered</span>
                       )}
                     </div>
                   </div>
@@ -1157,20 +1157,20 @@ export default function Customers() {
                   {/* Branch-wise Breakdown */}
                   <div>
                     <div className="flex items-center justify-between mb-3">
-                      <h4 className="text-sm font-bold text-yellow-400 uppercase tracking-wider flex items-center gap-2">
+                      <h4 className="text-sm font-bold text-gold-400 uppercase tracking-wider flex items-center gap-2">
                         <Building2 className="w-4 h-4" /> Branch-wise Buying Breakdown
                       </h4>
                       {historyBranchFilter && (
                         <button
                           onClick={() => loadCustomerHistory(selectedCustomerId, '')}
-                          className="text-xs text-indigo-400 hover:underline"
+                          className="text-xs text-info-400 hover:underline"
                         >
                           Show All Branches Combined
                         </button>
                       )}
                     </div>
                     {historyData.branchBreakdown.length === 0 ? (
-                      <p className="text-sm text-gray-500 italic">No purchases or schemes recorded yet.</p>
+                      <p className="text-sm text-ink-500 italic">No purchases or schemes recorded yet.</p>
                     ) : (
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                         {historyData.branchBreakdown.map((br) => {
@@ -1182,22 +1182,22 @@ export default function Customers() {
                                 loadCustomerHistory(selectedCustomerId, isSelected ? '' : br.branchId)
                               }
                               className={`text-left p-4 rounded-xl border transition ${isSelected
-                                  ? 'bg-yellow-500/10 border-yellow-500/50'
-                                  : 'bg-[#1a1a1a] border-white/5 hover:border-white/20'
+                                  ? 'bg-gold-500/10 border-gold-500/50'
+                                  : 'bg-surface-2 border-fg/5 hover:border-fg/20'
                                 }`}
                             >
                               <div className="flex justify-between items-start">
                                 <div>
-                                  <p className="font-bold text-white text-sm">{br.branchName}</p>
-                                  <p className="text-xs text-gray-400">
+                                  <p className="font-bold text-heading text-sm">{br.branchName}</p>
+                                  <p className="text-xs text-ink-400">
                                     {br.branchCode}{br.city ? ` • ${br.city}` : ''}
                                   </p>
                                 </div>
-                                <span className="text-sm font-extrabold text-emerald-400">
+                                <span className="text-sm font-extrabold text-success-400">
                                   ₹{br.totalSpentINR.toLocaleString('en-IN')}
                                 </span>
                               </div>
-                              <p className="text-xs text-gray-300 mt-2">
+                              <p className="text-xs text-ink-300 mt-2">
                                 {br.invoicesCount} Bill(s) ({br.totalGoldBoughtGm} gm) •{' '}
                                 {br.schemesCount} Scheme(s) (₹{br.totalSchemePaidINR.toLocaleString('en-IN')})
                               </p>
@@ -1210,41 +1210,41 @@ export default function Customers() {
 
                   {/* Itemized Invoices */}
                   <div>
-                    <h4 className="text-sm font-bold text-white uppercase tracking-wider mb-3">
+                    <h4 className="text-sm font-bold text-heading uppercase tracking-wider mb-3">
                       Jewellery Purchase Invoices ({historyData.invoices.length})
                     </h4>
                     {historyData.invoices.length === 0 ? (
-                      <div className="bg-[#0a0a0a] border border-white/5 rounded-xl p-6 text-center text-gray-500 text-sm">
+                      <div className="bg-canvas border border-fg/5 rounded-xl p-6 text-center text-ink-500 text-sm">
                         No jewellery invoices found for the selected filter.
                       </div>
                     ) : (
                       <div className="space-y-3">
                         {historyData.invoices.map((inv) => (
-                          <div key={inv.id} className="bg-[#1a1a1a] border border-white/10 rounded-xl p-4">
-                            <div className="flex flex-wrap justify-between items-start gap-2 pb-3 border-b border-white/5">
+                          <div key={inv.id} className="bg-surface-2 border border-fg/10 rounded-xl p-4">
+                            <div className="flex flex-wrap justify-between items-start gap-2 pb-3 border-b border-fg/5">
                               <div>
                                 <div className="flex items-center gap-2">
-                                  <span className="font-mono font-bold text-yellow-400">
+                                  <span className="font-mono font-bold text-gold-400">
                                     {inv.invoiceNumber}
                                   </span>
-                                  <span className="px-2 py-0.5 rounded bg-white/5 text-xs text-gray-200">
+                                  <span className="px-2 py-0.5 rounded bg-fg/5 text-xs text-ink-200">
                                     {inv.branch.name} ({inv.branch.code})
                                   </span>
-                                  <span className="px-2 py-0.5 rounded bg-emerald-500/10 text-emerald-400 text-xs">
+                                  <span className="px-2 py-0.5 rounded bg-success-500/10 text-success-400 text-xs">
                                     {inv.status}
                                   </span>
                                 </div>
-                                <p className="text-xs text-gray-400 mt-1">
+                                <p className="text-xs text-ink-400 mt-1">
                                   {new Date(inv.purchasedAt).toLocaleString('en-IN')}
                                   {inv.salesExecutive ? ` • Sales: ${inv.salesExecutive.name}` : ''}
                                   {inv.cashier ? ` • Cashier: ${inv.cashier.name}` : ''}
                                 </p>
                               </div>
                               <div className="text-right">
-                                <p className="text-lg font-extrabold text-white">
+                                <p className="text-lg font-extrabold text-heading">
                                   ₹{inv.totalAmount.toLocaleString('en-IN')}
                                 </p>
-                                <p className="text-xs text-gray-400">
+                                <p className="text-xs text-ink-400">
                                   Paid: ₹{inv.amountPaid.toLocaleString('en-IN')}
                                   {inv.balanceDue > 0 ? ` • Due: ₹${inv.balanceDue.toLocaleString('en-IN')}` : ''}
                                 </p>
@@ -1253,11 +1253,11 @@ export default function Customers() {
 
                             <div className="mt-3 space-y-1.5">
                               {inv.items.map((item) => (
-                                <div key={item.id} className="flex justify-between text-xs text-gray-300">
+                                <div key={item.id} className="flex justify-between text-xs text-ink-300">
                                   <span>
                                     {item.item_name} ({item.material} {item.purity} • {item.net_weight_gm}g × {item.quantity})
                                   </span>
-                                  <span className="font-semibold text-white">
+                                  <span className="font-semibold text-heading">
                                     ₹{item.line_total.toLocaleString('en-IN')}
                                   </span>
                                 </div>
@@ -1272,24 +1272,24 @@ export default function Customers() {
                   {/* Gold Schemes */}
                   {historyData.schemes.length > 0 && (
                     <div>
-                      <h4 className="text-sm font-bold text-yellow-400 uppercase tracking-wider mb-3 flex items-center gap-2">
+                      <h4 className="text-sm font-bold text-gold-400 uppercase tracking-wider mb-3 flex items-center gap-2">
                         <Coins className="w-4 h-4" /> Gold SIP Schemes ({historyData.schemes.length})
                       </h4>
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                         {historyData.schemes.map((s) => (
-                          <div key={s.id} className="bg-[#1a1a1a] border border-white/5 rounded-xl p-4">
+                          <div key={s.id} className="bg-surface-2 border border-fg/5 rounded-xl p-4">
                             <div className="flex justify-between">
-                              <span className="font-mono font-bold text-white text-sm">{s.schemeNumber}</span>
-                              <span className="text-xs px-2 py-0.5 rounded bg-yellow-500/10 text-yellow-400">
+                              <span className="font-mono font-bold text-heading text-sm">{s.schemeNumber}</span>
+                              <span className="text-xs px-2 py-0.5 rounded bg-gold-500/10 text-gold-400">
                                 {s.status}
                               </span>
                             </div>
-                            <p className="text-xs text-gray-400 mt-1">
+                            <p className="text-xs text-ink-400 mt-1">
                               {s.branch.name} ({s.branch.code}) • {s.openingSource}
                             </p>
-                            <p className="text-xs text-gray-200 mt-2">
+                            <p className="text-xs text-ink-200 mt-2">
                               EMI: ₹{s.monthlyInstallment.toLocaleString('en-IN')} • {s.totalInstallmentsPaid}/10 Paid •{' '}
-                              <span className="text-emerald-400 font-semibold">
+                              <span className="text-success-400 font-semibold">
                                 ₹{s.totalAmountPaid.toLocaleString('en-IN')}
                               </span>{' '}
                               ({s.totalGoldWeightGm} gm)
