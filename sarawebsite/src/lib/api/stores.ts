@@ -69,7 +69,15 @@ export const getMetalRates = cache(async (): Promise<MetalRate[]> => {
     .map((r) => {
       const unit = String(r.unit ?? 'GM').toUpperCase();
       const rate = num(r.rate) ?? 0;
-      const perGram = unit.includes('10') ? rate / 10 : unit.includes('KG') ? rate / 1000 : rate;
+      const material = String(r.material ?? '').toUpperCase();
+      // CMS Live Rates: Gold & Platinum per 10 gm, Silver per kg. A "per GM" value over Rs 25,000 is one of those.
+      const tooBigForGram = !unit.includes('10') && !unit.includes('KG') && rate > 25000;
+      const perGram =
+        unit.includes('10') || (tooBigForGram && material !== 'SILVER')
+          ? rate / 10
+          : unit.includes('KG') || (tooBigForGram && material === 'SILVER')
+            ? rate / 1000
+            : rate;
       return {
         metal: titleCase(String(r.material)) ?? 'Gold',
         purity: String(r.purity ?? '').toUpperCase(),

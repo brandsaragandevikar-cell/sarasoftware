@@ -35,8 +35,10 @@ interface LiveRatesTableMeta {
 }
 
 /** Live Rates units: Gold & Platinum per 10 gm, Silver per 1 kg, Diamond per carat. */
-function formatRateUnit(unit?: string | null): string {
+function formatRateUnit(unit?: string | null, material?: string, rate?: number): string {
   const u = (unit || 'GM').trim().toUpperCase();
+  // A "per GM" value over Rs 25,000 is really per 10 gm (Gold, Platinum) or per kg (Silver)
+  if (u === 'GM' && Number(rate) > 25000) return String(material).toUpperCase() === 'SILVER' ? 'KG' : '10 GM';
   if (u.includes('10G')) return '10 GM';
   if (u === 'KG' || u === '1KG') return 'KG';
   return u;
@@ -283,7 +285,7 @@ export default function LiveRates() {
         header: 'Rate / Unit (excl. GST)',
         cell: ({ row, table }) => {
           const id = row.original.id;
-          const unitLabel = formatRateUnit(row.original.unit);
+          const unitLabel = formatRateUnit(row.original.unit, row.original.material, Number(row.original.rate));
           if (!canEditRates) {
             return (
               <div className="flex items-center space-x-2">

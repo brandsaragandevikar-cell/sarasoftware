@@ -17,7 +17,14 @@ export function normalizeRatePerBaseUnit(
   if (mat === 'DIAMOND' || unitUpper === 'CT' || unitUpper === 'CARAT') {
     return { ratePerBaseUnit: rate, baseUnit: 'CT' };
   }
-  if (unitUpper.includes('10G') || (!unitUpper && rate > 25000)) {
+  // Safety net: no metal costs over Rs 25,000 per gram, so a bigger "per GM" (or unit-less) value
+  // was typed as the CMS price (Gold/Platinum per 10 gm, Silver per kg).
+  const looksPerGram = !unitUpper || unitUpper === 'GM' || unitUpper === 'G' || unitUpper === 'GRAM';
+  const tooBigForGram = looksPerGram && rate > 25000;
+  if (tooBigForGram && mat === 'SILVER') {
+    return { ratePerBaseUnit: Number((rate / 1000).toFixed(2)), baseUnit: 'GM' };
+  }
+  if (unitUpper.includes('10G') || tooBigForGram) {
     return { ratePerBaseUnit: Number((rate / 10).toFixed(2)), baseUnit: 'GM' };
   }
   if (unitUpper === 'KG' || unitUpper === '1KG') {

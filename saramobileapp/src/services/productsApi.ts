@@ -142,7 +142,10 @@ export function ratePerGram(material: string, rate: number, unit?: string | null
   const u = String(unit || '').trim().toUpperCase();
   const value = Number(rate) || 0;
   if (String(material).toUpperCase() === 'DIAMOND' || u === 'CT' || u === 'CARAT') return value;
-  if (u.includes('10G') || (!u && value > 25000)) return Math.round((value / 10) * 100) / 100;
+  // A "per GM" value over Rs 25,000 is a CMS price: Silver per kg, Gold & Platinum per 10 gm
+  const tooBigForGram = (!u || u === 'GM' || u === 'G' || u === 'GRAM') && value > 25000;
+  if (tooBigForGram && String(material).toUpperCase() === 'SILVER') return Math.round((value / 1000) * 100) / 100;
+  if (u.includes('10G') || tooBigForGram) return Math.round((value / 10) * 100) / 100;
   if (u === 'KG' || u === '1KG') return Math.round((value / 1000) * 100) / 100;
   return value;
 }
