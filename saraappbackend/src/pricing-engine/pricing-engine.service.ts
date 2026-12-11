@@ -2,6 +2,7 @@ import { Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { Role, RoundingMode, Status } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { applyInvoiceRounding } from '../common/utils/document-series.util';
+import { normalizeRatePerBaseUnit } from '../common/utils/metal-rate.util';
 import type {
   ActiveRateRecord,
   BatchLinePricingResult,
@@ -65,19 +66,7 @@ export class PricingEngineService {
     rate: number,
     unit?: string | null,
   ): { ratePerBaseUnit: number; baseUnit: 'GM' | 'CT' } {
-    const mat = (material || '').trim().toUpperCase();
-    const unitUpper = (unit || '').trim().toUpperCase();
-
-    if (mat === 'DIAMOND' || unitUpper === 'CT' || unitUpper === 'CARAT') {
-      return { ratePerBaseUnit: rate, baseUnit: 'CT' };
-    }
-    if (unitUpper.includes('10G') || (!unitUpper && rate > 25000)) {
-      return { ratePerBaseUnit: Number((rate / 10).toFixed(2)), baseUnit: 'GM' };
-    }
-    if (unitUpper === 'KG' || unitUpper === '1KG') {
-      return { ratePerBaseUnit: Number((rate / 1000).toFixed(2)), baseUnit: 'GM' };
-    }
-    return { ratePerBaseUnit: rate, baseUnit: 'GM' };
+    return normalizeRatePerBaseUnit(material, rate, unit);
   }
 
   /**

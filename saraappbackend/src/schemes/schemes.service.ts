@@ -33,6 +33,7 @@ import {
   normalizePhone,
 } from '../common/utils/phone.util';
 import { getAuthorizedBranchIds, resolveAuthorizedBranchId } from '../common/utils/branch-access.util';
+import { goldRatePer10Gm } from '../common/utils/metal-rate.util';
 
 @Injectable()
 export class SchemesService {
@@ -760,12 +761,12 @@ export class SchemesService {
       throw new ForbiddenException('Access denied to other customer schemes');
     }
 
-    // MetalRate stores 22K rate per 10 grams in whole application
+    // Live Rates store the 22K rate per 10 grams (unit '10GM')
     const latest22kRate = await this.prisma.metalRate.findFirst({
       where: { material: 'GOLD', purity: '22K', is_active: true },
       orderBy: { effective_from: 'desc' },
     });
-    const currentGoldRatePer10Gm = latest22kRate?.rate || 71000;
+    const currentGoldRatePer10Gm = latest22kRate ? goldRatePer10Gm(latest22kRate.rate, latest22kRate.unit) : 71000;
     const currentGoldRatePerGm = Number((currentGoldRatePer10Gm / 10).toFixed(2));
 
     const isCancelled = scheme.status === SchemeStatus.CANCELLED || scheme.status === SchemeStatus.CANCELLATION_REQUESTED;

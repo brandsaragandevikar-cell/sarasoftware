@@ -137,6 +137,16 @@ function mapBackendProduct(raw: any, priceBreakup: any): Product {
   };
 }
 
+/** Converts a Live Rate to per gram (per carat for diamonds) using its stored unit. */
+export function ratePerGram(material: string, rate: number, unit?: string | null): number {
+  const u = String(unit || '').trim().toUpperCase();
+  const value = Number(rate) || 0;
+  if (String(material).toUpperCase() === 'DIAMOND' || u === 'CT' || u === 'CARAT') return value;
+  if (u.includes('10G') || (!u && value > 25000)) return Math.round((value / 10) * 100) / 100;
+  if (u === 'KG' || u === '1KG') return Math.round((value / 1000) * 100) / 100;
+  return value;
+}
+
 export const productsApi = {
   getProducts: async (params?: { category?: string; search?: string; page?: number; sort?: string }): Promise<Product[]> => {
     try {
@@ -217,6 +227,7 @@ export const productsApi = {
     }
   },
 
+  /** Live Rates are stored per 10 gm (Gold, Platinum), per kg (Silver) or per carat (Diamond); the app shows per gram. */
   getLiveRates: async (): Promise<LiveMetalRate[]> => {
     try {
       const res = await api.get('/rates');
@@ -237,7 +248,7 @@ export const productsApi = {
               (r.material.charAt(0).toUpperCase() + r.material.slice(1).toLowerCase()) :
               `${r.material.charAt(0).toUpperCase() + r.material.slice(1).toLowerCase()} ${r.purity}`,
             purity: r.purity,
-            ratePerGram: r.rate,
+            ratePerGram: ratePerGram(r.material, r.rate, r.unit),
             change: change,
             updatedAt: r.effective_from,
           };

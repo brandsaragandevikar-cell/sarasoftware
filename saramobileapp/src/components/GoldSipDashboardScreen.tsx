@@ -208,10 +208,8 @@ export function GoldSipDashboardScreen() {
           (r) => r.purity?.toUpperCase() === '22K' && r.metal.toLowerCase().includes('gold')
         );
         if (gold22k && gold22k.ratePerGram > 0) {
-          const normalized =
-            gold22k.ratePerGram > 25000
-              ? Math.round(gold22k.ratePerGram / 10)
-              : Math.round(gold22k.ratePerGram);
+          // ratePerGram is per gram; the calculator works per 10 gm
+          const normalized = Math.round(gold22k.ratePerGram * 10);
           setCalcRateText(String(normalized));
           setLiveRateSourceLabel(`Pre-filled from live 22K rate (₹${normalized.toLocaleString('en-IN')} / 10 gm)`);
         }

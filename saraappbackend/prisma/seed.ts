@@ -59,11 +59,12 @@ async function main() {
 
   // 2. Seed Initial Metal Rates
   const initialRates = [
-    { material: 'GOLD', purity: '24K', rate: 7800, unit: 'GM' },
-    { material: 'GOLD', purity: '22K', rate: 7100, unit: 'GM' },
-    { material: 'GOLD', purity: '18K', rate: 6000, unit: 'GM' },
-    { material: 'SILVER', purity: '92.5', rate: 90, unit: 'GM' },
-    { material: 'PLATINUM', purity: '950', rate: 3200, unit: 'GM' },
+    // Gold & Platinum per 10 gm, Silver per 1 kg, Diamond per carat (same as CMS > Live Rates)
+    { material: 'GOLD', purity: '24K', rate: 78000, unit: '10GM' },
+    { material: 'GOLD', purity: '22K', rate: 71000, unit: '10GM' },
+    { material: 'GOLD', purity: '18K', rate: 60000, unit: '10GM' },
+    { material: 'SILVER', purity: '92.5', rate: 90000, unit: 'KG' },
+    { material: 'PLATINUM', purity: '950', rate: 32000, unit: '10GM' },
     { material: 'DIAMOND', purity: 'VVS-EF', rate: 50000, unit: 'CT' },
   ];
 

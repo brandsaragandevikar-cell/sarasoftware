@@ -22,6 +22,7 @@ import {
 import { SchemesService } from '../schemes/schemes.service';
 import { PaymentMode, PaymentStatus, Role, SchemeStatus, SchemeScheduleRule } from '@prisma/client';
 import { getAuthorizedBranchIds } from '../common/utils/branch-access.util';
+import { goldRatePer10Gm as goldRatePer10GmFromRate } from '../common/utils/metal-rate.util';
 
 @Injectable()
 export class SchemePaymentsService {
@@ -47,7 +48,7 @@ export class SchemePaymentsService {
   }
 
   /**
-   * MetalRate stores 22K gold price per 10 grams. Converts to per-gram and calculates 3-decimal weight.
+   * Live Rates store the 22K gold price per 10 grams (unit '10GM'). Converts to per-gram and calculates 3-decimal weight.
    */
   private async calculateGoldCredit(amount: number) {
     const goldRate = await this.prisma.metalRate.findFirst({
@@ -55,7 +56,7 @@ export class SchemePaymentsService {
       orderBy: { effective_from: 'desc' },
     });
 
-    const goldRatePer10Gm = goldRate?.rate || 71000;
+    const goldRatePer10Gm = goldRate ? goldRatePer10GmFromRate(goldRate.rate, goldRate.unit) : 71000;
     const goldRatePerGm = Number((goldRatePer10Gm / 10).toFixed(2));
     const creditedGoldWeight = Number((amount / goldRatePerGm).toFixed(3));
 
