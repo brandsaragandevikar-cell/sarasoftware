@@ -5,9 +5,10 @@ import Link from 'next/link';
 import { useRef, useState } from 'react';
 import { ChevronDown } from 'lucide-react';
 import { cn } from '@/lib/utils/cn';
+import { schemeLinks } from '@/config/schemes';
 import { metalLinks, type NavData } from './nav';
 
-type Panel = 'jewellery' | 'collections' | null;
+type Panel = 'jewellery' | 'collections' | 'schemes' | null;
 
 /** Desktop navigation with mega-menu panels (keyboard: Enter/Space toggles, Escape closes). */
 export function MegaMenu({ nav }: { nav: NavData }) {
@@ -44,10 +45,25 @@ export function MegaMenu({ nav }: { nav: NavData }) {
       <ul className="flex items-center gap-7">
         <li onMouseEnter={() => show('jewellery')}>{trigger('jewellery', 'Jewellery')}</li>
         <li onMouseEnter={() => show('collections')}>{trigger('collections', 'Collections')}</li>
-        <li onMouseEnter={() => show(null)}>
-          <Link href="/offers" className="py-2 text-sm font-medium tracking-wide hover:text-primary">
-            Offers & Schemes
-          </Link>
+        <li className="relative" onMouseEnter={() => show('schemes')}>
+          {trigger('schemes', 'Offers & Schemes')}
+          {open === 'schemes' && (
+            <div className="absolute left-1/2 top-full z-10 w-80 -translate-x-1/2 pt-3" onMouseEnter={() => show('schemes')}>
+              <ul className="overflow-hidden rounded-lg border border-line bg-surface py-2 shadow-hover">
+                {schemeLinks.map((l) => (
+                  <li key={l.href}>
+                    <Link
+                      href={l.href}
+                      onClick={() => setOpen(null)}
+                      className="block px-5 py-3 text-sm hover:bg-tint hover:text-primary"
+                    >
+                      {l.name}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
         </li>
         <li onMouseEnter={() => show(null)}>
           <Link href="/gold-rate-today" className="py-2 text-sm font-medium tracking-wide hover:text-primary">

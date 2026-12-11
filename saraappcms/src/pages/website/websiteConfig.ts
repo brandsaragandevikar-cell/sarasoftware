@@ -57,7 +57,7 @@ export const RESOURCES: ResourceDef[] = [
     defaults: { status: 'ACTIVE', sort_order: 0 },
     fields: [
       { name: 'message', label: 'Message', type: 'text', required: true, max: 200, placeholder: 'Festive offer: 0% making charges on gold coins' },
-      { name: 'link', label: 'Link (optional)', type: 'link', placeholder: '/offers', help: 'A page on the website (starts with /) or a full https:// address' },
+      { name: 'link', label: 'Link (optional)', type: 'link', placeholder: '/schemes/suvarna-samruddhi', help: 'A page on the website (starts with /) or a full https:// address' },
       startDate,
       endDate,
       sort,
@@ -93,7 +93,7 @@ export const RESOURCES: ResourceDef[] = [
     key: 'offers',
     label: 'Offers & Schemes',
     singular: 'Offer',
-    description: 'Offer and scheme cards on the home page, the Offers page and branch pages.',
+    description: 'Offer and scheme cards on the home page and branch pages.',
     titleField: 'title',
     subtitleField: 'description',
     imageField: 'image_url',

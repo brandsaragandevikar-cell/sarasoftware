@@ -28,13 +28,13 @@ const remotePatterns = [
 
 const csp = [
   "default-src 'self'",
-  // Next.js inline bootstrap scripts + Turnstile + Google Analytics
-  "script-src 'self' 'unsafe-inline' https://challenges.cloudflare.com https://www.googletagmanager.com",
+  // Next.js inline bootstrap scripts + Turnstile + Google Analytics + Razorpay Checkout (Gold SIP payments)
+  "script-src 'self' 'unsafe-inline' https://challenges.cloudflare.com https://www.googletagmanager.com https://checkout.razorpay.com",
   "style-src 'self' 'unsafe-inline'",
-  `img-src 'self' data: blob: ${apiHost.origin} ${extraHosts.map((h) => `https://${h}`).join(' ')} https://www.google-analytics.com https://www.googletagmanager.com`,
+  `img-src 'self' data: blob: ${apiHost.origin} ${extraHosts.map((h) => `https://${h}`).join(' ')} https://www.google-analytics.com https://www.googletagmanager.com https://cdn.razorpay.com`,
   "font-src 'self'",
-  `connect-src 'self' ${apiHost.origin} https://challenges.cloudflare.com https://www.google-analytics.com https://region1.google-analytics.com`,
-  'frame-src https://challenges.cloudflare.com https://www.google.com https://maps.google.com',
+  `connect-src 'self' ${apiHost.origin} https://challenges.cloudflare.com https://www.google-analytics.com https://region1.google-analytics.com https://api.razorpay.com https://lumberjack.razorpay.com`,
+  'frame-src https://challenges.cloudflare.com https://www.google.com https://maps.google.com https://api.razorpay.com https://checkout.razorpay.com',
   "frame-ancestors 'self'",
   "base-uri 'self'",
   "form-action 'self'",

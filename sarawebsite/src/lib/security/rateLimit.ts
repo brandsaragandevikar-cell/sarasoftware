@@ -16,6 +16,10 @@ type Rule = { limit: number; windowSeconds: number };
 export const RULES = {
   form: { limit: 3, windowSeconds: 600 } satisfies Rule, // 3 submissions / 10 min per IP and per phone/email
   api: { limit: 60, windowSeconds: 60 } satisfies Rule, // general API / search flooding
+  otp: { limit: 5, windowSeconds: 900 } satisfies Rule, // Gold SIP login: OTP requests / 15 min per phone
+  otpIp: { limit: 20, windowSeconds: 900 } satisfies Rule, // ...and per IP (shared Wi-Fi)
+  otpVerify: { limit: 10, windowSeconds: 900 } satisfies Rule, // OTP verification attempts / 15 min per phone
+  otpVerifyIp: { limit: 40, windowSeconds: 900 } satisfies Rule, // ...and per IP
 };
 
 const hasUpstash = Boolean(process.env.UPSTASH_REDIS_REST_URL && process.env.UPSTASH_REDIS_REST_TOKEN);

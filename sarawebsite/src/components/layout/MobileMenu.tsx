@@ -6,6 +6,7 @@ import { useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { CalendarCheck, X } from 'lucide-react';
 import { site } from '@/config/site';
+import { schemeLinks } from '@/config/schemes';
 import { ButtonLink } from '@/components/ui';
 import { contentLinks, metalLinks, moreLinks, type NavData } from './nav';
 
@@ -75,12 +76,12 @@ export function MobileMenu({ nav, open, onClose }: { nav: NavData; open: boolean
           'Collections',
           nav.collections.map((c) => ({ name: c.name, href: `/collections/${c.slug}` })),
         )}
+        {group('Offers & Schemes', schemeLinks)}
         {group('Our Stores', [
           ...nav.branches.map((b) => ({ name: b.name, href: `/stores/${b.slug}` })),
           { name: 'All stores', href: '/stores' },
         ])}
         {[
-          { name: 'Offers & Schemes', href: '/offers' },
           { name: 'Wishlist', href: '/wishlist' },
           ...moreLinks,
           ...contentLinks(nav),

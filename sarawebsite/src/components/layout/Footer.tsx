@@ -13,7 +13,7 @@ const customerServices: FooterLink[] = [
   { name: 'Book an Appointment', href: '/book-appointment' },
   { name: 'Custom Jewellery', href: '/custom-jewellery' },
   { name: 'Gold Rate Today', href: '/gold-rate-today' },
-  { name: 'Offers & Schemes', href: '/offers' },
+  { name: 'Gold Savings Scheme', href: '/schemes/suvarna-samruddhi' },
   { name: 'FAQs', href: '/faq' },
   { name: 'Contact Us', href: '/contact' },
 ];
