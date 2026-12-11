@@ -81,7 +81,7 @@ export const Header: React.FC<HeaderProps> = ({
           accessibilityRole="button"
         >
           <Image
-            source={require('../../assets/images/sara-logo.png')}
+            source={require('../../assets/images/sara-logo-3.png')}
             style={styles.logo}
             resizeMode="contain"
             accessibilityLabel="SARA Gandevikar Jewellers"

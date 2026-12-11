@@ -58,7 +58,7 @@ export function MobileMenu({ nav, open, onClose }: { nav: NavData; open: boolean
       <button type="button" aria-label="Close menu" className="absolute inset-0 bg-[var(--bg-overlay)]" onClick={onClose} />
       <div className="absolute inset-y-0 left-0 flex w-[85%] max-w-sm flex-col overflow-y-auto bg-surface shadow-hover">
         <div className="flex items-center justify-between border-b border-line px-5 py-4">
-          <Image src={site.logo.wide} alt={site.name} width={180} height={36} className="h-7 w-auto" />
+          <Image src={site.logo.full} alt={site.name} width={92} height={68} className="h-10 w-auto" />
           <button ref={closeRef} type="button" onClick={onClose} aria-label="Close menu" className="rounded-full p-2 text-primary">
             <X className="h-5 w-5" aria-hidden />
           </button>

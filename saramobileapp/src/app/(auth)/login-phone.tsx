@@ -119,7 +119,7 @@ export default function LoginPhoneScreen() {
             {/* Top Brand Logo */}
             <View style={styles.brandHeader}>
               <Image
-                source={require('../../../assets/images/sara-logo.png')}
+                source={require('../../../assets/images/sara-logo-3.png')}
                 style={styles.logo}
                 resizeMode="contain"
               />

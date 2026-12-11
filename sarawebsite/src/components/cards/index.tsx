@@ -65,7 +65,7 @@ export function Card({
 export function ImagePlaceholder() {
   return (
     <div className="flex h-full w-full items-center justify-center bg-tint">
-      <Image src="/images/brand/sara.png" alt="" width={140} height={28} className="h-6 w-auto opacity-40" />
+      <Image src="/images/brand/sara-logo-3.png" alt="" width={92} height={68} className="h-12 w-auto opacity-40" />
     </div>
   );
 }

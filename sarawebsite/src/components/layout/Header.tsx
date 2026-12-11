@@ -50,12 +50,12 @@ export function Header({ nav }: { nav: NavData }) {
           </button>
           <Link href="/" aria-label={`${site.name}, home`} className="relative flex items-center">
             <Image
-              src={compact ? site.logo.wide : site.logo.full}
+              src={site.logo.full}
               alt={site.name}
-              width={compact ? 180 : 92}
-              height={compact ? 36 : 72}
+              width={92}
+              height={68}
               priority
-              className={cn('w-auto transition-all duration-200', compact ? 'h-7 sm:h-8' : 'h-12 sm:h-14')}
+              className={cn('w-auto transition-all duration-200', compact ? 'h-9 sm:h-10' : 'h-12 sm:h-14')}
             />
           </Link>
         </div>

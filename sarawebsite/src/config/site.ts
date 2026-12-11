@@ -33,7 +33,6 @@ export const site = {
 
   logo: {
     full: '/images/brand/sara-logo-3.png', // stacked logo (header, footer)
-    wide: '/images/brand/sara.png', // single-line logo (compact header)
     square: '/images/brand/icon.png',
   },
 

@@ -207,7 +207,7 @@ export const MenuDrawer: React.FC<MenuDrawerProps> = ({ visible, onClose }) => {
 
             <View style={styles.brandRow}>
               <Image
-                source={require('../../assets/images/sara-logo.png')}
+                source={require('../../assets/images/sara-logo-3.png')}
                 style={styles.drawerLogo}
                 resizeMode="contain"
               />
