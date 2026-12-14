@@ -1,10 +1,11 @@
-import { Injectable, NotFoundException, BadRequestException, ForbiddenException, ConflictException } from '@nestjs/common';
+import { Injectable, NotFoundException, BadRequestException, ForbiddenException, ConflictException, Optional } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { Status, AssignmentStatus, Role } from '@prisma/client';
 import { CreateBranchDto } from './dto/create-branch.dto';
 import { UpdateBranchDto } from './dto/update-branch.dto';
 import { AssignEmployeeDto, TransferEmployeeDto } from './dto/staff-assignment.dto';
 import { getAuthorizedBranchIds, isSingleBranchRole } from '../common/utils/branch-access.util';
+import { WebsiteRevalidator } from '../website/website-revalidator.service';
 
 const BRANCH_OPERATIONAL_ROLES: Role[] = [
   Role.SALES_EXECUTIVE,
@@ -23,7 +24,15 @@ function isAdminTierRole(role: Role): boolean {
 
 @Injectable()
 export class BranchesService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    @Optional() private readonly websiteRevalidator?: WebsiteRevalidator,
+  ) {}
+
+  /** Showroom details are cached by the website (Contact, Our Stores); ask it to refresh. */
+  private refreshWebsite() {
+    void this.websiteRevalidator?.refresh(['branches']);
+  }
 
   async create(dto: CreateBranchDto) {
     let code = dto.code?.toUpperCase().trim();
@@ -44,12 +53,14 @@ export class BranchesService {
 
     await this.assertSlugAvailable(dto.slug, null);
 
-    return this.prisma.branch.create({
+    const created = await this.prisma.branch.create({
       data: {
         ...dto,
         code,
       },
     });
+    this.refreshWebsite();
+    return created;
   }
 
   /** Branch web addresses (/stores/<slug>) must be unique. */
@@ -157,19 +168,23 @@ export class BranchesService {
     await this.findOne(id);
     await this.assertSlugAvailable(dto.slug, id);
 
-    return this.prisma.branch.update({
+    const updated = await this.prisma.branch.update({
       where: { id },
       data: dto,
     });
+    this.refreshWebsite();
+    return updated;
   }
 
   async remove(id: string) {
     await this.findOne(id);
 
-    return this.prisma.branch.update({
+    const removed = await this.prisma.branch.update({
       where: { id },
       data: { status: Status.INACTIVE },
     });
+    this.refreshWebsite();
+    return removed;
   }
 
   /**
