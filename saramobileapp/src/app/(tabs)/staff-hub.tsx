@@ -160,8 +160,7 @@ export default function StaffHubScreen() {
   const hasLoadedBranchesRef = useRef(false);
 
   const loadBranches = useCallback(async () => {
-    // Staff need every active branch, including staff-only ones hidden from customers
-    const allList = await schemesApi.getBranches({ includeHidden: true });
+    const allList = await schemesApi.getBranches();
     const isGlobal = role === 'SUPER_ADMIN' || role === 'ADMIN';
     const assignedIds = new Set((user?.assignedBranches || []).map((b) => b.branchId));
     const scopedList =

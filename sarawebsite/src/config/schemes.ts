@@ -79,7 +79,6 @@ export const samruddhi = {
     'Your 1st payment date becomes your monthly date (e.g. 12th): each installment opens on that date and should be paid within 5 days. A missed installment can still be paid later.',
     'Pay the same fixed installment for 10 months. Each installment is converted into 22K gold at that day’s rate.',
     'After all 10 installments, the showroom adds 80% of one monthly installment as the scheme benefit.',
-    'At the end of the scheme, you can buy your gold at any SARA Gandevikar Jewellers branch.',
     'Discontinuing early refunds only the principal paid. Accumulated gold weight and the 80% benefit do not apply.',
   ],
   supportNumbers: ['7046008586', '6354593951'],

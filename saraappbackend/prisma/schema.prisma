@@ -444,8 +444,6 @@ model Branch {
   longitude           Float?
   image_url           String?
   website_description String?
-  /// Shown to customers (website Contact/Our Stores, app Menu, Gold SIP branch list). Staff-only branches: false.
-  show_on_website     Boolean  @default(true)
 
   products                ProductBranch[]
   employeeAssignments     EmployeeBranch[]

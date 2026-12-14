@@ -352,7 +352,7 @@ export class SchemesService {
     const branch = await this.prisma.branch.findUnique({
       where: { id: dto.branch_id },
     });
-    if (!branch || branch.status !== Status.ACTIVE || !branch.show_on_website) {
+    if (!branch || branch.status !== Status.ACTIVE) {
       throw new BadRequestException('Selected branch is invalid or inactive');
     }
 

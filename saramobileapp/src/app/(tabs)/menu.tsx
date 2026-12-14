@@ -11,7 +11,6 @@ import { Colors } from '../../theme/colors';
 import { Header } from '../../components/Header';
 import { useQuery } from '@tanstack/react-query';
 import { productsApi, rateUnitLabel } from '../../services/productsApi';
-import { schemesApi } from '../../services/schemesApi';
 import { useRouter } from 'expo-router';
 import { useFavouritesStore } from '../../store/useFavouritesStore';
 import {
@@ -27,7 +26,6 @@ import {
   TrendingUp,
   Gem,
   Store,
-  MapPin,
 } from 'lucide-react-native';
 
 export default function MenuScreen() {
@@ -38,13 +36,6 @@ export default function MenuScreen() {
     queryKey: ['categories'],
     queryFn: productsApi.getCategories,
     staleTime: 5 * 60 * 1000,
-  });
-
-  // Showrooms ticked "Show on website & app" in CMS > Branches
-  const { data: showrooms = [] } = useQuery({
-    queryKey: ['public-branches'],
-    queryFn: () => schemesApi.getBranches(),
-    staleTime: 10 * 60 * 1000,
   });
 
   const { data: rates = [] } = useQuery({
@@ -242,59 +233,17 @@ export default function MenuScreen() {
           </View>
 
           <View style={styles.infoCard}>
-            {showrooms.length > 0 ? (
-              showrooms.map((b) => {
-                const address = [b.address, b.city].filter(Boolean).join(', ');
-                const mapLink =
-                  b.map_url ||
-                  (b.latitude != null && b.longitude != null
-                    ? `https://www.google.com/maps/search/?api=1&query=${b.latitude},${b.longitude}`
-                    : address
-                      ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${b.name}, ${address}`)}`
-                      : null);
-                const phone = (b.phone || '').replace(/[^\d+]/g, '');
-                return (
-                  <View key={b.id}>
-                    <View style={styles.infoRow}>
-                      <Store size={16} color={Colors.goldDark} />
-                      <View style={styles.infoTextContainer}>
-                        <Text style={styles.infoLabel}>{b.name}</Text>
-                        {address ? <Text style={styles.infoValue}>{address}</Text> : null}
-                        {b.opening_hours ? <Text style={styles.branchHours}>{b.opening_hours}</Text> : null}
-                        {phone || mapLink ? (
-                          <View style={styles.branchActions}>
-                            {phone ? (
-                              <TouchableOpacity style={styles.branchActionBtn} onPress={() => Linking.openURL(`tel:${phone}`)}>
-                                <Phone size={13} color={Colors.goldDark} />
-                                <Text style={styles.branchActionText}>Call</Text>
-                              </TouchableOpacity>
-                            ) : null}
-                            {mapLink ? (
-                              <TouchableOpacity style={styles.branchActionBtn} onPress={() => Linking.openURL(mapLink)}>
-                                <MapPin size={13} color={Colors.goldDark} />
-                                <Text style={styles.branchActionText}>Directions</Text>
-                              </TouchableOpacity>
-                            ) : null}
-                          </View>
-                        ) : null}
-                      </View>
-                    </View>
-                    <View style={styles.infoDivider} />
-                  </View>
-                );
-              })
-            ) : (
-              <>
-                <View style={styles.infoRow}>
-                  <Store size={16} color={Colors.goldDark} />
-                  <View style={styles.infoTextContainer}>
-                    <Text style={styles.infoLabel}>Our Showrooms</Text>
-                    <Text style={styles.infoValue}>SARA Gandevikar Jewellers, Vadodara, Gujarat</Text>
-                  </View>
-                </View>
-                <View style={styles.infoDivider} />
-              </>
-            )}
+            <View style={styles.infoRow}>
+              <Store size={16} color={Colors.goldDark} />
+              <View style={styles.infoTextContainer}>
+                <Text style={styles.infoLabel}>Main Showroom</Text>
+                <Text style={styles.infoValue}>
+                  SARA Gandevikar Jewellers, MG Road, Vadodara, Gujarat
+                </Text>
+              </View>
+            </View>
+
+            <View style={styles.infoDivider} />
 
             <View style={styles.infoRow}>
               <Clock size={16} color={Colors.goldDark} />
@@ -568,31 +517,6 @@ const styles = StyleSheet.create({
   },
   infoTextContainer: {
     flex: 1,
-  },
-  branchHours: {
-    fontSize: 12,
-    color: Colors.textMuted,
-    marginTop: 3,
-  },
-  branchActions: {
-    flexDirection: 'row',
-    gap: 8,
-    marginTop: 8,
-  },
-  branchActionBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    paddingVertical: 5,
-    paddingHorizontal: 10,
-    borderRadius: 14,
-    borderWidth: 1,
-    borderColor: Colors.border,
-  },
-  branchActionText: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: Colors.goldDark,
   },
   infoLabel: {
     fontSize: 11,

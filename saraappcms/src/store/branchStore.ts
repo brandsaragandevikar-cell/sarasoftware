@@ -39,8 +39,6 @@ export interface BranchRecord {
   longitude?: number | null;
   image_url?: string | null;
   website_description?: string | null;
-  /** Shown to customers on the website and app (false = staff/CMS only). */
-  show_on_website?: boolean;
 }
 
 interface BranchState {
