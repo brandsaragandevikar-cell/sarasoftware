@@ -1,7 +1,6 @@
 import Link from 'next/link';
 
 const links = [
-  { name: 'My Gold SIP', href: '/schemes/suvarna-samruddhi#enroll' },
   { name: 'About Us', href: '/about' },
   { name: 'Blog', href: '/blog' },
   { name: 'Contact Us', href: '/contact' },

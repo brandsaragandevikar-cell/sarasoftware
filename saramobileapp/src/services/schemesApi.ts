@@ -30,22 +30,16 @@ export interface SchemeConfig {
   cancellationPolicy: string | null;
 }
 
-/** India-wide 22K monthly averages from All India Bullion history (for the illustrative table). */
+/** 22K rates for the Illustrative Gold Accumulation table (set in CMS > Website > Gold Rate Table). */
 export interface GoldAccumulationMonth {
-  month: string;
-  label: string;
-  average_rate_per_10g: number | null;
-  record_count: number;
-  status: 'available' | 'partial' | 'unavailable';
+  month: number;
+  rate_per_gram: number | null;
+  rate_per_10g: number | null;
 }
 
 export interface GoldAccumulationRates {
-  geographic_scope: string;
-  source_name: string;
-  source_url: string;
   months: GoldAccumulationMonth[];
-  complete: boolean;
-  last_synced_at: string | null;
+  updated_at: string | null;
 }
 
 export interface SchemeAttribution {

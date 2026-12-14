@@ -10,7 +10,6 @@ import {
 } from '@/config/schemes';
 import { getMetalRates } from '@/lib/api/stores';
 import { getGoldAccumulationTable } from '@/lib/api/goldAccumulation';
-import { formatIstTimestamp } from '@/lib/schemes/goldAccumulation';
 import { pageMetadata } from '@/lib/seo/metadata';
 import { Container, PageHeader, SectionHeading } from '@/components/layout/primitives';
 import { Accordion } from '@/components/ui';
@@ -32,7 +31,6 @@ export default async function SuvarnaSamruddhiPage() {
   const [rates, accumulation] = await Promise.all([getMetalRates(), getGoldAccumulationTable()]);
   const gold22 = rates.find((r) => r.metal.toLowerCase().includes('gold') && r.purity.startsWith('22'));
   const liveRatePer10Gm = gold22 ? Math.round(gold22.ratePerGram * 10) : undefined;
-  const lastUpdated = formatIstTimestamp(accumulation.lastUpdated);
 
   return (
     <>
@@ -105,12 +103,8 @@ export default async function SuvarnaSamruddhiPage() {
               description="Sample illustration based on ₹5,000 monthly savings for 10 months + 80% showroom-paid benefit."
             />
             <p className="mb-3 text-xs leading-relaxed text-ink-soft">
-              <span className="font-semibold text-ink">Note:</span> The 22K Rate / 10 gm values are taken from{' '}
-              <a href={accumulation.sourceUrl} target="_blank" rel="noopener noreferrer" className="underline underline-offset-2 hover:text-primary">
-                All India Bullion
-              </a>{' '}
-              (India-wide historical data, monthly average). These figures are estimates for illustration only — there is no
-              guarantee that you will receive the same return.
+              <span className="font-semibold text-ink">Note:</span> The 22K Rate / 10 gm values are indicative past rates.
+              These figures are estimates for illustration only — there is no guarantee that you will receive the same return.
             </p>
             <div className="overflow-x-auto rounded-lg border border-line bg-surface shadow-card">
               <table className="w-full min-w-[480px] text-sm">
@@ -125,21 +119,13 @@ export default async function SuvarnaSamruddhiPage() {
                 <tbody>
                   {accumulation.rows.map((row) => (
                     <tr key={row.month} className="border-t border-line even:bg-tint/60">
-                      <td className="px-4 py-2.5">
-                        <span className="font-semibold">{row.month}</span>
-                        {row.label && <span className="ml-2 text-xs text-ink-soft">{row.label}</span>}
-                      </td>
+                      <td className="px-4 py-2.5 font-semibold">{row.month}</td>
                       <td className="px-4 py-2.5">{formatINR(row.monthlySavings)}</td>
                       <td className="px-4 py-2.5">
                         {row.ratePer10Gm === null ? (
                           <span className="text-xs text-ink-soft">Rate unavailable</span>
                         ) : (
-                          <>
-                            {formatINR(row.ratePer10Gm)}
-                            {row.status === 'partial' && (
-                              <span className="text-ink-soft" title="Current month: average of trading days published so far">*</span>
-                            )}
-                          </>
+                          formatINR(row.ratePer10Gm)
                         )}
                       </td>
                       <td className="px-4 py-2.5 text-right font-semibold text-primary">
@@ -169,13 +155,6 @@ export default async function SuvarnaSamruddhiPage() {
                 </tfoot>
               </table>
             </div>
-            <p className="mt-2 text-xs text-ink-soft">
-              Source: All India Bullion — India-wide historical reference (24K/999 daily rates, 22K derived at 91.6%), not
-              a Vadodara showroom rate.
-              {accumulation.hasPartialMonth && ' * Current month: average of trading days published so far.'}
-              {lastUpdated && ` Last updated: ${lastUpdated}.`}
-              {!accumulation.loaded && ' Rates could not be loaded right now; please check again later.'}
-            </p>
           </div>
 
           <SamruddhiCalculator liveRatePer10Gm={liveRatePer10Gm} />

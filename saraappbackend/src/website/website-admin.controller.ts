@@ -22,6 +22,7 @@ import { RolesGuard } from '../auth/guards/roles.guard';
 import { ListWebsiteInquiriesQuery, UpdateWebsiteInquiryDto } from './dto/website-content.dto';
 import { WEBSITE_RESOURCES, WebsiteContentService } from './website-content.service';
 import { WebsiteInquiriesService } from './website-inquiries.service';
+import { IllustrativeGoldRatesService } from './illustrative-gold-rates.service';
 import { WEBSITE_UPLOAD_MAX_BYTES, WebsiteMediaService } from './website-media.service';
 
 const CONTENT_ROLES = [Role.SUPER_ADMIN, Role.ADMIN, Role.PRODUCT_MANAGER];
@@ -41,6 +42,7 @@ export class WebsiteAdminController {
     private readonly content: WebsiteContentService,
     private readonly inquiries: WebsiteInquiriesService,
     private readonly media: WebsiteMediaService,
+    private readonly goldRates: IllustrativeGoldRatesService,
   ) {}
 
   /* ---------- settings ---------- */
@@ -55,6 +57,20 @@ export class WebsiteAdminController {
   @ApiOperation({ summary: 'Update website settings' })
   updateSettings(@Body() body: Record<string, unknown>) {
     return this.content.updateSettings(body);
+  }
+
+  /* ---------- illustrative gold rate table (Suvarna Samruddhi) ---------- */
+
+  @Get('illustrative-gold-rates')
+  @ApiOperation({ summary: '22K rate per gram for scheme months 1-10 shown in the Illustrative Gold Accumulation table' })
+  getIllustrativeGoldRates() {
+    return this.goldRates.list();
+  }
+
+  @Put('illustrative-gold-rates')
+  @ApiOperation({ summary: 'Update all 10 monthly 22K rates (per gram)' })
+  updateIllustrativeGoldRates(@Body() body: Record<string, unknown>) {
+    return this.goldRates.update(body);
   }
 
   /* ---------- inquiries ---------- */

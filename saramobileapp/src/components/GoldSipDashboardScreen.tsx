@@ -55,7 +55,6 @@ import {
   SCHEME_STEPS,
   SCHEME_HIGHLIGHT_BENEFITS,
   SCHEME_TIMELINE_EXAMPLE,
-  AIB_HISTORY_URL,
   ILLUSTRATIVE_MONTHLY_SAVINGS,
   ILLUSTRATIVE_TABLE_MONTHS,
   buildIllustrativeRows,
@@ -236,7 +235,7 @@ export function GoldSipDashboardScreen() {
     return () => clearTimeout(timer);
   }, [loadInitialData]);
 
-  // India-wide 22K monthly averages (All India Bullion) for the illustrative table
+  // Monthly 22K rates for the illustrative table (set in CMS > Website > Gold Rate Table)
   useEffect(() => {
     let active = true;
     schemesApi
@@ -475,17 +474,6 @@ export function GoldSipDashboardScreen() {
   const illustrativeRows = buildIllustrativeRows(accumulationRates?.months);
   const illustrativeTotalGold = illustrativeRows.reduce((sum, r) => sum + (r.goldWeightGm ?? 0), 0);
   const illustrativeUnavailable = illustrativeRows.filter((r) => r.ratePer10Gm === null).length;
-  const illustrativeHasPartial = illustrativeRows.some((r) => r.status === 'partial');
-  const illustrativeLastUpdated = accumulationRates?.last_synced_at
-    ? new Date(accumulationRates.last_synced_at).toLocaleString('en-IN', {
-        timeZone: 'Asia/Kolkata',
-        day: 'numeric',
-        month: 'short',
-        year: 'numeric',
-        hour: 'numeric',
-        minute: '2-digit',
-      }) + ' IST'
-    : null;
 
   const activeScheme = statementData?.scheme || null;
   const activePassbook = statementData?.passbook || null;
@@ -1059,12 +1047,8 @@ export function GoldSipDashboardScreen() {
         </Text>
         <Text style={styles.rateSourceDisclaimer}>
           <Text style={{ fontWeight: '700' }}>Note: </Text>
-          The 22K Rate / 10 gm values are taken from{' '}
-          <Text style={styles.rateSourceLink} onPress={() => Linking.openURL(AIB_HISTORY_URL)}>
-            All India Bullion
-          </Text>{' '}
-          (India-wide historical data, monthly average). These figures are estimates for illustration only — there is
-          no guarantee that you will receive the same return.
+          The 22K Rate / 10 gm values are indicative past rates. These figures are estimates for illustration only —
+          there is no guarantee that you will receive the same return.
         </Text>
 
         <View style={styles.tableCard}>
@@ -1077,20 +1061,14 @@ export function GoldSipDashboardScreen() {
 
           {illustrativeRows.map((row, idx) => (
             <View key={row.month} style={[styles.tableRow, idx % 2 === 1 && styles.tableRowAlt]}>
-              <View style={{ flex: 0.7, alignItems: 'center' }}>
-                <Text style={[styles.tableCell, { fontWeight: '700' }]}>{row.month}</Text>
-                {row.label ? <Text style={styles.tableMonthLabel}>{row.label}</Text> : null}
-              </View>
+              <Text style={[styles.tableCell, { flex: 0.7, fontWeight: '700' }]}>{row.month}</Text>
               <Text style={[styles.tableCell, { flex: 1.1 }]}>{formatINR(row.monthlySavings)}</Text>
               {row.ratePer10Gm === null ? (
                 <Text style={[styles.tableCell, styles.tableCellMuted, { flex: 1.2 }]}>
                   {accumulationLoading ? 'Loading…' : 'Rate unavailable'}
                 </Text>
               ) : (
-                <Text style={[styles.tableCell, { flex: 1.2 }]}>
-                  {formatINR(row.ratePer10Gm)}
-                  {row.status === 'partial' ? '*' : ''}
-                </Text>
+                <Text style={[styles.tableCell, { flex: 1.2 }]}>{formatINR(row.ratePer10Gm)}</Text>
               )}
               <Text style={[styles.tableCell, { flex: 1.1, fontWeight: '700', color: Colors.primary }]}>
                 {row.goldWeightGm === null ? '—' : `${row.goldWeightGm.toFixed(3)} gm`}
@@ -1118,13 +1096,6 @@ export function GoldSipDashboardScreen() {
             <Text style={styles.tableBonusText}>80% Shop-Paid Benefit: ₹4,000</Text>
           </View>
         </View>
-        <Text style={styles.rateSourceFootnote}>
-          Source: All India Bullion — India-wide historical reference (24K/999 daily rates, 22K derived at 91.6%), not a
-          Vadodara showroom rate.
-          {illustrativeHasPartial ? ' * Current month: average of trading days published so far.' : ''}
-          {illustrativeLastUpdated ? ` Last updated: ${illustrativeLastUpdated}.` : ''}
-          {!accumulationLoading && !accumulationRates ? ' Rates could not be loaded right now; please try again later.' : ''}
-        </Text>
       </View>
 
       {/* Interactive Calculator (clearly labeled Illustrative) */}
@@ -2086,28 +2057,11 @@ const styles = StyleSheet.create({
     fontSize: 10.5,
     color: Colors.textSecondary,
   },
-  tableMonthLabel: {
-    fontSize: 9.5,
-    color: Colors.textSecondary,
-    marginTop: 1,
-  },
   rateSourceDisclaimer: {
     fontSize: 11,
     lineHeight: 16,
     color: Colors.textSecondary,
     marginBottom: 10,
-    paddingHorizontal: 2,
-  },
-  rateSourceLink: {
-    color: Colors.primary,
-    textDecorationLine: 'underline',
-    fontWeight: '600',
-  },
-  rateSourceFootnote: {
-    fontSize: 10.5,
-    lineHeight: 15,
-    color: Colors.textSecondary,
-    marginTop: 8,
     paddingHorizontal: 2,
   },
   tableTotalRow: {

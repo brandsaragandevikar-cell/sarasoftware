@@ -3,6 +3,7 @@ import { ExternalLink } from 'lucide-react';
 import { useAuthStore } from '../store/authStore';
 import { ResourceManager } from './website/ResourceManager';
 import { SettingsPanel } from './website/SettingsPanel';
+import { GoldRateTablePanel } from './website/GoldRateTablePanel';
 import { InquiriesInbox } from './website/InquiriesInbox';
 import { RESOURCES, WEBSITE_CONTENT_ROLES, WEBSITE_INQUIRY_ROLES } from './website/websiteConfig';
 import { WEBSITE_ORIGIN } from './website/websiteApi';
@@ -16,6 +17,7 @@ export default function WebsiteContent() {
   const tabs = [
     ...(canSeeInquiries ? [{ key: 'inquiries', label: 'Inquiries' }] : []),
     ...(canEdit ? RESOURCES.map((r) => ({ key: r.key, label: r.label })) : []),
+    ...(canEdit ? [{ key: 'gold-rate-table', label: 'Gold Rate Table' }] : []),
     ...(canEdit ? [{ key: 'settings', label: 'Settings' }] : []),
   ];
   const [tab, setTab] = useState(tabs[0]?.key ?? '');
@@ -46,6 +48,7 @@ export default function WebsiteContent() {
       </div>
 
       {tab === 'inquiries' && <InquiriesInbox />}
+      {tab === 'gold-rate-table' && <GoldRateTablePanel />}
       {tab === 'settings' && <SettingsPanel />}
       {resource && <ResourceManager key={resource.key} def={resource} />}
       {tabs.length === 0 && <p className="text-ink-500">You do not have access to website content.</p>}
