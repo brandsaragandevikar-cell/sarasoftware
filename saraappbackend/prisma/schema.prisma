@@ -1683,3 +1683,42 @@ model WebsiteInquiry {
   @@index([status, created_at])
   @@index([fingerprint, created_at])
 }
+
+/// India-wide daily gold reference rates from All India Bullion (AIB) history archive.
+/// One row per trading day as published by the source; 22K is derived as 24K x 0.916.
+model GoldRateDaily {
+  id                  String   @id @default(uuid())
+  rate_date           DateTime @db.Date
+  geographic_scope    String   @default("India-wide")
+  region              String   @default("India")
+  purity              String   @default("22K")
+  rate_per_10g        Decimal  @db.Decimal(14, 2)
+  source_name         String
+  source_scope        String   @default("national")
+  source_purity       String
+  source_rate_per_10g Decimal  @db.Decimal(14, 4)
+  gst_included        Boolean  @default(false)
+  conversion_factor   Decimal? @db.Decimal(8, 6)
+  source_url          String?
+  source_timestamp    DateTime?
+  fetched_at          DateTime @default(now())
+  is_valid            Boolean  @default(true)
+  raw_payload         Json?
+
+  @@unique([rate_date, geographic_scope, purity, source_name])
+  @@index([rate_date])
+}
+
+/// Audit log of each AIB history sync (last success / last provider error).
+model GoldRateSyncRun {
+  id               String    @id @default(uuid())
+  source_name      String
+  months_requested String[]
+  records_upserted Int       @default(0)
+  status           String
+  error            String?
+  started_at       DateTime  @default(now())
+  finished_at      DateTime?
+
+  @@index([started_at])
+}

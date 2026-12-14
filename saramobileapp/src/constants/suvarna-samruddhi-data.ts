@@ -9,11 +9,17 @@ export interface SchemeBenefitItem {
   label: string;
 }
 
+export type AccumulationStatus = 'available' | 'partial' | 'unavailable';
+
+/** One row of the Illustrative Gold Accumulation table (rate from All India Bullion, India-wide). */
 export interface IllustrativeMonthRow {
   month: number;
+  label: string | null;
   monthlySavings: number;
-  ratePer10Gm: number;
-  goldWeightGm: number;
+  /** 22K monthly average per 10 gm; null when the source has no data for that month. */
+  ratePer10Gm: number | null;
+  goldWeightGm: number | null;
+  status: AccumulationStatus;
 }
 
 export interface SchemeFaqItem {
@@ -76,15 +82,35 @@ export const SCHEME_TIMELINE_EXAMPLE: readonly SchemeBenefitItem[] = [
   { value: '80%', label: 'Shop-Paid Benefit' },
 ];
 
-export const ILLUSTRATIVE_TABLE_ROWS: readonly IllustrativeMonthRow[] = HISTORICAL_GOLD_RATES.slice(
-  0,
-  SCHEME_MONTHS
-).map((rate, idx) => ({
-  month: idx + 1,
-  monthlySavings: 5000,
-  ratePer10Gm: rate,
-  goldWeightGm: Number((5000 / (rate / 10)).toFixed(3)),
-}));
+export const ILLUSTRATIVE_MONTHLY_SAVINGS = 5000;
+export const ILLUSTRATIVE_TABLE_MONTHS = 10;
+export const AIB_HISTORY_URL = 'https://allindiabullion.com/gold-rate-history';
+
+/**
+ * Builds the 10 illustrative rows from the backend `/gold-accumulation-rates` months
+ * (All India Bullion India-wide history, 22K = 24K x 0.916, monthly average).
+ * Missing months stay in place as unavailable; no rate is guessed or copied.
+ */
+export function buildIllustrativeRows(
+  months: readonly { label?: string; average_rate_per_10g?: number | null; status?: string }[] | null | undefined,
+  monthlySavings = ILLUSTRATIVE_MONTHLY_SAVINGS
+): IllustrativeMonthRow[] {
+  const loaded = Array.isArray(months) && months.length >= ILLUSTRATIVE_TABLE_MONTHS;
+  return Array.from({ length: ILLUSTRATIVE_TABLE_MONTHS }, (_, i) => {
+    const m = loaded ? months![i] : undefined;
+    const raw = m?.average_rate_per_10g;
+    const rate = typeof raw === 'number' && Number.isFinite(raw) && raw > 0 ? raw : null;
+    return {
+      month: i + 1,
+      label: typeof m?.label === 'string' ? m.label : null,
+      monthlySavings,
+      ratePer10Gm: rate,
+      // gold_grams = monthly_savings / monthly_average_22k_per_10g x 10
+      goldWeightGm: rate === null ? null : (monthlySavings / rate) * 10,
+      status: rate === null ? 'unavailable' : m?.status === 'partial' ? 'partial' : 'available',
+    };
+  });
+}
 
 export const SCHEME_FAQS: readonly SchemeFaqItem[] = [
   {

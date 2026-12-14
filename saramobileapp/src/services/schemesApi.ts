@@ -30,6 +30,24 @@ export interface SchemeConfig {
   cancellationPolicy: string | null;
 }
 
+/** India-wide 22K monthly averages from All India Bullion history (for the illustrative table). */
+export interface GoldAccumulationMonth {
+  month: string;
+  label: string;
+  average_rate_per_10g: number | null;
+  record_count: number;
+  status: 'available' | 'partial' | 'unavailable';
+}
+
+export interface GoldAccumulationRates {
+  geographic_scope: string;
+  source_name: string;
+  source_url: string;
+  months: GoldAccumulationMonth[];
+  complete: boolean;
+  last_synced_at: string | null;
+}
+
 export interface SchemeAttribution {
   openingSource: string;
   salesExecutiveName: string;
@@ -176,6 +194,12 @@ export const schemesApi = {
   async getBranches(): Promise<BranchItem[]> {
     const res = await api.get('/branches');
     return res.data?.data || res.data || [];
+  },
+
+  async getGoldAccumulationRates(): Promise<GoldAccumulationRates | null> {
+    const res = await api.get('/gold-accumulation-rates', { params: { months: 10 } });
+    const data = res.data?.data ?? res.data;
+    return data && Array.isArray(data.months) ? (data as GoldAccumulationRates) : null;
   },
 
   async getSchemeConfig(code = 'SUVARNA_SAMRUDDHI'): Promise<SchemeConfig> {

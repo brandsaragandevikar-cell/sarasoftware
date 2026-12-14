@@ -67,7 +67,8 @@ export const site = {
 export type Announcement = { message: string; href?: string; startDate?: string; endDate?: string };
 export const announcements: Announcement[] = [
   { message: site.tagline },
-  { message: 'Book a private showroom visit: our experts will guide you', href: '/book-appointment' },
+  { message: 'SARA નું સોનું, સુખ, શાંતિ અને સમૃદ્ધિનું સોનું...' },
+  { message: 'પ્રસંગ SARA... શુકન SARA... તમે અમારા... અમે તમારા...' },
 ];
 
 export type HeroBanner = {

@@ -65,7 +65,6 @@ export const goldRateBooking: SimpleScheme = {
 
 export type StepItem = { number: string; title: string; description: string };
 export type ValueLabel = { value: string; label: string };
-export type IllustrativeMonthRow = { month: number; monthlySavings: number; ratePer10Gm: number; goldWeightGm: number };
 export type FaqItem = { question: string; answer: string };
 
 export const samruddhi = {
@@ -109,13 +108,6 @@ export const SCHEME_TIMELINE_EXAMPLE: readonly ValueLabel[] = [
   { value: '₹50,000', label: 'Total Customer Payment' },
   { value: '80%', label: 'Shop-Paid Benefit' },
 ];
-
-export const ILLUSTRATIVE_TABLE_ROWS: readonly IllustrativeMonthRow[] = HISTORICAL_GOLD_RATES.slice(0, SCHEME_MONTHS).map((rate, idx) => ({
-  month: idx + 1,
-  monthlySavings: 5000,
-  ratePer10Gm: rate,
-  goldWeightGm: Number((5000 / (rate / 10)).toFixed(3)),
-}));
 
 export const SCHEME_FAQS: readonly FaqItem[] = [
   { question: 'What is the minimum monthly installment?', answer: 'You can start with ₹1,000 per month. The amount must be in multiples of ₹1,000.' },

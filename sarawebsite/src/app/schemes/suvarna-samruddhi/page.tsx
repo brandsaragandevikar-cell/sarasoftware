@@ -1,7 +1,6 @@
 import Image from 'next/image';
 import { Calendar, Coins, HelpCircle, Phone, ShieldCheck, Sparkles } from 'lucide-react';
 import {
-  ILLUSTRATIVE_TABLE_ROWS,
   SCHEME_FAQS,
   SCHEME_HIGHLIGHT_BENEFITS,
   SCHEME_STEPS,
@@ -10,6 +9,8 @@ import {
   samruddhi,
 } from '@/config/schemes';
 import { getMetalRates } from '@/lib/api/stores';
+import { getGoldAccumulationTable } from '@/lib/api/goldAccumulation';
+import { formatIstTimestamp } from '@/lib/schemes/goldAccumulation';
 import { pageMetadata } from '@/lib/seo/metadata';
 import { Container, PageHeader, SectionHeading } from '@/components/layout/primitives';
 import { Accordion } from '@/components/ui';
@@ -28,10 +29,10 @@ export const metadata = pageMetadata({
 const stepIcons = [Coins, Calendar, Sparkles];
 
 export default async function SuvarnaSamruddhiPage() {
-  const rates = await getMetalRates();
+  const [rates, accumulation] = await Promise.all([getMetalRates(), getGoldAccumulationTable()]);
   const gold22 = rates.find((r) => r.metal.toLowerCase().includes('gold') && r.purity.startsWith('22'));
   const liveRatePer10Gm = gold22 ? Math.round(gold22.ratePerGram * 10) : undefined;
-  const totalGold = ILLUSTRATIVE_TABLE_ROWS.reduce((sum, r) => sum + r.goldWeightGm, 0);
+  const lastUpdated = formatIstTimestamp(accumulation.lastUpdated);
 
   return (
     <>
@@ -103,6 +104,14 @@ export default async function SuvarnaSamruddhiPage() {
               title="Illustrative Gold Accumulation Example"
               description="Sample illustration based on ₹5,000 monthly savings for 10 months + 80% showroom-paid benefit."
             />
+            <p className="mb-3 text-xs leading-relaxed text-ink-soft">
+              <span className="font-semibold text-ink">Note:</span> The 22K Rate / 10 gm values are taken from{' '}
+              <a href={accumulation.sourceUrl} target="_blank" rel="noopener noreferrer" className="underline underline-offset-2 hover:text-primary">
+                All India Bullion
+              </a>{' '}
+              (India-wide historical data, monthly average). These figures are estimates for illustration only — there is no
+              guarantee that you will receive the same return.
+            </p>
             <div className="overflow-x-auto rounded-lg border border-line bg-surface shadow-card">
               <table className="w-full min-w-[480px] text-sm">
                 <thead className="bg-primary text-left text-on-primary">
@@ -114,19 +123,45 @@ export default async function SuvarnaSamruddhiPage() {
                   </tr>
                 </thead>
                 <tbody>
-                  {ILLUSTRATIVE_TABLE_ROWS.map((row) => (
+                  {accumulation.rows.map((row) => (
                     <tr key={row.month} className="border-t border-line even:bg-tint/60">
-                      <td className="px-4 py-2.5 font-semibold">{row.month}</td>
+                      <td className="px-4 py-2.5">
+                        <span className="font-semibold">{row.month}</span>
+                        {row.label && <span className="ml-2 text-xs text-ink-soft">{row.label}</span>}
+                      </td>
                       <td className="px-4 py-2.5">{formatINR(row.monthlySavings)}</td>
-                      <td className="px-4 py-2.5">{formatINR(row.ratePer10Gm)}</td>
-                      <td className="px-4 py-2.5 text-right font-semibold text-primary">{row.goldWeightGm.toFixed(3)} gm</td>
+                      <td className="px-4 py-2.5">
+                        {row.ratePer10Gm === null ? (
+                          <span className="text-xs text-ink-soft">Rate unavailable</span>
+                        ) : (
+                          <>
+                            {formatINR(row.ratePer10Gm)}
+                            {row.status === 'partial' && (
+                              <span className="text-ink-soft" title="Current month: average of trading days published so far">*</span>
+                            )}
+                          </>
+                        )}
+                      </td>
+                      <td className="px-4 py-2.5 text-right font-semibold text-primary">
+                        {row.goldWeightGm === null ? <span className="font-normal text-ink-soft">—</span> : `${row.goldWeightGm.toFixed(3)} gm`}
+                      </td>
                     </tr>
                   ))}
                 </tbody>
                 <tfoot>
                   <tr className="border-t-2 border-primary bg-tint font-semibold">
-                    <td colSpan={2} className="px-4 py-3">Total Savings: ₹50,000</td>
-                    <td colSpan={2} className="px-4 py-3 text-right">Total Gold: {totalGold.toFixed(3)} gm</td>
+                    <td colSpan={2} className="px-4 py-3">Total Savings: {formatINR(accumulation.totalSavings)}</td>
+                    <td colSpan={2} className="px-4 py-3 text-right">
+                      Total Gold:{' '}
+                      {accumulation.unavailableCount === accumulation.rows.length
+                        ? 'Rate unavailable'
+                        : `${accumulation.totalGoldGm.toFixed(3)} gm`}
+                      {!accumulation.complete && accumulation.unavailableCount < accumulation.rows.length && (
+                        <span className="block text-xs font-normal text-ink-soft">
+                          Partial total — {accumulation.unavailableCount} month{accumulation.unavailableCount > 1 ? 's' : ''} without a rate
+                        </span>
+                      )}
+                    </td>
                   </tr>
                   <tr>
                     <td colSpan={4} className="px-4 py-3 text-center font-semibold text-success">80% Shop-Paid Benefit: ₹4,000</td>
@@ -134,6 +169,13 @@ export default async function SuvarnaSamruddhiPage() {
                 </tfoot>
               </table>
             </div>
+            <p className="mt-2 text-xs text-ink-soft">
+              Source: All India Bullion — India-wide historical reference (24K/999 daily rates, 22K derived at 91.6%), not
+              a Vadodara showroom rate.
+              {accumulation.hasPartialMonth && ' * Current month: average of trading days published so far.'}
+              {lastUpdated && ` Last updated: ${lastUpdated}.`}
+              {!accumulation.loaded && ' Rates could not be loaded right now; please check again later.'}
+            </p>
           </div>
 
           <SamruddhiCalculator liveRatePer10Gm={liveRatePer10Gm} />
