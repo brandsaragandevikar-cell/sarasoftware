@@ -10,7 +10,7 @@ import {
 import { Colors } from '../../theme/colors';
 import { Header } from '../../components/Header';
 import { useQuery } from '@tanstack/react-query';
-import { productsApi } from '../../services/productsApi';
+import { productsApi, rateUnitLabel } from '../../services/productsApi';
 import { useRouter } from 'expo-router';
 import { useFavouritesStore } from '../../store/useFavouritesStore';
 import {
@@ -215,7 +215,7 @@ export default function MenuScreen() {
                 <View key={rate.id} style={styles.rateItem}>
                   <Text style={styles.rateMetal}>{rate.metal}</Text>
                   <Text style={styles.ratePrice}>
-                    ₹{rate.ratePerGram.toLocaleString('en-IN')}/g
+                    ₹{rate.displayRate.toLocaleString('en-IN')}{rateUnitLabel(rate.displayUnit)}
                   </Text>
                 </View>
               ))}

@@ -53,6 +53,9 @@ export interface LiveMetalRate {
   metal: string;
   purity: string;
   ratePerGram: number;
-  change: number; // change from previous day
+  /** Rate as shown to customers: Gold & Platinum per 10 gm, Silver per kg, Diamond per carat. */
+  displayRate: number;
+  displayUnit: '10g' | 'kg' | 'ct';
+  change: number; // change since the previous rate, in displayUnit
   updatedAt: string;
 }

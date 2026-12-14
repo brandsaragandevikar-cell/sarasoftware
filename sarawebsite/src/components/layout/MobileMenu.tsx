@@ -90,7 +90,10 @@ export function MobileMenu({ nav, open, onClose }: { nav: NavData; open: boolean
             {l.name}
           </Link>
         ))}
-        <div className="p-5">
+        <div className="space-y-2.5 p-5">
+          <ButtonLink href="/schemes/suvarna-samruddhi#enroll" variant="outline" className="w-full" onClick={onClose}>
+            My Gold SIP (Login / Register)
+          </ButtonLink>
           <ButtonLink href="/book-appointment" className="w-full" onClick={onClose}>
             <CalendarCheck className="h-4 w-4" aria-hidden /> Book Appointment
           </ButtonLink>

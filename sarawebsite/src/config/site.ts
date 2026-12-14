@@ -280,4 +280,4 @@ export const appointmentPurposes = ['Bridal jewellery', 'Custom design', 'Repair
 export const appointmentTimes = ['11:00 AM', '12:00 PM', '1:00 PM', '3:00 PM', '4:00 PM', '5:00 PM', '6:00 PM', '7:00 PM'] as const;
 
 /** Shown in the top bar and the gold rate widget. */
-export const goldRateNote = 'Indicative rates per gram, excluding GST and making charges. Confirm at the showroom.';
+export const goldRateNote = 'Indicative rates (gold & platinum per 10 gm, silver per kg), excluding GST and making charges. Confirm at the showroom.';

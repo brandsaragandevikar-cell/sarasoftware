@@ -9,7 +9,7 @@ export const revalidate = 600;
 
 export const metadata = pageMetadata({
   title: `Gold Rate Today in ${site.city}`,
-  description: `Today’s 24K, 22K and 18K gold rate and silver rate per gram at ${site.name}, ${site.city}.`,
+  description: `Today’s 24K, 22K and 18K gold rate per 10 gram and silver rate per kg at ${site.name}, ${site.city}.`,
   path: '/gold-rate-today',
 });
 

@@ -82,6 +82,9 @@ export const getMetalRates = cache(async (): Promise<MetalRate[]> => {
         metal: titleCase(String(r.material)) ?? 'Gold',
         purity: String(r.purity ?? '').toUpperCase(),
         ratePerGram: Math.round(perGram * 100) / 100,
+        // Shown per 10 gm (Gold, Platinum) and per kg (Silver), like the showroom board
+        displayRate: material === 'SILVER' ? Math.round(perGram * 1000) : Math.round(perGram * 10),
+        displayUnit: (material === 'SILVER' ? 'kg' : '10g') as MetalRate['displayUnit'],
         updatedAt: str(r.effective_from) ?? str(r.created_at),
       };
     })

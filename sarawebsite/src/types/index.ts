@@ -76,6 +76,9 @@ export type MetalRate = {
   metal: string; // "Gold" | "Silver" | "Platinum" | ...
   purity: string;
   ratePerGram: number;
+  /** Rate as shown to customers: Gold & Platinum per 10 gm, Silver per kg. */
+  displayRate: number;
+  displayUnit: '10g' | 'kg';
   updatedAt?: string;
 };
 

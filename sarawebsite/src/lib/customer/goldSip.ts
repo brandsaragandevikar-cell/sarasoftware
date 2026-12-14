@@ -4,7 +4,7 @@
  * httpOnly cookie and forwards to the SARA backend.
  */
 
-export type Customer = { id: string; fullName?: string | null; phone: string; registrationCompleted?: boolean };
+export type Customer = { id: string; fullName?: string | null; phone: string; registrationCompleted?: boolean; hasPin?: boolean };
 
 export type Branch = { id: string; name: string; code?: string; city?: string };
 
@@ -43,8 +43,31 @@ export type Installment = {
   goldRatePer10Gm: number | null;
   goldWeightGm: number;
   receiptNumber: string | null;
+  paymentMode?: string | null;
+  cashierName?: string | null;
+  transactionRef?: string | null;
   dueDate?: string;
   displayStatus?: 'PAID' | 'DUE' | 'GRACE' | 'OVERDUE' | 'UPCOMING' | 'CANCELLED';
+};
+
+export type MaturityBenefit = {
+  installmentNumber: number;
+  percentage: number;
+  amount: number;
+  creditDate: string;
+  status: 'CREDITED' | 'EXPECTED' | 'FORFEITED';
+};
+
+export type PaymentAttempt = {
+  id: string;
+  installmentNumber: number;
+  amount: number;
+  paymentMode: string;
+  gatewayOrderId: string;
+  gatewayPaymentId: string | null;
+  status: 'PENDING' | 'FAILED' | 'SUCCESSFUL' | 'REFUNDED' | 'REVERSED';
+  failureReason: string | null;
+  createdAt: string;
 };
 
 export type Passbook = {
@@ -64,6 +87,8 @@ export type Passbook = {
   maturityDate: string | null;
   upcomingPayment: { installmentNumber: number; amount: number; dueDate: string; isDueNow: boolean; isLate?: boolean; opensAt?: string | null } | null;
   installments: Installment[];
+  maturityBenefit?: MaturityBenefit;
+  paymentAttempts?: PaymentAttempt[];
 };
 
 export type Statement = { scheme: SchemeSummary; passbook: Passbook };
@@ -82,11 +107,11 @@ export type RazorpayOrder = {
 };
 
 export class ApiError extends Error {
-  constructor(
-    message: string,
-    public status: number,
-  ) {
+  status: number;
+
+  constructor(message: string, status: number) {
     super(message);
+    this.status = status;
   }
 }
 
@@ -115,10 +140,41 @@ function unwrap<T>(payload: unknown): T {
   return (p && typeof p === 'object' && 'data' in p ? p.data : payload) as T;
 }
 
+const PAYMENT_MODE_LABELS: Record<string, string> = {
+  RAZORPAY: 'Online (Razorpay)',
+  UPI: 'UPI',
+  CARD: 'Card',
+  NET_BANKING: 'Net Banking',
+  BANK_TRANSFER: 'Bank Transfer',
+  CASH: 'Showroom Cash',
+  OTHER: 'Other',
+};
+
+/** Formats a backend PaymentMode enum into a readable label for the passbook table. */
+export function formatPaymentMode(mode?: string | null): string {
+  if (!mode) return '—';
+  const key = mode.trim().toUpperCase();
+  return PAYMENT_MODE_LABELS[key] ?? mode;
+}
+
+/** Validates a 10-digit Indian mobile number (6-9 start). */
+export function isValidMobile10(phone: string): boolean {
+  return /^[6-9]\d{9}$/.test(phone.trim());
+}
+
+/** Validates a 4-digit numeric MPIN. */
+export function isValidMpin(pin: string): boolean {
+  return /^\d{4}$/.test(pin.trim());
+}
+
 export const goldSipApi = {
-  sendOtp: (phone: string) => call<{ message?: string }>('auth/send-otp', 'POST', { phone }),
+  sendOtp: (phone: string) =>
+    call<{ message?: string; hasPin?: boolean; registrationCompleted?: boolean }>('auth/send-otp', 'POST', { phone }),
   verifyOtp: (phone: string, otp: string) =>
-    call<{ registrationCompleted: boolean; customer: Customer | null }>('auth/verify-otp', 'POST', { phone, otp }),
+    call<{ registrationCompleted: boolean; hasPin?: boolean; customer: Customer | null }>('auth/verify-otp', 'POST', { phone, otp }),
+  loginPin: (phone: string, pin: string) =>
+    call<{ registrationCompleted: boolean; hasPin?: boolean; customer: Customer | null }>('auth/login-pin', 'POST', { phone, pin }),
+  setPin: (pin: string) => call<{ message?: string; hasPin?: boolean; customer: Customer | null }>('auth/set-pin', 'POST', { pin }),
   logout: () => call('auth/logout', 'POST'),
   me: async () => unwrap<Customer>(await call('auth/me')),
   register: (fullName: string, email?: string) => call('auth/register', 'POST', { full_name: fullName, ...(email ? { email } : {}) }),

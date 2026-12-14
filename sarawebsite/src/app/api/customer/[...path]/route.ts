@@ -112,9 +112,15 @@ function phoneDigits(value: unknown): string {
   return digits.length > 10 ? digits.slice(-10) : digits;
 }
 
+const IP_RULE_MAP = {
+  otp: 'otpIp',
+  otpVerify: 'otpVerifyIp',
+  pinLogin: 'pinLoginIp',
+} as const;
+
 /** Per phone number: the rule's own limit. Per IP (shared showroom / office Wi-Fi): a looser limit. */
-async function otpLimit(rule: 'otp' | 'otpVerify', ip: string, phone: string) {
-  const byIp = await rateLimit(rule === 'otp' ? 'otpIp' : 'otpVerifyIp', ip);
+async function phoneAuthLimit(rule: keyof typeof IP_RULE_MAP, ip: string, phone: string) {
+  const byIp = await rateLimit(IP_RULE_MAP[rule], ip);
   return byIp.success ? rateLimit(rule, phone) : byIp;
 }
 
@@ -132,24 +138,78 @@ async function handleAuth(req: NextRequest, action: string) {
   if (!/^[6-9]\d{9}$/.test(phone)) return json({ message: 'Please enter a valid 10-digit Indian mobile number.' }, 400);
 
   if (action === 'send-otp') {
-    const limit = await otpLimit('otp', ip, phone);
+    const limit = await phoneAuthLimit('otp', ip, phone);
     if (!limit.success) return json({ message: `Too many OTP requests. Please try again in ${Math.ceil(limit.retryAfterSeconds / 60)} min.` }, 429);
     const { status, data } = await callBackend('/customer/auth/send-otp', { method: 'POST', body: { phone: `+91${phone}` } });
-    return json({ success: status < 400, message: data.message }, status);
+    return json(
+      {
+        success: status < 400,
+        message: data.message,
+        hasPin: Boolean(data.hasPin),
+        registrationCompleted: Boolean(data.registrationCompleted),
+      },
+      status,
+    );
+  }
+
+  if (action === 'login-pin') {
+    const pin = String(body.pin ?? '').trim();
+    if (!/^\d{4}$/.test(pin)) return json({ message: 'Please enter your 4-digit numeric MPIN.' }, 400);
+    const limit = await phoneAuthLimit('pinLogin', ip, phone);
+    if (!limit.success) return json({ message: `Too many MPIN attempts. Please try again in ${Math.ceil(limit.retryAfterSeconds / 60)} min.` }, 429);
+
+    const { status, data } = await callBackend('/customer/auth/login-pin', { method: 'POST', body: { phone: `+91${phone}`, pin } });
+    const token = typeof data.access_token === 'string' ? data.access_token : '';
+    if (status >= 400 || !token) return json({ message: data.message || 'MPIN login failed.' }, status >= 400 ? status : 401);
+
+    const customer = (data.customer ?? null) as { registrationCompleted?: boolean } | null;
+    const registrationCompleted = Boolean(data.registrationCompleted ?? customer?.registrationCompleted);
+    const res = json({ success: true, registrationCompleted, hasPin: true, customer });
+    setTokenCookie(res, token);
+    return res;
   }
 
   // verify-otp
-  const otp = String(body.otp ?? '');
+  const otp = String(body.otp ?? '').trim();
   if (!/^\d{6}$/.test(otp)) return json({ message: 'Please enter the 6-digit OTP.' }, 400);
-  const limit = await otpLimit('otpVerify', ip, phone);
+  const limit = await phoneAuthLimit('otpVerify', ip, phone);
   if (!limit.success) return json({ message: `Too many attempts. Please try again in ${Math.ceil(limit.retryAfterSeconds / 60)} min.` }, 429);
 
   const { status, data } = await callBackend('/customer/auth/verify-otp', { method: 'POST', body: { phone: `+91${phone}`, otp } });
   const token = typeof data.access_token === 'string' ? data.access_token : '';
   if (status >= 400 || !token) return json({ message: data.message || 'OTP verification failed.' }, status >= 400 ? status : 401);
 
-  const res = json({ success: true, registrationCompleted: Boolean(data.registrationCompleted), customer: data.customer ?? null });
+  const res = json({
+    success: true,
+    registrationCompleted: Boolean(data.registrationCompleted),
+    hasPin: Boolean(data.hasPin),
+    customer: data.customer ?? null,
+  });
   setTokenCookie(res, token);
+  return res;
+}
+
+async function handleSetPin(req: NextRequest) {
+  const limit = await rateLimitAll('api', [`ip:${clientIp(req.headers)}`]);
+  if (!limit.success) return json({ message: 'Too many requests. Please slow down.' }, 429);
+
+  const token = req.cookies.get(COOKIE)?.value;
+  if (!token) return json({ message: 'Please log in with your mobile number.' }, 401);
+
+  const body = await readBody(req);
+  const pin = String(body.pin ?? '').trim();
+  if (!/^\d{4}$/.test(pin)) return json({ message: 'MPIN must be exactly 4 digits.' }, 400);
+
+  const { status, data } = await callBackend('/customer/auth/set-pin', { method: 'POST', token, body: { pin } });
+  if (status >= 400) {
+    const res = json({ message: data.message || 'Could not save MPIN.' }, status);
+    if (status === 401) clearTokenCookie(res);
+    return res;
+  }
+
+  const nextToken = typeof data.access_token === 'string' ? data.access_token : '';
+  const res = json({ success: true, message: data.message, hasPin: true, customer: data.customer ?? null }, status);
+  if (nextToken) setTokenCookie(res, nextToken);
   return res;
 }
 
@@ -158,7 +218,8 @@ async function handle(req: NextRequest, segments: string[], method: 'GET' | 'POS
 
   if (method === 'POST' && !isSameOrigin(req)) return json({ message: 'Request blocked.' }, 403);
 
-  if (method === 'POST' && /^auth\/(send-otp|verify-otp|logout)$/.test(path)) return handleAuth(req, path.split('/')[1]);
+  if (method === 'POST' && /^auth\/(send-otp|verify-otp|login-pin|logout)$/.test(path)) return handleAuth(req, path.split('/')[1]);
+  if (method === 'POST' && path === 'auth/set-pin') return handleSetPin(req);
 
   const limit = await rateLimitAll('api', [`ip:${clientIp(req.headers)}`]);
   if (!limit.success) return json({ message: 'Too many requests. Please slow down.' }, 429);

@@ -1,7 +1,7 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
-import { CheckCircle2, Download, Loader2, Lock, LogOut, Plus, ShieldCheck, Smartphone, XCircle } from 'lucide-react';
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
+import { CheckCircle2, KeyRound, Loader2, Lock, LogOut, Plus, ShieldCheck, XCircle } from 'lucide-react';
 import { cn } from '@/lib/utils/cn';
 import { buttonClasses } from '@/components/ui';
 import { formatINR } from '@/config/schemes';
@@ -16,24 +16,14 @@ import {
   type SchemeSummary,
   type Statement,
 } from '@/lib/customer/goldSip';
+import { AuthTabsPanel, RegisterPanel, SetMpinCard } from './SamruddhiAuthPanel';
+import { Passbook } from './SamruddhiPassbook';
+import { errorText, inputCls, Row } from './SamruddhiShared';
 
 type Stage = 'loading' | 'guest' | 'needsName' | 'ready';
 type Notice = { tone: 'success' | 'error' | 'info'; text: string } | null;
 
-const inputCls =
-  'h-11 w-full rounded-md border border-line bg-surface px-3 text-ink outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 disabled:opacity-60';
-
-function errorText(err: unknown): string {
-  return err instanceof Error ? err.message : 'Something went wrong. Please try again.';
-}
-
-function formatDate(iso?: string | null): string {
-  if (!iso) return '—';
-  const d = new Date(iso);
-  return Number.isNaN(d.getTime()) ? '—' : d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Kolkata' });
-}
-
-/** Online enrollment, payment and "My Gold SIP" passbook for Sara Suvarna Samruddhi. */
+/** Online enrollment, Login/Register (OTP + MPIN), payment and "My Gold SIP" passbook for Sara Suvarna Samruddhi. */
 export function SamruddhiEnrollment() {
   const [stage, setStage] = useState<Stage>('loading');
   const [customer, setCustomer] = useState<Customer | null>(null);
@@ -41,6 +31,7 @@ export function SamruddhiEnrollment() {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [statement, setStatement] = useState<Statement | null>(null);
   const [showForm, setShowForm] = useState(false);
+  const [showPinSetup, setShowPinSetup] = useState(false);
   const [notice, setNotice] = useState<Notice>(null);
   const [sandboxOrder, setSandboxOrder] = useState<{ order: RazorpayOrder; schemeId: string } | null>(null);
   const [paying, setPaying] = useState(false);
@@ -55,9 +46,10 @@ export function SamruddhiEnrollment() {
   }, []);
 
   const afterLogin = useCallback(
-    async (registrationCompleted: boolean) => {
+    async (registrationCompleted: boolean, options?: { note?: string; hasPin?: boolean }) => {
       const me = await goldSipApi.me();
-      setCustomer(me);
+      setCustomer({ ...me, ...(options?.hasPin !== undefined ? { hasPin: options.hasPin } : {}) });
+      if (options?.note) setNotice({ tone: 'info', text: options.note });
       if (!registrationCompleted && !me.registrationCompleted) {
         setStage('needsName');
         return;
@@ -71,7 +63,7 @@ export function SamruddhiEnrollment() {
   useEffect(() => {
     goldSipApi
       .me()
-      .then((me) => afterLogin(Boolean(me.registrationCompleted)))
+      .then((me) => afterLogin(Boolean(me.registrationCompleted), { hasPin: me.hasPin }))
       .catch(() => setStage('guest'));
   }, [afterLogin]);
 
@@ -79,6 +71,7 @@ export function SamruddhiEnrollment() {
     if (err instanceof ApiError && err.status === 401) {
       setStage('guest');
       setCustomer(null);
+      setShowPinSetup(false);
       setNotice({ tone: 'info', text: 'Your session has ended. Please log in again.' });
       return;
     }
@@ -101,6 +94,7 @@ export function SamruddhiEnrollment() {
     setSchemes([]);
     setStatement(null);
     setSelectedId(null);
+    setShowPinSetup(false);
     setNotice(null);
     setStage('guest');
   };
@@ -182,11 +176,21 @@ export function SamruddhiEnrollment() {
           <h2 className="mt-1 text-xl sm:text-2xl">{stage === 'ready' && schemes.length > 0 ? 'My Gold SIP' : 'Start Your Gold SIP Online'}</h2>
         </div>
         {customer && stage !== 'guest' && (
-          <div className="flex items-center gap-3 text-sm text-ink-soft">
+          <div className="flex flex-wrap items-center gap-3 text-sm text-ink-soft">
             <span>
               {customer.fullName && customer.fullName !== 'SARA Royal Patron' ? `${customer.fullName} · ` : ''}
               {customer.phone}
             </span>
+            {stage === 'ready' && (
+              <button
+                type="button"
+                onClick={() => setShowPinSetup((v) => !v)}
+                className="inline-flex items-center gap-1 text-primary hover:underline"
+              >
+                <KeyRound className="h-3.5 w-3.5" aria-hidden />
+                {customer.hasPin ? 'Change MPIN' : 'Set MPIN'}
+              </button>
+            )}
             <button type="button" onClick={logout} className="inline-flex items-center gap-1 text-primary hover:underline">
               <LogOut className="h-4 w-4" aria-hidden /> Log out
             </button>
@@ -209,17 +213,31 @@ export function SamruddhiEnrollment() {
         </p>
       )}
 
+      {showPinSetup && customer && stage === 'ready' && (
+        <div className="mt-5 max-w-lg">
+          <SetMpinCard
+            hasPin={customer.hasPin}
+            onSaved={() => {
+              setCustomer({ ...customer, hasPin: true });
+              setShowPinSetup(false);
+              setNotice({ tone: 'success', text: '4-digit MPIN saved. You can now use it to log in on both the website and SARA mobile app.' });
+            }}
+            onCancel={() => setShowPinSetup(false)}
+          />
+        </div>
+      )}
+
       <div className="mt-6">
         {stage === 'loading' && (
           <p className="flex items-center gap-2 text-sm text-ink-muted">
             <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> Loading…
           </p>
         )}
-        {stage === 'guest' && <LoginPanel onLoggedIn={(reg) => afterLogin(reg).catch(handleError)} />}
+        {stage === 'guest' && <AuthTabsPanel onLoggedIn={(reg, opts) => afterLogin(reg, opts).catch(handleError)} />}
         {stage === 'needsName' && (
           <RegisterPanel
             onDone={() =>
-              afterLogin(true)
+              afterLogin(true, { note: 'Registration complete! Start your Gold SIP below.' })
                 .then(() => setStage('ready'))
                 .catch(handleError)
             }
@@ -253,7 +271,12 @@ export function SamruddhiEnrollment() {
             )}
 
             {showForm ? (
-              <EnrollForm hasExisting={schemes.length > 0} onClose={schemes.length > 0 ? () => setShowForm(false) : undefined} onEnrolled={(s) => enrolled(s).catch(handleError)} onError={handleError} />
+              <EnrollForm
+                hasExisting={schemes.length > 0}
+                onClose={schemes.length > 0 ? () => setShowForm(false) : undefined}
+                onEnrolled={(s) => enrolled(s).catch(handleError)}
+                onError={handleError}
+              />
             ) : (
               statement && <Passbook statement={statement} paying={paying} onPay={pay} onError={handleError} />
             )}
@@ -263,153 +286,6 @@ export function SamruddhiEnrollment() {
 
       {sandboxOrder && <SandboxDialog order={sandboxOrder.order} busy={paying} onConfirm={() => confirmSandbox(true)} onFail={() => confirmSandbox(false)} />}
     </div>
-  );
-}
-
-/* ---------- Login: mobile number + OTP ---------- */
-
-function LoginPanel({ onLoggedIn }: { onLoggedIn: (registrationCompleted: boolean) => Promise<void> | void }) {
-  const [phone, setPhone] = useState('');
-  const [otp, setOtp] = useState('');
-  const [otpSent, setOtpSent] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
-  const [info, setInfo] = useState('');
-
-  const send = async (e?: FormEvent) => {
-    e?.preventDefault();
-    setError('');
-    setBusy(true);
-    try {
-      const res = await goldSipApi.sendOtp(phone);
-      setOtpSent(true);
-      setInfo(res.message || `OTP sent to +91 ${phone}.`);
-    } catch (err) {
-      setError(errorText(err));
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const verify = async (e: FormEvent) => {
-    e.preventDefault();
-    setError('');
-    setBusy(true);
-    try {
-      const res = await goldSipApi.verifyOtp(phone, otp);
-      await onLoggedIn(res.registrationCompleted);
-    } catch (err) {
-      setError(errorText(err));
-      setBusy(false);
-    }
-  };
-
-  return (
-    <div className="max-w-md">
-      <p className="flex items-start gap-2 text-sm text-ink-soft">
-        <Smartphone className="mt-0.5 h-4 w-4 shrink-0 text-primary" aria-hidden />
-        Log in with your mobile number to enroll, pay installments online and see your Gold SIP passbook. Use the same number as in the SARA app.
-      </p>
-      {!otpSent ? (
-        <form onSubmit={send} className="mt-5 space-y-3">
-          <label className="block">
-            <span className="text-sm font-medium">Mobile number</span>
-            <span className="mt-1.5 flex">
-              <span className="inline-flex items-center rounded-l-md border border-r-0 border-line bg-tint px-3 text-sm text-ink-soft">+91</span>
-              <input
-                inputMode="numeric"
-                autoComplete="tel-national"
-                maxLength={10}
-                value={phone}
-                onChange={(e) => setPhone(e.target.value.replace(/\D/g, '').slice(0, 10))}
-                placeholder="10-digit mobile number"
-                className={cn(inputCls, 'rounded-l-none')}
-                required
-              />
-            </span>
-          </label>
-          <button type="submit" disabled={busy || phone.length !== 10} className={buttonClasses('primary')}>
-            {busy && <Loader2 className="h-4 w-4 animate-spin" aria-hidden />} Send OTP
-          </button>
-        </form>
-      ) : (
-        <form onSubmit={verify} className="mt-5 space-y-3">
-          {info && <p className="text-sm text-ink-soft">{info}</p>}
-          <label className="block">
-            <span className="text-sm font-medium">6-digit OTP</span>
-            <input
-              inputMode="numeric"
-              autoComplete="one-time-code"
-              maxLength={6}
-              value={otp}
-              onChange={(e) => setOtp(e.target.value.replace(/\D/g, '').slice(0, 6))}
-              className={cn(inputCls, 'mt-1.5 tracking-[0.4em]')}
-              required
-              autoFocus
-            />
-          </label>
-          <div className="flex flex-wrap items-center gap-4">
-            <button type="submit" disabled={busy || otp.length !== 6} className={buttonClasses('primary')}>
-              {busy && <Loader2 className="h-4 w-4 animate-spin" aria-hidden />} Verify & Continue
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setOtpSent(false);
-                setOtp('');
-              }}
-              className="text-sm text-primary hover:underline"
-            >
-              Change number
-            </button>
-            <button type="button" disabled={busy} onClick={() => send()} className="text-sm text-primary hover:underline disabled:opacity-50">
-              Resend OTP
-            </button>
-          </div>
-        </form>
-      )}
-      {error && <p className="mt-3 text-sm text-error">{error}</p>}
-    </div>
-  );
-}
-
-/* ---------- First-time customers: name ---------- */
-
-function RegisterPanel({ onDone }: { onDone: () => void }) {
-  const [name, setName] = useState('');
-  const [email, setEmail] = useState('');
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
-
-  const submit = async (e: FormEvent) => {
-    e.preventDefault();
-    setBusy(true);
-    setError('');
-    try {
-      await goldSipApi.register(name.trim(), email.trim() || undefined);
-      onDone();
-    } catch (err) {
-      setError(errorText(err));
-      setBusy(false);
-    }
-  };
-
-  return (
-    <form onSubmit={submit} className="max-w-md space-y-3">
-      <p className="text-sm text-ink-soft">Welcome to SARA! Please tell us your name to complete registration.</p>
-      <label className="block">
-        <span className="text-sm font-medium">Full name</span>
-        <input value={name} onChange={(e) => setName(e.target.value)} minLength={2} required className={cn(inputCls, 'mt-1.5')} autoComplete="name" />
-      </label>
-      <label className="block">
-        <span className="text-sm font-medium">Email (optional)</span>
-        <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} className={cn(inputCls, 'mt-1.5')} autoComplete="email" />
-      </label>
-      <button type="submit" disabled={busy || name.trim().length < 2} className={buttonClasses('primary')}>
-        {busy && <Loader2 className="h-4 w-4 animate-spin" aria-hidden />} Continue
-      </button>
-      {error && <p className="text-sm text-error">{error}</p>}
-    </form>
   );
 }
 
@@ -548,178 +424,6 @@ function EnrollForm({
         {busy && <Loader2 className="h-4 w-4 animate-spin" aria-hidden />} Enroll & Pay 1st Installment ({formatINR(amount)})
       </button>
     </form>
-  );
-}
-
-/* ---------- Passbook for one Gold SIP ---------- */
-
-const statusStyles: Record<string, string> = {
-  PAID: 'bg-success/10 text-success',
-  DUE: 'bg-primary/10 text-primary',
-  GRACE: 'bg-warning/15 text-warning',
-  OVERDUE: 'bg-error/10 text-error',
-  UPCOMING: 'bg-muted text-ink-muted',
-  CANCELLED: 'bg-muted text-ink-muted',
-  PENDING: 'bg-muted text-ink-muted',
-};
-
-function Passbook({
-  statement,
-  paying,
-  onPay,
-  onError,
-}: {
-  statement: Statement;
-  paying: boolean;
-  onPay: (schemeId: string, installment: number) => void;
-  onError: (err: unknown) => void;
-}) {
-  const { scheme, passbook } = statement;
-  const upcoming = passbook.upcomingPayment;
-  const [downloading, setDownloading] = useState('');
-
-  const openLink = async (key: string, get: () => Promise<{ url: string }>) => {
-    setDownloading(key);
-    try {
-      const { url } = await get();
-      window.open(url, '_blank', 'noopener');
-    } catch (err) {
-      onError(err);
-    } finally {
-      setDownloading('');
-    }
-  };
-
-  const metrics: [string, string][] = [
-    ['Monthly Installment', formatINR(scheme.monthlyInstallment)],
-    ['Installments Paid', `${passbook.installmentsPaid} / ${passbook.totalInstallments}`],
-    ['Total Paid', formatINR(passbook.totalAmountPaid)],
-    ['22K Gold Accumulated', `${passbook.totalGoldAccumulatedGm.toFixed(3)} gm`],
-  ];
-
-  return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-center gap-3 text-sm">
-        <span className="font-semibold text-primary">{scheme.schemeNumber}</span>
-        <span className="rounded-full bg-tint px-3 py-1 text-xs font-medium">{scheme.status.replace(/_/g, ' ')}</span>
-        {scheme.branch?.name && <span className="text-ink-muted">{scheme.branch.name}</span>}
-      </div>
-
-      <dl className="grid grid-cols-2 gap-3 md:grid-cols-4">
-        {metrics.map(([label, value]) => (
-          <div key={label} className="rounded-lg border border-line bg-tint/50 p-4">
-            <dt className="text-xs text-ink-muted">{label}</dt>
-            <dd className="mt-1 font-semibold text-ink">{value}</dd>
-          </div>
-        ))}
-      </dl>
-
-      <div className="h-2 overflow-hidden rounded-full bg-muted" aria-label={`${passbook.progressPercent}% complete`}>
-        <div className="h-full bg-gold-gradient" style={{ width: `${Math.min(100, passbook.progressPercent)}%` }} />
-      </div>
-
-      {passbook.isCancelled ? (
-        <p className="rounded-md bg-muted p-4 text-sm text-ink-soft">This Gold SIP has been cancelled.</p>
-      ) : upcoming ? (
-        <div className="flex flex-wrap items-center justify-between gap-4 rounded-lg border border-primary/30 bg-primary/5 p-5">
-          <div>
-            <p className="text-sm font-semibold text-primary">
-              Installment {upcoming.installmentNumber} · {formatINR(upcoming.amount)}
-            </p>
-            <p className="mt-1 text-xs text-ink-soft">
-              {upcoming.opensAt && !upcoming.isDueNow ? `Opens on ${formatDate(upcoming.opensAt)}` : `Due by ${formatDate(upcoming.dueDate)}`}
-              {upcoming.isLate ? ' · Late, you can still pay now' : ''}
-            </p>
-          </div>
-          <button type="button" disabled={paying} onClick={() => onPay(scheme.id, upcoming.installmentNumber)} className={buttonClasses('primary')}>
-            {paying && <Loader2 className="h-4 w-4 animate-spin" aria-hidden />} Pay {formatINR(upcoming.amount)} Now
-          </button>
-        </div>
-      ) : passbook.isCompleted ? (
-        <p className="flex items-center gap-2 rounded-md bg-success/10 p-4 text-sm text-success">
-          <CheckCircle2 className="h-4 w-4" aria-hidden /> All {passbook.totalInstallments} installments completed. Maturity date:{' '}
-          {formatDate(passbook.maturityDate)}.
-        </p>
-      ) : null}
-
-      <div className="rounded-lg border border-gold/40 p-5">
-        <h3 className="font-body text-sm font-semibold uppercase tracking-wide text-primary">Gold Accumulation & Benefits</h3>
-        <dl className="mt-3 divide-y divide-line text-sm">
-          <Row label="Current 22K Gold Rate (per 10 gm)" value={formatINR(passbook.currentGoldRatePer10Gm)} />
-          <Row label="Current Value of Accumulated Gold" value={formatINR(passbook.currentGoldMarketValueINR)} />
-          <Row label="80% Showroom-Paid Benefit" value={formatINR(passbook.additionalMaturityBenefit80PctINR)} highlight />
-          <Row label="Total Estimated Scheme Value" value={formatINR(passbook.totalEstimatedMaturityValueINR)} strong />
-        </dl>
-      </div>
-
-      <div>
-        <h3 className="font-body text-sm font-semibold uppercase tracking-wide text-primary">Installment Schedule</h3>
-        <div className="mt-3 overflow-x-auto rounded-lg border border-line">
-          <table className="w-full min-w-[560px] text-sm">
-            <thead className="bg-tint text-left text-xs text-ink-muted">
-              <tr>
-                <th scope="col" className="px-3 py-2 font-medium">#</th>
-                <th scope="col" className="px-3 py-2 font-medium">Status</th>
-                <th scope="col" className="px-3 py-2 font-medium">Due / Paid</th>
-                <th scope="col" className="px-3 py-2 font-medium">Amount</th>
-                <th scope="col" className="px-3 py-2 font-medium">22K Gold</th>
-                <th scope="col" className="px-3 py-2 font-medium">Receipt</th>
-              </tr>
-            </thead>
-            <tbody>
-              {passbook.installments.map((i) => {
-                const status = i.displayStatus ?? i.status;
-                return (
-                  <tr key={i.installmentNumber} className="border-t border-line">
-                    <td className="px-3 py-2 font-semibold">{i.installmentNumber}</td>
-                    <td className="px-3 py-2">
-                      <span className={cn('rounded-full px-2 py-0.5 text-xs font-medium', statusStyles[status] ?? statusStyles.PENDING)}>{status}</span>
-                    </td>
-                    <td className="px-3 py-2">{formatDate(i.paidAt ?? i.dueDate)}</td>
-                    <td className="px-3 py-2">{formatINR(i.amount)}</td>
-                    <td className="px-3 py-2">{i.goldWeightGm > 0 ? `${i.goldWeightGm.toFixed(3)} gm` : '—'}</td>
-                    <td className="px-3 py-2">
-                      {i.receiptNumber ? (
-                        <button
-                          type="button"
-                          disabled={downloading === i.receiptNumber}
-                          onClick={() => openLink(i.receiptNumber!, () => goldSipApi.receiptPdfLink(scheme.id, i.receiptNumber!))}
-                          className="text-primary hover:underline disabled:opacity-50"
-                        >
-                          PDF
-                        </button>
-                      ) : (
-                        '—'
-                      )}
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
-      </div>
-
-      <button
-        type="button"
-        disabled={downloading === 'statement'}
-        onClick={() => openLink('statement', () => goldSipApi.statementPdfLink(scheme.id))}
-        className={buttonClasses('outline')}
-      >
-        {downloading === 'statement' ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <Download className="h-4 w-4" aria-hidden />}
-        Download Complete Statement (PDF)
-      </button>
-      <p className="text-xs text-ink-muted">To change the amount before the 1st payment or to discontinue a Gold SIP, please use the SARA app or call us.</p>
-    </div>
-  );
-}
-
-function Row({ label, value, highlight, strong }: { label: string; value: ReactNode; highlight?: boolean; strong?: boolean }) {
-  return (
-    <div className="flex justify-between gap-4 py-2">
-      <dt className={cn(highlight ? 'text-success' : 'text-ink-soft', strong && 'font-semibold text-primary')}>{label}</dt>
-      <dd className={cn('text-right font-semibold', highlight ? 'text-success' : strong ? 'text-primary' : 'text-ink')}>{value}</dd>
-    </div>
   );
 }
 

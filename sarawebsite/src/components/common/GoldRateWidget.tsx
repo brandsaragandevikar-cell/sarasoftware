@@ -24,12 +24,12 @@ export function GoldRateWidget({ rates, compact, className }: { rates: MetalRate
         <p className="mt-4 text-sm text-ink-soft">Today’s rates will be shown here shortly. Call or WhatsApp us for the latest rate.</p>
       ) : (
         <table className="mt-4 w-full text-sm">
-          <caption className="sr-only">Metal rates per gram</caption>
+          <caption className="sr-only">Metal rates: gold and platinum per 10 grams, silver per kg</caption>
           <thead>
             <tr className="border-b border-line text-left text-xs uppercase tracking-wide text-ink-muted">
               <th scope="col" className="py-2 font-medium">Metal</th>
               <th scope="col" className="py-2 font-medium">Purity</th>
-              <th scope="col" className="py-2 text-right font-medium">Per gram</th>
+              <th scope="col" className="py-2 text-right font-medium">Rate</th>
             </tr>
           </thead>
           <tbody>
@@ -37,7 +37,9 @@ export function GoldRateWidget({ rates, compact, className }: { rates: MetalRate
               <tr key={`${r.metal}-${r.purity}`} className="border-b border-line last:border-0">
                 <td className="py-2.5 text-ink">{r.metal}</td>
                 <td className="py-2.5 text-ink-soft">{r.purity}</td>
-                <td className="py-2.5 text-right font-medium text-ink">{formatRupees(r.ratePerGram)}</td>
+                <td className="py-2.5 text-right font-medium text-ink">{formatRupees(r.displayRate)}
+                  <span className="ml-1 text-xs font-normal text-ink-muted">/{r.displayUnit === 'kg' ? 'kg' : '10 gm'}</span>
+                </td>
               </tr>
             ))}
           </tbody>

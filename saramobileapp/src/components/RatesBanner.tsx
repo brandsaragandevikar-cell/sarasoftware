@@ -8,6 +8,7 @@ import {
 } from 'react-native';
 import { ChevronUp, ChevronDown, Sparkles } from 'lucide-react-native';
 import { LiveMetalRate } from '../types';
+import { rateUnitLabel } from '../services/productsApi';
 
 const AUTO_SLIDE_INTERVAL = 3500;
 
@@ -145,8 +146,8 @@ export const RatesBanner: React.FC<RatesBannerProps> = ({ rates }) => {
 
                       <View style={styles.rateBody}>
                         <Text style={styles.rateValue} numberOfLines={1}>
-                          ₹{rate.ratePerGram.toLocaleString('en-IN')}
-                          <Text style={styles.rateUnit}> /g</Text>
+                          ₹{rate.displayRate.toLocaleString('en-IN')}
+                          <Text style={styles.rateUnit}> {rateUnitLabel(rate.displayUnit)}</Text>
                         </Text>
 
                         <View style={styles.trendRow}>
@@ -169,7 +170,7 @@ export const RatesBanner: React.FC<RatesBannerProps> = ({ rates }) => {
                               { color: isUp ? '#22C55E' : '#EF4444' },
                             ]}
                           >
-                            {isUp ? `+${rate.change}` : `-${Math.abs(rate.change)}`}
+                            {isUp ? `+${rate.change.toLocaleString('en-IN')}` : `-${Math.abs(rate.change).toLocaleString('en-IN')}`}
                           </Text>
                         </View>
                       </View>

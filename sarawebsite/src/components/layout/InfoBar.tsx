@@ -1,6 +1,7 @@
 import Link from 'next/link';
 
 const links = [
+  { name: 'My Gold SIP', href: '/schemes/suvarna-samruddhi#enroll' },
   { name: 'About Us', href: '/about' },
   { name: 'Blog', href: '/blog' },
   { name: 'Contact Us', href: '/contact' },
@@ -17,7 +18,7 @@ export function InfoBar({ goldRate22k }: { goldRate22k?: number }) {
       <div className="container-site flex min-h-[calc(2.25rem-1px)] items-center justify-between gap-4 py-1.5 text-xs sm:text-sm">
         {goldRate22k ? (
           <Link href="/gold-rate-today" className="whitespace-nowrap font-medium hover:text-primary">
-            Gold 22K: <span className="text-primary">₹{goldRate22k.toLocaleString('en-IN')}/g</span>
+            Gold 22K: <span className="text-primary">₹{goldRate22k.toLocaleString('en-IN')}/10 gm</span>
           </Link>
         ) : (
           <span />

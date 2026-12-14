@@ -32,7 +32,7 @@ import {
   Coins,
 } from 'lucide-react-native';
 import { Colors } from '../theme/colors';
-import { productsApi } from '../services/productsApi';
+import { productsApi, rateUnitLabel } from '../services/productsApi';
 import { useFavouritesStore } from '../store/useFavouritesStore';
 
 interface MenuDrawerProps {
@@ -404,7 +404,7 @@ export const MenuDrawer: React.FC<MenuDrawerProps> = ({ visible, onClose }) => {
                     <View key={rate.id} style={styles.rateCard}>
                       <Text style={styles.rateMetal}>{rate.metal}</Text>
                       <Text style={styles.ratePrice}>
-                        ₹{rate.ratePerGram.toLocaleString('en-IN')}/g
+                        ₹{rate.displayRate.toLocaleString('en-IN')}{rateUnitLabel(rate.displayUnit)}
                       </Text>
                     </View>
                   ))}

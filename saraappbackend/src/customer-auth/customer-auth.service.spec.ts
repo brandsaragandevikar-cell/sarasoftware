@@ -96,6 +96,8 @@ describe('CustomerAuthService', () => {
 
     const ok = await service.loginPin({ phone: '9898045120', pin: '4321' });
     expect(ok.success).toBe(true);
+    expect(ok.hasPin).toBe(true);
+    expect(ok.customer.hasPin).toBe(true);
     expect(ok.access_token).toBe('mock-jwt-token');
 
     await expect(

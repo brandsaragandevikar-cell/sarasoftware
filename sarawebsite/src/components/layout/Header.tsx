@@ -4,7 +4,7 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useState } from 'react';
-import { Heart, Menu, Search } from 'lucide-react';
+import { Coins, Heart, Menu, Search } from 'lucide-react';
 import { site } from '@/config/site';
 import { cn } from '@/lib/utils/cn';
 import { MegaMenu } from './MegaMenu';
@@ -63,6 +63,13 @@ export function Header({ nav }: { nav: NavData }) {
         <MegaMenu nav={nav} />
 
         <div className="flex items-center gap-1 sm:gap-2">
+          <Link
+            href="/schemes/suvarna-samruddhi#enroll"
+            className="inline-flex items-center gap-1.5 rounded-full border border-primary/25 bg-tint px-3 py-1.5 text-xs font-medium text-primary transition-colors hover:bg-primary hover:text-on-primary sm:px-3.5 sm:text-sm"
+          >
+            <Coins className="h-4 w-4 shrink-0" aria-hidden />
+            <span>My Gold SIP</span>
+          </Link>
           <button
             type="button"
             onClick={() => setSearchOpen((v) => !v)}

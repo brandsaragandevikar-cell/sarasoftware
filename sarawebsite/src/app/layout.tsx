@@ -100,7 +100,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         </a>
         <Providers settings={settings}>
           <TopBar messages={content.announcements} />
-          <InfoBar goldRate22k={rates.find((r) => r.metal === 'Gold' && r.purity.startsWith('22'))?.ratePerGram} />
+          <InfoBar goldRate22k={rates.find((r) => r.metal === 'Gold' && r.purity.startsWith('22'))?.displayRate} />
           <Header nav={nav} />
           <main id="main" className="flex-1">
             {children}

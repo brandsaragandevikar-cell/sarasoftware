@@ -51,6 +51,7 @@ export class CustomerAuthService {
       hasGst: Boolean(customer.has_gst),
       gstNumber: customer.gst_number ?? null,
       registrationCompleted: Boolean(customer.registration_completed),
+      hasPin: Boolean(customer.pin_hash),
       role: Role.CUSTOMER,
       membershipTier: customer.membership_tier,
       registrationSource: customer.registration_source,
@@ -265,6 +266,8 @@ export class CustomerAuthService {
     return {
       success: true,
       message: '4-digit MPIN set successfully',
+      hasPin: true,
+      registrationCompleted: Boolean(updated.registration_completed),
       access_token,
       customer: this.formatCustomerPayload(updated),
     };
@@ -302,6 +305,8 @@ export class CustomerAuthService {
     return {
       success: true,
       message: 'Login successful',
+      hasPin: true,
+      registrationCompleted: Boolean(customer.registration_completed),
       access_token,
       customer: this.formatCustomerPayload(customer),
     };

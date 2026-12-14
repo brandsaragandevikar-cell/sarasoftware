@@ -48,9 +48,14 @@ export default async function SuvarnaSamruddhiPage() {
             Sara Suvarna <span className="text-gold-light">Samruddhi</span> — Gold SIP
           </p>
           <p className="mx-auto mt-3 max-w-2xl text-sm text-on-dark-muted sm:text-base">{samruddhi.subtitle}</p>
-          <a href="#calculator" className="mt-6 inline-flex h-11 items-center rounded-full bg-gold-gradient px-6 text-sm font-medium text-ink">
-            Calculate Golden Benefits →
-          </a>
+          <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
+            <a href="#enroll" className="inline-flex h-11 items-center rounded-full bg-gold-gradient px-6 text-sm font-medium text-ink transition-transform hover:scale-[1.02]">
+              Gold SIP Online →
+            </a>
+            <a href="#calculator" className="inline-flex h-11 items-center rounded-full border border-on-primary/40 px-6 text-sm font-medium text-on-primary transition-colors hover:bg-on-primary/10">
+              Calculate Golden Benefits
+            </a>
+          </div>
         </div>
         <div className="mt-8">
           <SamruddhiEnrollment />

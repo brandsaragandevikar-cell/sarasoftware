@@ -150,6 +150,19 @@ export function ratePerGram(material: string, rate: number, unit?: string | null
   return value;
 }
 
+/** Customer-facing rate: Gold & Platinum per 10 gm, Silver per kg, Diamond per carat. */
+export function rateForDisplay(material: string, perGram: number): { displayRate: number; displayUnit: '10g' | 'kg' | 'ct' } {
+  const m = String(material).toUpperCase();
+  if (m === 'DIAMOND') return { displayRate: Math.round(perGram * 100) / 100, displayUnit: 'ct' };
+  if (m === 'SILVER') return { displayRate: Math.round(perGram * 1000), displayUnit: 'kg' };
+  return { displayRate: Math.round(perGram * 10), displayUnit: '10g' };
+}
+
+/** Short unit label for a displayed rate, e.g. "/10 gm". */
+export function rateUnitLabel(unit: '10g' | 'kg' | 'ct'): string {
+  return unit === 'kg' ? '/kg' : unit === 'ct' ? '/ct' : '/10 gm';
+}
+
 export const productsApi = {
   getProducts: async (params?: { category?: string; search?: string; page?: number; sort?: string }): Promise<Product[]> => {
     try {
@@ -230,19 +243,24 @@ export const productsApi = {
     }
   },
 
-  /** Live Rates are stored per 10 gm (Gold, Platinum), per kg (Silver) or per carat (Diamond); the app shows per gram. */
+  /** Live Rates are stored per 10 gm (Gold, Platinum), per kg (Silver) or per carat (Diamond); the app shows Gold & Platinum per 10 gm, Silver per kg, Diamond per carat. */
   getLiveRates: async (): Promise<LiveMetalRate[]> => {
     try {
       const res = await api.get('/rates');
       const rawRates = res.data?.data ?? res.data;
       if (rawRates && Array.isArray(rawRates) && rawRates.length > 0) {
         const mappedRates = rawRates.map((r: any) => {
+          const perGram = ratePerGram(r.material, r.rate, r.unit);
+          const display = rateForDisplay(r.material, perGram);
           let change = 0;
           if (r.history && r.history.length > 0) {
             const latestHistory = r.history[0];
             // If updated directly in DB, rate != new_rate.
             // If updated via API, rate == new_rate, so we compare with old_rate.
-            change = r.rate - (r.rate === latestHistory.new_rate ? latestHistory.old_rate : latestHistory.new_rate);
+            const previous = r.rate === latestHistory.new_rate ? latestHistory.old_rate : latestHistory.new_rate;
+            // Stored rates use the CMS unit (per 10 gm / per kg); show the change in the same unit as the displayed rate
+            const previousDisplay = rateForDisplay(r.material, ratePerGram(r.material, previous, r.unit)).displayRate;
+            change = Math.round((display.displayRate - previousDisplay) * 100) / 100;
           }
 
           return {
@@ -251,7 +269,8 @@ export const productsApi = {
               (r.material.charAt(0).toUpperCase() + r.material.slice(1).toLowerCase()) :
               `${r.material.charAt(0).toUpperCase() + r.material.slice(1).toLowerCase()} ${r.purity}`,
             purity: r.purity,
-            ratePerGram: ratePerGram(r.material, r.rate, r.unit),
+            ratePerGram: perGram,
+            ...display,
             change: change,
             updatedAt: r.effective_from,
           };
