@@ -139,6 +139,7 @@ export default function Branches() {
     city: '',
     phone: '',
     status: 'ACTIVE',
+    show_on_website: true,
   });
   const [webData, setWebData] = useState<WebFields>(EMPTY_WEB);
   const [showWeb, setShowWeb] = useState(false);
@@ -195,6 +196,7 @@ export default function Branches() {
         city: branch.city || '',
         phone: branch.phone || '',
         status: branch.status || 'ACTIVE',
+        show_on_website: branch.show_on_website !== false,
       });
       setWebData(
         Object.fromEntries(
@@ -203,7 +205,7 @@ export default function Branches() {
       );
     } else {
       setEditingId(null);
-      setFormData({ code: '', name: '', address: '', city: '', phone: '', status: 'ACTIVE' });
+      setFormData({ code: '', name: '', address: '', city: '', phone: '', status: 'ACTIVE', show_on_website: true });
       setWebData(EMPTY_WEB);
     }
     setShowWeb(false);
@@ -515,14 +517,24 @@ export default function Branches() {
         accessorKey: 'status',
         header: 'Status',
         cell: ({ row }) => (
-          <span
-            className={`inline-flex items-center px-2.5 py-1 rounded-full text-xs font-medium ${row.original.status === 'ACTIVE'
-              ? 'bg-success-500/10 text-success-400 border border-success-500/20'
-              : 'bg-danger-500/10 text-danger-400 border border-danger-500/20'
-              }`}
-          >
-            {row.original.status === 'ACTIVE' ? 'Active' : 'Inactive'}
-          </span>
+          <div>
+            <span
+              className={`inline-flex items-center px-2.5 py-1 rounded-full text-xs font-medium ${row.original.status === 'ACTIVE'
+                ? 'bg-success-500/10 text-success-400 border border-success-500/20'
+                : 'bg-danger-500/10 text-danger-400 border border-danger-500/20'
+                }`}
+            >
+              {row.original.status === 'ACTIVE' ? 'Active' : 'Inactive'}
+            </span>
+            {row.original.show_on_website === false && (
+              <span
+                title="Not shown on the website or app (staff / CMS only)"
+                className="mt-1.5 block w-fit rounded-full border border-fg/10 bg-surface-2 px-2 py-0.5 text-[11px] text-ink-400"
+              >
+                Staff only
+              </span>
+            )}
+          </div>
         ),
       },
       {
@@ -653,6 +665,22 @@ export default function Branches() {
                     <option value="INACTIVE">Inactive</option>
                   </select>
                 </div>
+
+                <label className="col-span-2 flex cursor-pointer items-start gap-3 rounded-lg border border-fg/10 bg-canvas px-3 py-2.5">
+                  <input
+                    type="checkbox"
+                    checked={formData.show_on_website}
+                    onChange={(e) => setFormData({ ...formData, show_on_website: e.target.checked })}
+                    className="mt-0.5 h-4 w-4 accent-gold-500"
+                  />
+                  <span>
+                    <span className="block text-[14px] font-medium text-heading">Show on website &amp; app</span>
+                    <span className="block text-xs text-ink-500">
+                      Customers see this branch on the website (Contact, Our Stores, Book Appointment), the app Menu and the Gold SIP
+                      branch list. Untick for staff / backend-only branches.
+                    </span>
+                  </span>
+                </label>
 
                 <div className="col-span-2">
                   <label className="block text-xs font-bold text-ink-400 uppercase mb-1">

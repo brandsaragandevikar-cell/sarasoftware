@@ -73,9 +73,13 @@ export class BranchesService {
     if (clash) throw new ConflictException(`Web address '${slug}' is already used by ${clash.name}`);
   }
 
-  async findAll(status?: Status) {
+  /** `websiteOnly`: only branches ticked "Show on website & app" (customer-facing lists). */
+  async findAll(status?: Status, options: { websiteOnly?: boolean } = {}) {
     const branches = await this.prisma.branch.findMany({
-      where: status ? { status } : undefined,
+      where: {
+        ...(status ? { status } : {}),
+        ...(options.websiteOnly ? { show_on_website: true } : {}),
+      },
       orderBy: { name: 'asc' },
       include: {
         employeeAssignments: {

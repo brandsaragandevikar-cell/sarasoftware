@@ -185,7 +185,7 @@ export function GoldSipEnrollmentSection({
         <View style={styles.policyNoteBox}>
           <Lock size={13} color={Colors.primary} />
           <Text style={styles.policyNoteText}>
-            Amount locks after the 1st payment. Your 1st payment date becomes your monthly date (e.g. 12th): each installment opens on that date and should be paid within 5 days. A missed installment can still be paid later. Discontinuing early refunds only the principal paid—accumulated gold weight and the {bonusPct}% benefit do not apply.
+            Amount locks after the 1st payment. Your 1st payment date becomes your monthly date (e.g. 12th): each installment opens on that date and should be paid within 5 days. A missed installment can still be paid later. Discontinuing early refunds only the principal paid—accumulated gold weight and the {bonusPct}% benefit do not apply. At the end of the scheme, you can buy your gold at any SARA Gandevikar Jewellers branch.
           </Text>
         </View>
       </View>

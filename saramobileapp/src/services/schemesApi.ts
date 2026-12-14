@@ -8,6 +8,13 @@ export interface BranchItem {
   city: string;
   address?: string;
   phone?: string;
+  whatsapp?: string | null;
+  opening_hours?: string | null;
+  map_url?: string | null;
+  latitude?: number | null;
+  longitude?: number | null;
+  /** false = staff/CMS-only branch (hidden from customers) */
+  show_on_website?: boolean;
 }
 
 export interface SchemeConfig {
@@ -185,9 +192,14 @@ export interface RazorpayOrderInit {
 }
 
 export const schemesApi = {
-  async getBranches(): Promise<BranchItem[]> {
-    const res = await api.get('/branches');
-    return res.data?.data || res.data || [];
+  /**
+   * Customer-facing branches (CMS "Show on website & app" ticked). Staff screens pass
+   * includeHidden to also get staff-only branches such as MAIN.
+   */
+  async getBranches(options: { includeHidden?: boolean } = {}): Promise<BranchItem[]> {
+    const res = await api.get('/branches', options.includeHidden ? { params: { include_hidden: 'true' } } : undefined);
+    const list: BranchItem[] = res.data?.data || res.data || [];
+    return options.includeHidden ? list : list.filter((b) => b.show_on_website !== false);
   },
 
   async getGoldAccumulationRates(): Promise<GoldAccumulationRates | null> {

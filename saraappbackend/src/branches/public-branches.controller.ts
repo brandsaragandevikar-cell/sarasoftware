@@ -1,6 +1,6 @@
-import { Controller, Get, Param } from '@nestjs/common';
+import { Controller, Get, Param, Query } from '@nestjs/common';
 import { BranchesService } from './branches.service';
-import { ApiTags, ApiOperation, ApiResponse } from '@nestjs/swagger';
+import { ApiTags, ApiOperation, ApiResponse, ApiQuery } from '@nestjs/swagger';
 import { Status } from '@prisma/client';
 
 @ApiTags('Public Branches')
@@ -9,10 +9,11 @@ export class PublicBranchesController {
   constructor(private readonly branchesService: BranchesService) {}
 
   @Get()
-  @ApiOperation({ summary: 'List all active showroom branches for customer visit/inquiry' })
+  @ApiOperation({ summary: 'List active showroom branches shown to customers (Show on website & app ticked)' })
+  @ApiQuery({ name: 'include_hidden', required: false, description: 'true = also staff-only branches (used by the staff hub)' })
   @ApiResponse({ status: 200, description: 'List of active store branches' })
-  findAll() {
-    return this.branchesService.findAll(Status.ACTIVE);
+  findAll(@Query('include_hidden') includeHidden?: string) {
+    return this.branchesService.findAll(Status.ACTIVE, { websiteOnly: includeHidden !== 'true' });
   }
 
   @Get(':id')

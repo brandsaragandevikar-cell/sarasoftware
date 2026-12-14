@@ -1,4 +1,4 @@
-import { IsEnum, IsNotEmpty, IsNumber, IsOptional, IsString, Matches, Max, MaxLength, Min, ValidateIf } from 'class-validator';
+import { IsBoolean, IsEnum, IsNotEmpty, IsNumber, IsOptional, IsString, Matches, Max, MaxLength, Min, ValidateIf } from 'class-validator';
 import { Transform, Type } from 'class-transformer';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Status } from '@prisma/client';
@@ -93,6 +93,11 @@ export class CreateBranchDto {
   @Matches(/^(\/(?!\/)|https?:\/\/)[^\s<>"']*$/i, { message: 'image_url must start with "/" or "https://"' })
   @MaxLength(500)
   image_url?: string | null;
+
+  @ApiPropertyOptional({ description: 'Show this branch to customers on the website and app (false = staff/CMS only)', default: true })
+  @IsOptional()
+  @IsBoolean()
+  show_on_website?: boolean;
 
   @ApiPropertyOptional({ description: 'Short description shown on the branch web page' })
   @Transform(blankToNull)

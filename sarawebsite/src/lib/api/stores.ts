@@ -12,7 +12,8 @@ type Raw = Record<string, unknown>;
  */
 function mapBranch(raw: Raw): Branch | null {
   const name = str(raw.name);
-  if (!name || (raw.status && raw.status !== 'ACTIVE')) return null;
+  // Staff-only branches (CMS: "Show on website & app" unticked) are never shown to customers.
+  if (!name || (raw.status && raw.status !== 'ACTIVE') || raw.show_on_website === false) return null;
   const city = str(raw.city);
   const lat = num(raw.latitude);
   const lng = num(raw.longitude);
