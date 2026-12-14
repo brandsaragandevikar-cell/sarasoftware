@@ -84,11 +84,8 @@ export const samruddhi = {
   supportNumbers: ['7046008586', '6354593951'],
 };
 
-/** Historical 22K gold rates per 10 gm (11 observations) used for the illustration and trend. */
-export const HISTORICAL_GOLD_RATES: readonly number[] = [9305, 9630, 10810, 11420, 11820, 13060, 13920, 14760, 13680, 13920, 14200];
 export const SCHEME_MONTHS = 10;
 export const ADDITIONAL_BENEFIT_PERCENT = 80;
-export const DEFAULT_TODAY_RATE_PER_10GM = 13920;
 
 export const SCHEME_STEPS: readonly StepItem[] = [
   { number: '01', title: 'Monthly Savings', description: 'Start with ₹1,000 or more. Choose any installment in multiples of ₹1,000.' },
@@ -151,14 +148,26 @@ export type SchemeCalculationResult = {
   monthlyGrowthPct: number;
 };
 
-/** Illustrative 10-month gold accumulation plus the 80% shop-paid benefit (same maths as the app). */
-export function calculateSuvarnaSamruddhiBenefit(monthlyAmount: number, currentGoldRate: number): SchemeCalculationResult {
-  const firstRate = HISTORICAL_GOLD_RATES[0];
-  const latestRate = HISTORICAL_GOLD_RATES[HISTORICAL_GOLD_RATES.length - 1];
-  const historicalGrowthPct = (latestRate / firstRate - 1) * 100;
-  const monthlyGrowthPct = (Math.pow(latestRate / firstRate, 1 / 10) - 1) * 100;
+/**
+ * Illustrative 10-month gold accumulation plus the 80% shop-paid benefit (same maths as the app).
+ * Gold for each month uses that month's 22K rate from the Illustrative Gold Accumulation table
+ * (set in CMS > Website > Gold Rate Table), so the calculator and the table always agree.
+ */
+export function calculateSuvarnaSamruddhiBenefit(
+  monthlyAmount: number,
+  currentGoldRate: number,
+  monthlyRatesPer10g: readonly (number | null | undefined)[]
+): SchemeCalculationResult {
+  const rates = Array.from({ length: SCHEME_MONTHS }, (_, i) => monthlyRatesPer10g[i]);
+  const ratesComplete = rates.every((r) => typeof r === 'number' && Number.isFinite(r) && r > 0);
+  const firstRate = rates[0] as number;
+  const latestRate = rates[SCHEME_MONTHS - 1] as number;
+  // Month 1 to month 10 is 9 monthly steps.
+  const historicalGrowthPct = ratesComplete ? (latestRate / firstRate - 1) * 100 : NaN;
+  const monthlyGrowthPct = ratesComplete ? (Math.pow(latestRate / firstRate, 1 / (SCHEME_MONTHS - 1)) - 1) * 100 : NaN;
 
   const isValid =
+    ratesComplete &&
     Number.isFinite(monthlyAmount) &&
     monthlyAmount >= 1000 &&
     monthlyAmount % 1000 === 0 &&
@@ -180,9 +189,10 @@ export function calculateSuvarnaSamruddhiBenefit(monthlyAmount: number, currentG
     };
   }
 
+  // gold_grams = installment / rate_per_10g x 10, for each month
   let totalGoldWeight = 0;
-  for (let month = 0; month < SCHEME_MONTHS; month++) {
-    totalGoldWeight += monthlyAmount / (HISTORICAL_GOLD_RATES[month] / 10);
+  for (const rate of rates as number[]) {
+    totalGoldWeight += (monthlyAmount / rate) * 10;
   }
   const maturityGoldValue = totalGoldWeight * (currentGoldRate / 10);
   const totalPaid = monthlyAmount * SCHEME_MONTHS;

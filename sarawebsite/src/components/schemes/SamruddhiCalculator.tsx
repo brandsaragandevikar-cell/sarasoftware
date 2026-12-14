@@ -2,16 +2,31 @@
 
 import { useMemo, useState } from 'react';
 import { Calculator, TrendingUp } from 'lucide-react';
-import { calculateSuvarnaSamruddhiBenefit, DEFAULT_TODAY_RATE_PER_10GM, formatINR } from '@/config/schemes';
+import { calculateSuvarnaSamruddhiBenefit, formatINR } from '@/config/schemes';
 
 const inputCls =
   'h-11 w-full rounded-md border border-line bg-surface pl-8 pr-3 text-ink outline-none focus:border-primary focus:ring-2 focus:ring-primary/20';
 
-/** Interactive, illustrative benefit calculator (same maths as the SARA app). */
-export function SamruddhiCalculator({ liveRatePer10Gm }: { liveRatePer10Gm?: number }) {
+/**
+ * Interactive, illustrative benefit calculator (same maths as the SARA app). Gold accumulated uses
+ * the same 10 monthly 22K rates as the Illustrative Gold Accumulation table above.
+ */
+export function SamruddhiCalculator({
+  liveRatePer10Gm,
+  tableRatesPer10Gm,
+}: {
+  liveRatePer10Gm?: number;
+  tableRatesPer10Gm: (number | null)[];
+}) {
+  const lastTableRate = tableRatesPer10Gm[tableRatesPer10Gm.length - 1] ?? undefined;
+  const defaultRate = liveRatePer10Gm ?? (lastTableRate ? Math.round(lastTableRate) : undefined);
+  const ratesComplete = tableRatesPer10Gm.length > 0 && tableRatesPer10Gm.every((r) => r !== null && r > 0);
   const [monthly, setMonthly] = useState('5000');
-  const [rate, setRate] = useState(String(liveRatePer10Gm ?? DEFAULT_TODAY_RATE_PER_10GM));
-  const result = useMemo(() => calculateSuvarnaSamruddhiBenefit(Number(monthly), Number(rate)), [monthly, rate]);
+  const [rate, setRate] = useState(defaultRate ? String(defaultRate) : '');
+  const result = useMemo(
+    () => calculateSuvarnaSamruddhiBenefit(Number(monthly), Number(rate), tableRatesPer10Gm),
+    [monthly, rate, tableRatesPer10Gm],
+  );
 
   const rows: [string, string, boolean?][] = [
     ['Total Amount Invested', formatINR(result.totalPaid)],
@@ -51,26 +66,36 @@ export function SamruddhiCalculator({ liveRatePer10Gm }: { liveRatePer10Gm?: num
                 inputMode="numeric"
                 value={rate}
                 onChange={(e) => setRate(e.target.value.replace(/\D/g, ''))}
-                placeholder={String(DEFAULT_TODAY_RATE_PER_10GM)}
+                placeholder="e.g. 118700"
                 className={inputCls}
               />
             </span>
             <span className="mt-1 block text-xs text-ink-muted">
-              {liveRatePer10Gm ? 'Live 22K rate from SARA showroom' : 'Default illustrative rate'}
+              {liveRatePer10Gm
+                ? 'Live 22K rate from SARA showroom'
+                : defaultRate
+                  ? 'Month 10 rate from the table above'
+                  : 'Enter today’s 22K rate per 10 grams'}
             </span>
           </label>
 
-          <p className="flex gap-2 rounded-md bg-tint p-3 text-xs text-ink-soft">
-            <TrendingUp className="mt-0.5 h-4 w-4 shrink-0 text-primary" aria-hidden />
-            Historical 22K trend changed by {result.historicalGrowthPct.toFixed(2)}% across 11 observations (
-            {result.monthlyGrowthPct.toFixed(2)}%/mo compounded). Informational illustration only.
-          </p>
+          {ratesComplete && Number.isFinite(result.historicalGrowthPct) && (
+            <p className="flex gap-2 rounded-md bg-tint p-3 text-xs text-ink-soft">
+              <TrendingUp className="mt-0.5 h-4 w-4 shrink-0 text-primary" aria-hidden />
+              The 22K rate in the table above changed by {result.historicalGrowthPct.toFixed(2)}% from month 1 to month 10 (
+              {result.monthlyGrowthPct.toFixed(2)}%/mo compounded). Informational illustration only.
+            </p>
+          )}
         </div>
 
         <div className="rounded-lg border border-gold/40 bg-tint p-5" aria-live="polite">
           <h3 className="font-body text-base font-semibold text-primary">Illustrative Scheme Projection</h3>
           {!result.isValid ? (
-            <p className="mt-4 text-sm text-ink-soft">Enter an installment ≥ ₹1,000 in multiples of ₹1,000 and a positive 22K rate.</p>
+            <p className="mt-4 text-sm text-ink-soft">
+              {ratesComplete
+                ? 'Enter an installment ≥ ₹1,000 in multiples of ₹1,000 and a positive 22K rate.'
+                : 'Monthly 22K rates are not available right now. Please check again later.'}
+            </p>
           ) : (
             <dl className="mt-4 divide-y divide-line text-sm">
               {rows.map(([label, value, gain]) => (

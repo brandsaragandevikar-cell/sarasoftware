@@ -60,7 +60,6 @@ import {
   buildIllustrativeRows,
   SCHEME_FAQS,
   CONTACT_NUMBERS,
-  DEFAULT_TODAY_RATE_PER_10GM,
   calculateSuvarnaSamruddhiBenefit,
 } from '../constants/suvarna-samruddhi-data';
 import { GoldSipEnrollmentSection } from './gold-sip/GoldSipEnrollmentSection';
@@ -148,8 +147,8 @@ export function GoldSipDashboardScreen() {
 
   // Illustrative Calculator state (from HTML)
   const [calcMonthlyText, setCalcMonthlyText] = useState<string>('5000');
-  const [calcRateText, setCalcRateText] = useState<string>(String(DEFAULT_TODAY_RATE_PER_10GM));
-  const [liveRateSourceLabel, setLiveRateSourceLabel] = useState<string>('Default illustrative rate');
+  const [calcRateText, setCalcRateText] = useState<string>('');
+  const [liveRateSourceLabel, setLiveRateSourceLabel] = useState<string>('Enter today’s 22K rate per 10 grams');
   const [openFaqIndex, setOpenFaqIndex] = useState<number | null>(0);
 
   const loadStatement = useCallback(async (schemeId: string) => {
@@ -241,7 +240,17 @@ export function GoldSipDashboardScreen() {
     schemesApi
       .getGoldAccumulationRates()
       .then((data) => {
-        if (active) setAccumulationRates(data);
+        if (!active) return;
+        setAccumulationRates(data);
+        // Without a live showroom rate, start the calculator at month 10's table rate
+        const month10 = data?.months.find((m) => m.month === ILLUSTRATIVE_TABLE_MONTHS)?.rate_per_10g;
+        if (month10 && month10 > 0) {
+          setCalcRateText((prev) => {
+            if (prev) return prev;
+            setLiveRateSourceLabel('Month 10 rate from the table above');
+            return String(Math.round(month10));
+          });
+        }
       })
       .catch(() => {
         // Rows stay as "Rate unavailable"; no rate is guessed
@@ -470,8 +479,14 @@ export function GoldSipDashboardScreen() {
   // Interactive HTML illustrative calculator values
   const parsedCalcMonthly = Number(calcMonthlyText.replace(/[^0-9]/g, ''));
   const parsedCalcRate = Number(calcRateText.replace(/[^0-9.]/g, ''));
-  const calcResult = calculateSuvarnaSamruddhiBenefit(parsedCalcMonthly, parsedCalcRate);
   const illustrativeRows = buildIllustrativeRows(accumulationRates?.months);
+  const illustrativeRatesComplete = illustrativeRows.every((r) => r.ratePer10Gm !== null);
+  // Same 10 monthly rates as the Illustrative Gold Accumulation table
+  const calcResult = calculateSuvarnaSamruddhiBenefit(
+    parsedCalcMonthly,
+    parsedCalcRate,
+    illustrativeRows.map((r) => r.ratePer10Gm)
+  );
   const illustrativeTotalGold = illustrativeRows.reduce((sum, r) => sum + (r.goldWeightGm ?? 0), 0);
   const illustrativeUnavailable = illustrativeRows.filter((r) => r.ratePer10Gm === null).length;
 
@@ -1130,24 +1145,30 @@ export function GoldSipDashboardScreen() {
             keyboardType="numeric"
             value={calcRateText}
             onChangeText={setCalcRateText}
-            placeholder={String(DEFAULT_TODAY_RATE_PER_10GM)}
+            placeholder="e.g. 118700"
             placeholderTextColor="#999"
           />
         </View>
         <Text style={styles.fieldHint}>{liveRateSourceLabel}</Text>
 
-        <View style={styles.trendStatusBox}>
-          <TrendingUp size={15} color={Colors.primary} style={{ marginTop: 2 }} />
-          <Text style={styles.trendStatusText}>
-            Historical 22K trend changed by {calcResult.historicalGrowthPct.toFixed(2)}% across 11 observations ({calcResult.monthlyGrowthPct.toFixed(2)}%/mo compounded). Informational illustration only.
-          </Text>
-        </View>
+        {illustrativeRatesComplete && Number.isFinite(calcResult.historicalGrowthPct) ? (
+          <View style={styles.trendStatusBox}>
+            <TrendingUp size={15} color={Colors.primary} style={{ marginTop: 2 }} />
+            <Text style={styles.trendStatusText}>
+              The 22K rate in the table above changed by {calcResult.historicalGrowthPct.toFixed(2)}% from month 1 to month 10 ({calcResult.monthlyGrowthPct.toFixed(2)}%/mo compounded). Informational illustration only.
+            </Text>
+          </View>
+        ) : null}
 
         <View style={[styles.resultBox, { marginTop: 14 }]}>
           <Text style={styles.resultTitle}>Illustrative Scheme Projection</Text>
           {!calcResult.isValid ? (
             <Text style={styles.invalidCalcText}>
-              Enter an installment ≥ ₹1,000 in multiples of ₹1,000 and a positive 22K rate.
+              {illustrativeRatesComplete
+                ? 'Enter an installment ≥ ₹1,000 in multiples of ₹1,000 and a positive 22K rate.'
+                : accumulationLoading
+                  ? 'Loading monthly 22K rates…'
+                  : 'Monthly 22K rates are not available right now. Please try again later.'}
             </Text>
           ) : (
             <>

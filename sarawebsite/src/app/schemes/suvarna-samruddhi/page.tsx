@@ -157,7 +157,7 @@ export default async function SuvarnaSamruddhiPage() {
             </div>
           </div>
 
-          <SamruddhiCalculator liveRatePer10Gm={liveRatePer10Gm} />
+          <SamruddhiCalculator liveRatePer10Gm={liveRatePer10Gm} tableRatesPer10Gm={accumulation.rows.map((r) => r.ratePer10Gm)} />
 
           <div>
             <SectionHeading title="Understand Your Golden Growth" />

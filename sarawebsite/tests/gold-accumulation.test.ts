@@ -30,3 +30,22 @@ describe('Illustrative gold accumulation table (CMS rates)', () => {
     assert.ok(t.rows.every((r) => r.ratePer10Gm === null && r.goldWeightGm === null));
   });
 });
+
+describe('Benefit calculator uses the table rates', async () => {
+  const { calculateSuvarnaSamruddhiBenefit } = await import('../src/config/schemes.ts');
+  const ratesPer10g = SAMPLE.map((r) => r * 10);
+
+  it('gold accumulated equals the table total (₹5,000 → 3.738 gm)', () => {
+    const table = buildAccumulationTable(payload(SAMPLE));
+    const r = calculateSuvarnaSamruddhiBenefit(5000, 117750, ratesPer10g);
+    assert.equal(r.isValid, true);
+    assert.equal(r.totalGoldWeightGm.toFixed(3), '3.738');
+    assert.equal(r.totalGoldWeightGm.toFixed(3), table.totalGoldGm.toFixed(3));
+    assert.equal(Math.round(r.maturityGoldValue), Math.round(r.totalGoldWeightGm * 11775));
+  });
+
+  it('is not calculated when a month has no rate', () => {
+    const r = calculateSuvarnaSamruddhiBenefit(5000, 117750, ratesPer10g.map((x, i) => (i === 4 ? null : x)));
+    assert.equal(r.isValid, false);
+  });
+});
