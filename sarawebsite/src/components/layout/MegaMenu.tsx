@@ -1,12 +1,12 @@
 'use client';
 
-import Image from 'next/image';
 import Link from 'next/link';
 import { useRef, useState } from 'react';
 import { ChevronDown } from 'lucide-react';
 import { cn } from '@/lib/utils/cn';
 import { schemeLinks } from '@/config/schemes';
-import { metalLinks, type NavData } from './nav';
+import { JewelleryPanel } from './JewelleryPanel';
+import type { NavData } from './nav';
 
 type Panel = 'jewellery' | 'collections' | 'schemes' | null;
 
@@ -30,7 +30,12 @@ export function MegaMenu({ nav }: { nav: NavData }) {
       aria-haspopup="true"
       onClick={() => setOpen(open === panel ? null : panel)}
       onKeyDown={(e) => e.key === 'Escape' && setOpen(null)}
-      className={cn('flex items-center gap-1 py-2 text-sm font-medium tracking-wide hover:text-primary', open === panel && 'text-primary')}
+      className={cn(
+        'flex items-center gap-1 py-2 text-sm font-medium tracking-wide hover:text-primary',
+        open === panel && 'text-primary',
+        panel === 'jewellery' && '-mx-2 h-full px-2 xl:-mx-4 xl:px-4',
+        panel === 'jewellery' && open === panel && 'bg-linear-to-b from-gold-light to-gold-light/50 text-primary-dark hover:text-primary-dark',
+      )}
     >
       {label}
       <ChevronDown className={cn('h-4 w-4 transition-transform', open === panel && 'rotate-180')} aria-hidden />
@@ -41,9 +46,9 @@ export function MegaMenu({ nav }: { nav: NavData }) {
     'absolute left-0 right-0 top-full border-t border-line bg-surface shadow-hover';
 
   return (
-    <nav aria-label="Main" className="hidden lg:block" onMouseLeave={hide} onKeyDown={(e) => e.key === 'Escape' && setOpen(null)}>
-      <ul className="flex items-center gap-7">
-        <li onMouseEnter={() => show('jewellery')}>{trigger('jewellery', 'Jewellery')}</li>
+    <nav aria-label="Main" className="hidden self-stretch lg:block" onMouseLeave={hide} onKeyDown={(e) => e.key === 'Escape' && setOpen(null)}>
+      <ul className="flex h-full items-center gap-7">
+        <li className="h-full" onMouseEnter={() => show('jewellery')}>{trigger('jewellery', 'Jewellery')}</li>
         <li onMouseEnter={() => show('collections')}>{trigger('collections', 'Collections')}</li>
         <li className="relative" onMouseEnter={() => show('schemes')}>
           {trigger('schemes', 'Offers & Schemes')}
@@ -79,50 +84,7 @@ export function MegaMenu({ nav }: { nav: NavData }) {
 
       {open === 'jewellery' && (
         <div className={panelClass} onMouseEnter={() => show('jewellery')}>
-          <div className="container-site grid grid-cols-12 gap-8 py-8">
-            <div className="col-span-9">
-              <p className="mb-4 text-xs font-medium uppercase tracking-[var(--tracking-wide)] text-gold-text">Shop by category</p>
-              {nav.categories.length === 0 ? (
-                <p className="text-sm text-ink-muted">Categories will appear here soon.</p>
-              ) : (
-                <ul className="grid grid-cols-4 gap-x-6 gap-y-4">
-                  {nav.categories.map((c) => (
-                    <li key={c.slug}>
-                      <Link href={`/category/${c.slug}`} className="group flex items-center gap-3 text-sm hover:text-primary">
-                        <span className="relative h-11 w-11 shrink-0 overflow-hidden rounded-full border border-line bg-muted">
-                          {c.image && <Image src={c.image} alt="" fill sizes="44px" className="object-cover" />}
-                        </span>
-                        {c.name}
-                      </Link>
-                      {c.children && (
-                        <ul className="mt-2 space-y-1.5 pl-14 text-[13px] text-ink-soft">
-                          {c.children.map((child) => (
-                            <li key={child.slug}>
-                              <Link href={`/category/${child.slug}`} className="hover:text-primary">
-                                {child.name}
-                              </Link>
-                            </li>
-                          ))}
-                        </ul>
-                      )}
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </div>
-            <div className="col-span-3 border-l border-line pl-8">
-              <p className="mb-4 text-xs font-medium uppercase tracking-[var(--tracking-wide)] text-gold-text">Shop by metal</p>
-              <ul className="space-y-3 text-sm">
-                {metalLinks.map((l) => (
-                  <li key={l.href}>
-                    <Link href={l.href} className="hover:text-primary">
-                      {l.name}
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          </div>
+          <JewelleryPanel categories={nav.categories} onNavigate={() => setOpen(null)} />
         </div>
       )}
 

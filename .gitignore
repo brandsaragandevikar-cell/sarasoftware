@@ -57,3 +57,5 @@ desktop.ini
 
 # Local agent settings
 **/.claude/settings.local.json
+/Claude outputs/
+/megamenu-icon/

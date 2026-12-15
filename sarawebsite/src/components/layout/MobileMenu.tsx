@@ -2,12 +2,14 @@
 
 import Image from 'next/image';
 import Link from 'next/link';
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { CalendarCheck, X } from 'lucide-react';
 import { site } from '@/config/site';
 import { schemeLinks } from '@/config/schemes';
 import { ButtonLink } from '@/components/ui';
+import { buildMobileMenu } from './mega-menu-groups';
+import { MegaMenuGroupCard } from './MegaMenuGroupCard';
 import { contentLinks, metalLinks, moreLinks, type NavData } from './nav';
 
 /**
@@ -33,7 +35,9 @@ export function MobileMenu({ nav, open, onClose }: { nav: NavData; open: boolean
 
   if (!open) return null;
 
-  const group = (title: string, links: { name: string; href: string }[]) => (
+  const jewellery = buildMobileMenu(nav.categories);
+
+  const section = (title: string, content: ReactNode) => (
     <details className="group border-b border-line">
       <summary className="flex cursor-pointer list-none items-center justify-between px-5 py-4 font-medium [&::-webkit-details-marker]:hidden">
         {title}
@@ -41,6 +45,13 @@ export function MobileMenu({ nav, open, onClose }: { nav: NavData; open: boolean
           +
         </span>
       </summary>
+      {content}
+    </details>
+  );
+
+  const group = (title: string, links: { name: string; href: string }[]) =>
+    section(
+      title,
       <ul className="space-y-3 px-5 pb-4 text-sm text-ink-soft">
         {links.length === 0 && <li className="text-ink-muted">Coming soon</li>}
         {links.map((l) => (
@@ -50,9 +61,8 @@ export function MobileMenu({ nav, open, onClose }: { nav: NavData; open: boolean
             </Link>
           </li>
         ))}
-      </ul>
-    </details>
-  );
+      </ul>,
+    );
 
   return createPortal(
     <div className="fixed inset-0 z-50 lg:hidden" role="dialog" aria-modal="true" aria-label="Menu">
@@ -64,12 +74,14 @@ export function MobileMenu({ nav, open, onClose }: { nav: NavData; open: boolean
             <X className="h-5 w-5" aria-hidden />
           </button>
         </div>
-        {group(
+        {section(
           'Jewellery',
-          nav.categories.flatMap((c) => [
-            { name: c.name, href: `/category/${c.slug}` },
-            ...(c.children ?? []).map((child) => ({ name: `\u00a0\u00a0– ${child.name}`, href: `/category/${child.slug}` })),
-          ]),
+          <div className="space-y-4 px-5 pb-5">
+            {jewellery.length === 0 && <p className="text-sm text-ink-muted">Coming soon</p>}
+            {jewellery.map((g) => (
+              <MegaMenuGroupCard key={g.title} group={g} onNavigate={onClose} touch />
+            ))}
+          </div>,
         )}
         {group('Shop by Metal', metalLinks)}
         {group(

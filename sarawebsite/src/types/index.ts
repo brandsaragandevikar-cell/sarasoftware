@@ -14,6 +14,8 @@ export type Category = {
   description?: string;
   image?: string;
   productCount?: number;
+  /** CMS category ids behind a category that merges several (see lib/catalog/merged-categories). */
+  sourceIds?: string[];
 };
 
 export type Collection = {
@@ -89,6 +91,8 @@ export type ProductFilters = {
   metal?: string;
   purity?: string;
   categoryId?: string;
+  /** Several categories listed together; takes the place of categoryId. */
+  categoryIds?: string[];
   collectionId?: string;
   sort?: 'newest' | 'featured' | 'name_asc';
 };

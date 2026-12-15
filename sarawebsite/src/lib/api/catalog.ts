@@ -2,6 +2,7 @@ import 'server-only';
 import { cache } from 'react';
 import type { Category, Collection, Paginated, ProductDetail, ProductFilters, ProductSummary } from '@/types';
 import { absoluteMediaUrl, apiGet, asList, unwrapData } from './client';
+import { canonicalCategory, findMergedCategory, mergeCategories } from '@/lib/catalog/merged-categories';
 import { num, str, titleCase } from '@/lib/utils/format';
 
 type Raw = Record<string, unknown>;
@@ -81,7 +82,7 @@ function mapProductSummary(raw: Raw): ProductSummary | null {
     netWeight: num(raw.net_weight),
     isFeatured: raw.is_featured === true,
     isNew,
-    category: category && str(category.slug) ? { name: String(category.name), slug: String(category.slug) } : undefined,
+    category: category && str(category.slug) ? canonicalCategory({ name: String(category.name), slug: String(category.slug) }) : undefined,
     collection:
       collection && str(collection.slug) ? { name: String(collection.name), slug: String(collection.slug) } : undefined,
   };
@@ -116,12 +117,15 @@ function mapProductDetail(raw: Raw): ProductDetail | null {
 
 export const getCategories = cache(async (): Promise<Category[]> => {
   const payload = await apiGet('/categories', { tags: ['categories'] });
-  return asList(payload)
+  const categories = asList(payload)
     .map(mapCategory)
     .filter((c): c is Category => c !== null);
+  return mergeCategories(categories);
 });
 
 export const getCategory = cache(async (slug: string): Promise<Category | null> => {
+  const merged = findMergedCategory(slug);
+  if (merged) return (await getCategories()).find((c) => c.slug === merged.slug) ?? null;
   const payload = await apiGet<Raw>(`/categories/${encodeURIComponent(slug)}`, { tags: ['categories'] });
   const raw = unwrapData<Raw>(payload);
   return raw ? mapCategory(raw) : null;
@@ -140,9 +144,61 @@ export const getCollection = cache(async (slug: string): Promise<Collection | nu
   return raw ? mapCollection(raw) : null;
 });
 
+const MAX_BACKEND_LIMIT = 10_000;
+
+const productOrder: Record<NonNullable<ProductFilters['sort']>, (a: Raw, b: Raw) => number> = {
+  newest: (a, b) => String(b.created_at ?? '').localeCompare(String(a.created_at ?? '')),
+  featured: (a, b) => Number(b.is_featured === true) - Number(a.is_featured === true) || productOrder.newest(a, b),
+  name_asc: (a, b) => String(a.name ?? '').localeCompare(String(b.name ?? '')),
+};
+
+/**
+ * One listing over several categories. The backend filters by a single category, so this reads the
+ * first `page * limit` products of each one, sorts them together and cuts out the requested page.
+ */
+async function getProductsOfCategories(
+  ids: string[],
+  filters: ProductFilters,
+  page: number,
+  limit: number,
+): Promise<Paginated<ProductSummary>> {
+  const sort = filters.sort ?? 'newest';
+  const payloads = await Promise.all(
+    ids.map((id) =>
+      apiGet<Raw>('/products', {
+        tags: ['products'],
+        query: {
+          page: 1,
+          limit: Math.min(page * limit, MAX_BACKEND_LIMIT),
+          search: filters.search,
+          metal: filters.metal?.toUpperCase(),
+          purity: filters.purity,
+          category_id: id,
+          collection_id: filters.collectionId,
+          sort,
+        },
+      }),
+    ),
+  );
+  const total = payloads.reduce(
+    (sum, payload) => sum + (num(unwrapData<{ meta?: Raw }>(payload)?.meta?.total) ?? asList(payload).length),
+    0,
+  );
+  const items = payloads
+    .flatMap(asList)
+    .sort(productOrder[sort])
+    .slice((page - 1) * limit, page * limit)
+    .map(mapProductSummary)
+    .filter((p): p is ProductSummary => p !== null);
+  return { items, total, page, totalPages: Math.max(1, Math.ceil(total / limit)) };
+}
+
 export async function getProducts(filters: ProductFilters = {}): Promise<Paginated<ProductSummary>> {
   const limit = Math.min(filters.limit ?? 24, 60);
   const page = Math.max(filters.page ?? 1, 1);
+  if (filters.categoryIds && filters.categoryIds.length > 1) {
+    return getProductsOfCategories(filters.categoryIds, filters, page, limit);
+  }
   const payload = await apiGet<Raw>('/products', {
     tags: ['products'],
     query: {
@@ -151,7 +207,7 @@ export async function getProducts(filters: ProductFilters = {}): Promise<Paginat
       search: filters.search,
       metal: filters.metal?.toUpperCase(),
       purity: filters.purity,
-      category_id: filters.categoryId,
+      category_id: filters.categoryIds?.[0] ?? filters.categoryId,
       collection_id: filters.collectionId,
       sort: filters.sort ?? 'newest',
     },

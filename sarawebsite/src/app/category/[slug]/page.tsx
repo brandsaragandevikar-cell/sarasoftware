@@ -32,7 +32,7 @@ export default async function CategoryPage({ params, searchParams }: Props) {
   const category = await getCategory(slug);
   if (!category) notFound();
   const sp = listingParams(await searchParams);
-  const result = await getProducts({ categoryId: category.id, page: sp.page, sort: sp.sort, metal: sp.metal, purity: sp.purity });
+  const result = await getProducts({ categoryId: category.id, categoryIds: category.sourceIds, page: sp.page, sort: sp.sort, metal: sp.metal, purity: sp.purity });
 
   return (
     <>

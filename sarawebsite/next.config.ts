@@ -1,4 +1,5 @@
 import type { NextConfig } from 'next';
+import { mergedCategoryRedirects } from './src/lib/catalog/merged-categories';
 
 /**
  * Images: product/category photos come from the backend (relative /uploads paths are made
@@ -56,6 +57,9 @@ const nextConfig: NextConfig = {
   images: {
     remotePatterns,
     formats: ['image/avif', 'image/webp'],
+  },
+  async redirects() {
+    return mergedCategoryRedirects();
   },
   async headers() {
     return [{ source: '/:path*', headers: securityHeaders }];
