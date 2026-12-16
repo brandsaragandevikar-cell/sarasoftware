@@ -10,6 +10,7 @@ import { WishlistButton } from '@/components/common/WishlistButton';
 import { formatWeight } from '@/lib/utils/format';
 import { cn } from '@/lib/utils/cn';
 import { WhatsAppAnchor } from '@/components/common/SiteSettings';
+import { metalWithPurity } from '@/lib/utils/purity';
 
 /* ---------- Base card ---------- */
 
@@ -74,7 +75,7 @@ export function ImagePlaceholder() {
 
 export function ProductCard({ product, priority }: { product: ProductSummary; priority?: boolean }) {
   const [first, second] = product.images;
-  const meta = [product.purity, product.metal].filter(Boolean).join(' ');
+  const meta = metalWithPurity(product.metal, product.purity);
   const weight = formatWeight(product.grossWeight ?? product.netWeight);
   return (
     <article className="group relative flex flex-col overflow-hidden rounded-lg border border-line bg-surface shadow-card transition-shadow hover:shadow-hover">
@@ -191,7 +192,7 @@ export function BranchCard({ branch }: { branch: Branch }) {
       )}
       <p className="mt-2 flex gap-2 text-sm text-ink-soft">
         <Clock className="mt-0.5 h-4 w-4 shrink-0 text-primary" aria-hidden />
-        <span className="line-clamp-2 whitespace-pre-line">{branch.openingHours ?? 'Call to confirm today’s timings'}</span>
+        <span className="line-clamp-2 whitespace-pre-line">{branch.openingHours ?? site.defaultOpeningHours}</span>
       </p>
       <div className="mt-5 flex flex-wrap gap-2">
         {phone && (

@@ -6,6 +6,7 @@ import { Heart, ShieldCheck } from 'lucide-react-native';
 import { useRouter } from 'expo-router';
 import { Product } from '../types';
 import { useFavouritesStore } from '../store/useFavouritesStore';
+import { purityLabel } from '../utils/purityLabel';
 
 
 interface ProductCardProps {
@@ -70,7 +71,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({
           <View style={styles.purityBadge}>
             <ShieldCheck size={11} color={Colors.goldDark} />
             <Text style={styles.purityText}>
-              {product.material === 'DIAMOND' ? 'Diamond' : product.purity}
+              {product.material === 'DIAMOND' ? 'Diamond' : purityLabel(product.purity, product.material)}
             </Text>
           </View>
         </View>

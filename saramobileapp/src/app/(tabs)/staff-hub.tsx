@@ -38,6 +38,7 @@ import {
   ChevronRight,
   ShieldCheck,
 } from 'lucide-react-native';
+import { purityLabel } from '../../utils/purityLabel';
 
 const makeIdempotencyKey = (prefix: string): string => `${prefix}-${Date.now()}`;
 
@@ -1201,7 +1202,7 @@ export default function StaffHubScreen() {
                       {tracedPieceInfo.piece.barcode || tracedPieceInfo.piece.pieceCode} • {tracedPieceInfo.piece.currentStatus}
                     </Text>
                     <Text style={{ color: '#DDD', fontSize: 12 }}>
-                      {tracedPieceInfo.piece.itemName} ({tracedPieceInfo.piece.purity}) • Net {tracedPieceInfo.piece.netGoldWeightGm}g
+                      {tracedPieceInfo.piece.itemName} ({purityLabel(tracedPieceInfo.piece.purity)}) • Net {tracedPieceInfo.piece.netGoldWeightGm}g
                     </Text>
                   </View>
                 )}
@@ -1269,7 +1270,7 @@ export default function StaffHubScreen() {
                             </Text>
                             <Text style={styles.searchResultCustName}>{pc.itemName}</Text>
                             <Text style={styles.searchResultSub}>
-                              {pc.purity} • Net {pc.netGoldWeightGm}g
+                              {purityLabel(pc.purity)} • Net {pc.netGoldWeightGm}g
                             </Text>
                           </TouchableOpacity>
                           <TouchableOpacity

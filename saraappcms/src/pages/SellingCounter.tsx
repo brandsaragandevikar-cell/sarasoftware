@@ -3,6 +3,7 @@ import { ArrowRightLeft, CheckCircle2, Loader2, RotateCcw, Store } from 'lucide-
 import { useAuthStore } from '../store/authStore';
 import { useSyncedBranches } from '../store/branchStore';
 import { apiRequest } from '../utils/api';
+import { purityLabel } from '../utils/liveRates';
 
 interface CounterOption {
   id: string;
@@ -575,7 +576,7 @@ export default function SellingCounter() {
                     />
                     <span className="font-mono font-bold text-cyan-300">{p.barcode || p.pieceCode}</span>
                     <span>{p.itemName}</span>
-                    <span className="text-xs text-ink-400">({p.purity})</span>
+                    <span className="text-xs text-ink-400">({purityLabel(p.purity)})</span>
                   </div>
                   <span className="font-mono text-xs">{p.netGoldWeightGm}g</span>
                 </label>

@@ -4,6 +4,7 @@ import type { MetalRate } from '@/types';
 import { goldRateNote } from '@/config/site';
 import { formatRupees } from '@/lib/utils/format';
 import { cn } from '@/lib/utils/cn';
+import { purityLabel } from '@/lib/utils/purity';
 
 export function GoldRateWidget({ rates, compact, className }: { rates: MetalRate[]; compact?: boolean; className?: string }) {
   const shown = compact ? rates.slice(0, 4) : rates;
@@ -36,7 +37,7 @@ export function GoldRateWidget({ rates, compact, className }: { rates: MetalRate
             {shown.map((r) => (
               <tr key={`${r.metal}-${r.purity}`} className="border-b border-line last:border-0">
                 <td className="py-2.5 text-ink">{r.metal}</td>
-                <td className="py-2.5 text-ink-soft">{r.purity}</td>
+                <td className="py-2.5 text-ink-soft">{purityLabel(r.purity, r.metal)}</td>
                 <td className="py-2.5 text-right font-medium text-ink">{formatRupees(r.displayRate)}
                   <span className="ml-1 text-xs font-normal text-ink-muted">/{r.displayUnit === 'kg' ? 'kg' : '10 gm'}</span>
                 </td>

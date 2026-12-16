@@ -6,7 +6,7 @@ import { ChevronDown } from 'lucide-react';
 import { cn } from '@/lib/utils/cn';
 import { schemeLinks } from '@/config/schemes';
 import { JewelleryPanel } from './JewelleryPanel';
-import type { NavData } from './nav';
+import { legacyLink, type NavData } from './nav';
 
 type Panel = 'jewellery' | 'collections' | 'schemes' | null;
 
@@ -71,13 +71,8 @@ export function MegaMenu({ nav }: { nav: NavData }) {
           )}
         </li>
         <li onMouseEnter={() => show(null)}>
-          <Link href="/gold-rate-today" className="py-2 text-sm font-medium tracking-wide hover:text-primary">
-            Gold Rate
-          </Link>
-        </li>
-        <li onMouseEnter={() => show(null)}>
-          <Link href="/stores" className="py-2 text-sm font-medium tracking-wide hover:text-primary">
-            Our Stores
+          <Link href={legacyLink.href} className="py-2 text-sm font-medium tracking-wide hover:text-primary">
+            {legacyLink.name}
           </Link>
         </li>
       </ul>

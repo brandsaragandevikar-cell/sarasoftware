@@ -2057,6 +2057,7 @@ export class InvoicesService {
       items: (invoice.items || []).map((i: any) => ({
         itemName: i.item_name,
         barcode: i.barcode,
+        material: i.material,
         purity: i.purity,
         grossWeightGm: i.gross_weight_gm,
         netWeightGm: i.net_weight_gm,

@@ -13,6 +13,18 @@ function formatDate(d: Date | string | null | undefined): string {
   return dt.toISOString().slice(0, 19).replace('T', ' ');
 }
 
+/** Silver is named on the bill ("Silver Bar", "Silver Ornaments"); other purities print as stored. */
+const SILVER_BILL_LABELS: Record<string, string> = {
+  '999': 'Silver Bar',
+  '92.5': 'Silver Ornaments',
+  '925': 'Silver Ornaments',
+};
+
+function billPurity(purity: string | null | undefined, material?: string | null): string {
+  const value = (purity || '22K').trim();
+  return (material || '').trim().toUpperCase() === 'SILVER' ? (SILVER_BILL_LABELS[value] ?? value) : value;
+}
+
 export interface InvoicePdfInput {
   invoiceNumber: string;
   purchasedAt: Date | string;
@@ -42,6 +54,7 @@ export interface InvoicePdfInput {
   items: Array<{
     itemName: string;
     barcode?: string | null;
+    material?: string | null;
     purity: string;
     grossWeightGm: number;
     netWeightGm: number;
@@ -90,13 +103,13 @@ export function buildJewelleryInvoicePdf(data: InvoicePdfInput): Buffer {
   });
   lines.push({ text: '-----------------------------------------------------------------------------------------', size: 8 });
   lines.push({ text: 'ITEMIZED JEWELLERY DETAILS', bold: true, size: 10 });
-  lines.push({ text: 'Item                      Barcode         Purity  Net(g)   Rate/g    Making    GST      Total', bold: true, size: 8 });
+  lines.push({ text: 'Item                      Barcode         Purity           Net(g)   Rate/g    Making    GST      Total', bold: true, size: 8 });
   lines.push({ text: '-----------------------------------------------------------------------------------------', size: 8 });
 
   for (const it of data.items) {
     const name = it.itemName.slice(0, 24).padEnd(25);
     const bc = (it.barcode || '-').slice(0, 14).padEnd(15);
-    const pur = (it.purity || '22K').slice(0, 6).padEnd(7);
+    const pur = billPurity(it.purity, it.material).slice(0, 16).padEnd(16);
     const wt = it.netWeightGm.toFixed(3).padEnd(8);
     const rt = String(Math.round(it.ratePerGm)).padEnd(9);
     const mk = String(Math.round(it.makingCharge)).padEnd(9);

@@ -82,14 +82,10 @@ export default async function StorePage({ params }: Props) {
                 <a href={`mailto:${branch.email}`} className="hover:text-primary">{branch.email}</a>
               </p>
             )}
-            {branch.openingHours ? (
-              <div className="flex gap-3 text-ink-soft">
-                <Clock className="mt-1 h-5 w-5 shrink-0 text-primary" aria-hidden />
-                <p className="whitespace-pre-line">{branch.openingHours}</p>
-              </div>
-            ) : (
-              <p className="text-sm text-ink-muted">Please call or WhatsApp us to confirm today’s opening hours.</p>
-            )}
+            <div className="flex gap-3 text-ink-soft">
+              <Clock className="mt-1 h-5 w-5 shrink-0 text-primary" aria-hidden />
+              <p className="whitespace-pre-line">{branch.openingHours ?? site.defaultOpeningHours}</p>
+            </div>
             <div className="flex flex-wrap gap-3">
               {phone && (
                 <a href={`tel:+91${phone}`} className={buttonClasses('outline')}>

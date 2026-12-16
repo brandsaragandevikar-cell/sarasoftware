@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { GOLD_DERIVED_DEFAULTS, addGst, removeGst, roundGoldRate, sortRates } from '../src/utils/liveRates.ts';
+import { GOLD_DERIVED_DEFAULTS, addGst, purityForMaterial, purityLabel, rateIdsToSave, removeGst, roundGoldRate, sortRates } from '../src/utils/liveRates.ts';
 
 describe('roundGoldRate', () => {
   it('rounds down when the last digit is 0-2', () => {
@@ -52,5 +52,52 @@ describe('GST handling for 24K', () => {
   });
   it('adds GST for display', () => {
     assert.equal(addGst(127670, 3), 131500);
+  });
+});
+
+describe('rateIdsToSave', () => {
+  const rates = [
+    { id: 'g24', material: 'GOLD', purity: '24K' },
+    { id: 'g22', material: 'GOLD', purity: '22K' },
+    { id: 'g18', material: 'GOLD', purity: '18K' },
+    { id: 's', material: 'SILVER', purity: '999' },
+  ];
+  const edits = { g24: { rate: '130000' }, g22: { rate: 119080 }, g18: { rate: 97500 }, s: { rate: '170000' } };
+
+  it('saves every recalculated gold rate with 24K, but not other metals', () => {
+    assert.deepEqual(rateIdsToSave(rates, edits, 'g24'), ['g24', 'g22', 'g18']);
+  });
+  it('saves only the chosen row for any other rate', () => {
+    assert.deepEqual(rateIdsToSave(rates, edits, 'g22'), ['g22']);
+    assert.deepEqual(rateIdsToSave(rates, edits, 's'), ['s']);
+  });
+  it('skips gold rates that have no unsaved change', () => {
+    assert.deepEqual(rateIdsToSave(rates, { g24: { rate: 130000 }, g18: { rate: 97500 } }, 'g24'), ['g24', 'g18']);
+  });
+});
+
+describe('purityLabel', () => {
+  it('shows silver by name and leaves other purities alone', () => {
+    assert.equal(purityLabel('999', 'SILVER'), 'Bar');
+    assert.equal(purityLabel('92.5', 'silver'), 'Ornaments');
+    assert.equal(purityLabel('925'), 'Ornaments');
+    assert.equal(purityLabel('22K', 'GOLD'), '22K');
+    assert.equal(purityLabel('999', 'GOLD'), '999');
+    assert.equal(purityLabel('950', 'PLATINUM'), '950');
+  });
+});
+
+describe('purityForMaterial', () => {
+  it('starts silver on Ornaments and understands names and old codes', () => {
+    assert.equal(purityForMaterial('SILVER', '22K'), '92.5');
+    assert.equal(purityForMaterial('silver', '925'), '92.5');
+    assert.equal(purityForMaterial('SILVER', '999'), '999');
+    assert.equal(purityForMaterial('SILVER', 'Bar'), '999');
+    assert.equal(purityForMaterial('SILVER', 'ornaments'), '92.5');
+  });
+  it('drops a silver purity when the material stops being silver', () => {
+    assert.equal(purityForMaterial('GOLD', '92.5'), '22K');
+    assert.equal(purityForMaterial('PLATINUM', '999'), '950');
+    assert.equal(purityForMaterial('GOLD', '18K'), '18K');
   });
 });

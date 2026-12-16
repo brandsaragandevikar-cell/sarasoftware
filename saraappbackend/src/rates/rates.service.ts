@@ -1,6 +1,7 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { Injectable, NotFoundException, Optional } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { PricingEngineService } from '../pricing-engine/pricing-engine.service';
+import { WebsiteRevalidator } from '../website/website-revalidator.service';
 import { CreateRateDto } from './dto/create-rate.dto';
 import { UpdateRateDto } from './dto/update-rate.dto';
 
@@ -9,7 +10,13 @@ export class RatesService {
   constructor(
     private prisma: PrismaService,
     private pricingEngine: PricingEngineService,
+    @Optional() private readonly websiteRevalidator?: WebsiteRevalidator,
   ) {}
+
+  /** The website caches the rates; ask it to show the new ones straight away. */
+  private refreshWebsite() {
+    void this.websiteRevalidator?.refresh(['rates']);
+  }
 
   async create(data: CreateRateDto, userId: string) {
     const created = await this.prisma.metalRate.create({
@@ -30,6 +37,7 @@ export class RatesService {
     });
 
     await this.pricingEngine.recalculateAffectedProducts(created.material, created.purity);
+    this.refreshWebsite();
 
     return created;
   }
@@ -80,6 +88,7 @@ export class RatesService {
     });
 
     await this.pricingEngine.recalculateAffectedProducts(updated.material, updated.purity);
+    this.refreshWebsite();
 
     return updated;
   }

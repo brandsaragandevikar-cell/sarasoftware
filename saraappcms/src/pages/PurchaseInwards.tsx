@@ -3,6 +3,8 @@ import { CheckCircle2, Eye, Loader2, PackagePlus, Plus, RotateCcw, Trash2 } from
 import { useAuthStore } from '../store/authStore';
 import { getRolePermissionSpec } from '../config/rolePermissions';
 import { apiRequest } from '../utils/api';
+import { PurityInput } from '../components/PurityInput';
+import { purityForMaterial, purityLabel } from '../utils/liveRates';
 
 interface Supplier {
   id: string;
@@ -347,7 +349,7 @@ export default function PurchaseInwards() {
                     <tr key={l.id}>
                       <td className="px-3 py-2">{l.lineNo}</td>
                       <td className="px-3 py-2 text-heading font-semibold">
-                        {l.itemName} ({l.purity})
+                        {l.itemName} ({purityLabel(l.purity)})
                       </td>
                       <td className="px-3 py-2">{l.piecesCount}</td>
                       <td className="px-3 py-2">
@@ -495,7 +497,7 @@ export default function PurchaseInwards() {
                       value={ln.material}
                       onChange={(e) => {
                         const next = [...lines];
-                        next[idx] = { ...ln, material: e.target.value };
+                        next[idx] = { ...ln, material: e.target.value, purity: purityForMaterial(e.target.value, ln.purity) };
                         setLines(next);
                       }}
                       className="bg-surface border border-fg/10 rounded px-3 py-1.5 text-sm text-heading"
@@ -505,13 +507,13 @@ export default function PurchaseInwards() {
                       <option value="PLATINUM">PLATINUM</option>
                       <option value="DIAMOND">DIAMOND</option>
                     </select>
-                    <input
-                      type="text"
+                    <PurityInput
+                      material={ln.material}
                       placeholder="Purity (22K)"
                       value={ln.purity}
-                      onChange={(e) => {
+                      onChange={(purity) => {
                         const next = [...lines];
-                        next[idx] = { ...ln, purity: e.target.value.toUpperCase() };
+                        next[idx] = { ...ln, purity: purity.toUpperCase() };
                         setLines(next);
                       }}
                       className="bg-surface border border-fg/10 rounded px-3 py-1.5 text-sm text-heading"

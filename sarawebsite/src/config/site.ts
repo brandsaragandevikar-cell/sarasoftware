@@ -51,6 +51,15 @@ export const site = {
     youtube: '',
   } as Record<'instagram' | 'facebook' | 'youtube', string>,
 
+  /** Store pages for the "Download Our App" buttons in the footer. Empty = shown as "Coming soon", without a link. */
+  appLinks: {
+    googlePlay: '',
+    appStore: '',
+  },
+
+  /** Shown for a showroom whose opening hours are not set in CMS > Branches. */
+  defaultOpeningHours: '10:30AM to 8:00PM',
+
   whatsappDefaultMessage: 'Hello, I would like to inquire about your jewellery.',
 
   /** Form cooldown after a successful submission (minutes). Override with NEXT_PUBLIC_FORM_COOLDOWN_MINUTES. */
@@ -282,3 +291,37 @@ export const appointmentTimes = ['11:00 AM', '12:00 PM', '1:00 PM', '3:00 PM', '
 
 /** Shown in the top bar and the gold rate widget. */
 export const goldRateNote = 'Indicative rates (gold & platinum per 10 gm, silver per kg), excluding GST and making charges. Confirm at the showroom.';
+
+/** Showrooms in the footer, in display order. Photos: public/images/showrooms (720 x 450). */
+export type FooterShowroom = { name: string; address: string; phoneDisplay: string; phoneTel: string; image: string };
+
+export const footerShowrooms: FooterShowroom[] = [
+  {
+    name: 'SARA Gandevikar Jewellers - Gold Section',
+    address: 'Dandia Bazar, Vadodara - 390001',
+    phoneDisplay: '0265 243 7743',
+    phoneTel: '+912652437743',
+    image: '/images/showrooms/gold-section.webp',
+  },
+  {
+    name: 'SARA Gandevikar Jewellers - Silver Section',
+    address: 'Mandar Square, Vadodara - 390001',
+    phoneDisplay: '081410 71749',
+    phoneTel: '+918141071749',
+    image: '/images/showrooms/silver-section.webp',
+  },
+  {
+    name: 'SARA Gandevikar Jewellers - Waghodia Road',
+    address: 'Waghodia Road, Vadodara - 390019',
+    phoneDisplay: '0265 256 7756',
+    phoneTel: '+912652567756',
+    image: '/images/showrooms/waghodia-road.webp',
+  },
+  {
+    name: 'SARA Gandevikar Jewellers - Race Course',
+    address: 'Race Course Rd, Vadodara - 390021',
+    phoneDisplay: '+91 99133 87779',
+    phoneTel: '+919913387779',
+    image: '/images/showrooms/race-course.webp',
+  },
+];

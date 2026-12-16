@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { CheckCircle2, KeyRound, Loader2, Lock, LogOut, Plus, ShieldCheck, XCircle } from 'lucide-react';
 import { cn } from '@/lib/utils/cn';
 import { buttonClasses } from '@/components/ui';
+import { isCustomerBranch } from '@/config/branches';
 import { formatINR } from '@/config/schemes';
 import {
   ApiError,
@@ -312,7 +313,7 @@ function EnrollForm({
   onErrorRef.current = onError;
 
   useEffect(() => {
-    Promise.all([goldSipApi.config(), goldSipApi.branches()])
+    Promise.all([goldSipApi.config(), goldSipApi.branches().then((list) => list.filter(isCustomerBranch))])
       .then(([cfg, br]) => {
         setConfig(cfg);
         setBranches(br);

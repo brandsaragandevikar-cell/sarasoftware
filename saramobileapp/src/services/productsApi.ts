@@ -72,7 +72,7 @@ function mapBackendProduct(raw: any, priceBreakup: any): Product {
     dynamicPurity = nameLower.includes('14k') ? '14K' : (nameLower.includes('22k') || nameLower.includes('22 karat') ? '22K' : '18K');
   } else if (nameLower.includes('silver') || cntrLower.includes('silver') || itemLower.startsWith('s.')) {
     dynamicMaterial = 'SILVER';
-    dynamicPurity = '925 Silver';
+    dynamicPurity = metalComponent?.purity === '999' ? '999 Silver' : '925 Silver';
   } else if (nameLower.includes('platinum') || itemLower.includes('platinum')) {
     dynamicMaterial = 'PLATINUM';
     dynamicPurity = '950 Platinum';

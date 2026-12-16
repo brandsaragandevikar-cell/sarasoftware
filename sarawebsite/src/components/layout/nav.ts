@@ -36,10 +36,22 @@ export function contentLinks(nav: Pick<NavData, 'hasBlog' | 'hasGallery'>) {
   ];
 }
 
-export const moreLinks = [
-  { name: 'About Us', href: '/about' },
-  { name: 'Custom Jewellery', href: '/custom-jewellery' },
-  { name: 'Gold Rate Today', href: '/gold-rate-today' },
-  { name: 'FAQs', href: '/faq' },
+/** The about page, shown in the main navigation after Offers & Schemes. */
+export const legacyLink = { name: 'Our Legacy', href: '/about' };
+
+/** Links on the right of the thin bar above the header (desktop and tablet). */
+export const quickLinks = [
+  { name: 'Blog', href: '/blog' },
+  { name: 'Our Stores', href: '/stores' },
   { name: 'Contact Us', href: '/contact' },
+  { name: 'FAQs', href: '/faq' },
+  { name: 'Gold Rate', href: '/gold-rate-today' },
+];
+
+/** Remaining phone-menu links (Our Legacy and Our Stores have their own place in that menu). */
+export const moreLinks = [
+  { name: 'Custom Jewellery', href: '/custom-jewellery' },
+  { name: 'Contact Us', href: '/contact' },
+  { name: 'FAQs', href: '/faq' },
+  { name: 'Gold Rate', href: '/gold-rate-today' },
 ];

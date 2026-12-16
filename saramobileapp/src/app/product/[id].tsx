@@ -25,6 +25,7 @@ import {
   CheckCircle2,
   PhoneCall,
 } from 'lucide-react-native';
+import { purityLabel } from '../../utils/purityLabel';
 
 /** Width of each card in horizontal scroll sections */
 const HORIZONTAL_CARD_WIDTH = 160;
@@ -105,7 +106,7 @@ export default function ProductDetailScreen() {
 
   const handleInquire = () => {
     const weightStr = product.grossWeight > 0 ? `, ${product.grossWeight}g` : '';
-    const message = `Hello SARA Gandevikar Jewellers, I am inquiring about the ${product.name} (SKU: ${product.sku}, ${product.purity}${weightStr}).`;
+    const message = `Hello SARA Gandevikar Jewellers, I am inquiring about the ${product.name} (SKU: ${product.sku}, ${purityLabel(product.purity, product.material)}${weightStr}).`;
     const url = `https://wa.me/919913387779?text=${encodeURIComponent(message)}`;
     Linking.openURL(url);
   };
@@ -152,7 +153,7 @@ export default function ProductDetailScreen() {
         <View style={styles.badgeRow}>
           <View style={styles.hallmarkBadge}>
             <ShieldCheck size={13} color={Colors.goldDark} />
-            <Text style={styles.hallmarkText}>{product.purity} Certified</Text>
+            <Text style={styles.hallmarkText}>{purityLabel(product.purity, product.material)} Certified</Text>
           </View>
           {product.grossWeight > 0 && (
             <View style={styles.weightBadge}>

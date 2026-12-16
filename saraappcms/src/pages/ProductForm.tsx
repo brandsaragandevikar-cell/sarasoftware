@@ -15,6 +15,8 @@ import {
 } from 'lucide-react';
 import { SearchableMultiSelect } from '../components/SearchableMultiSelect';
 import { API_BASE, BACKEND_ORIGIN } from '../utils/api';
+import { PurityInput } from '../components/PurityInput';
+import { purityForMaterial, purityLabel } from '../utils/liveRates';
 
 interface LinkedPieceSummary {
   id: string;
@@ -323,6 +325,9 @@ export default function ProductForm() {
   const updateComponent = (index: number, field: string, value: any) => {
     const newComps = [...formData.components];
     newComps[index][field] = value;
+    if (field === 'material') {
+      newComps[index].purity = purityForMaterial(String(value), newComps[index].purity || '');
+    }
     setFormData({ ...formData, components: newComps });
   };
 
@@ -449,7 +454,7 @@ export default function ProductForm() {
                     {lp.barcode || lp.piece_code} <span className="text-ink-400 font-normal">({lp.piece_code})</span>
                   </div>
                   <div className="text-ink-300">
-                    {lp.material} {lp.purity} • Gross {lp.actual_gross_weight_gm ?? lp.gross_weight_gm}g / Net {lp.actual_net_weight_gm ?? lp.net_gold_weight_gm}g
+                    {lp.material} {purityLabel(lp.purity, lp.material)} • Gross {lp.actual_gross_weight_gm ?? lp.gross_weight_gm}g / Net {lp.actual_net_weight_gm ?? lp.net_gold_weight_gm}g
                     {lp.diamond_weight_ct ? ` / Dia ${lp.diamond_weight_ct}ct` : ''}
                   </div>
                 </div>
@@ -698,7 +703,7 @@ export default function ProductForm() {
                   </div>
                   <div>
                     <label className="block text-xs font-medium text-ink-500 mb-1 uppercase tracking-wider">Purity</label>
-                    <input type="text" placeholder="e.g. 22K" value={comp.purity || ''} onChange={e => updateComponent(i, 'purity', e.target.value)} className="w-full bg-surface border border-fg/10 rounded text-sm px-2 py-1.5 text-heading" />
+                    <PurityInput material={comp.material} placeholder="e.g. 22K" value={comp.purity || ''} onChange={v => updateComponent(i, 'purity', v)} className="w-full bg-surface border border-fg/10 rounded text-sm px-2 py-1.5 text-heading" />
                   </div>
                   <div>
                     <label className="block text-xs font-medium text-ink-500 mb-1 uppercase tracking-wider">Rate Link</label>

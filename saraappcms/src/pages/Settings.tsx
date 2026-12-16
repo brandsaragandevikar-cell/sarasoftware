@@ -13,6 +13,8 @@ import { getRolePermissionSpec } from '../config/rolePermissions';
 import { canViewSettingsRoleMatrix } from '../config/role-visibility-matrix';
 import { RolePermissionMatrixModal } from '../components/role-permission-matrix-modal';
 import { apiRequest } from '../utils/api';
+import { PurityInput } from '../components/PurityInput';
+import { SILVER_PURITY_OPTIONS, purityForMaterial, purityLabel } from '../utils/liveRates';
 
 interface BillingConfigRow {
   id: string;
@@ -169,7 +171,13 @@ export default function Settings() {
     try {
       await apiRequest('/masters/purities', token, {
         method: 'POST',
-        body: JSON.stringify(purityForm),
+        body: JSON.stringify({
+          ...purityForm,
+          fineness_pct:
+            (purityForm.material === 'SILVER' &&
+              SILVER_PURITY_OPTIONS.find((o) => o.value === purityForm.purity)?.finenessPct) ||
+            purityForm.fineness_pct,
+        }),
       });
       setPurityForm({ material: 'GOLD', purity: '', fineness_pct: 91.6 });
       await loadAll();
@@ -454,7 +462,7 @@ export default function Settings() {
                 className="flex items-center justify-between bg-canvas border border-fg/5 rounded-lg px-3 py-2 text-sm"
               >
                 <span className="text-heading font-semibold">
-                  {p.material} • {p.purity}
+                  {p.material} • {purityLabel(p.purity, p.material)}
                 </span>
                 <span className="font-mono text-gold-400">{p.fineness_pct}%</span>
               </div>
@@ -465,7 +473,13 @@ export default function Settings() {
               <div className="grid grid-cols-2 gap-2">
                 <select
                   value={purityForm.material}
-                  onChange={(e) => setPurityForm({ ...purityForm, material: e.target.value })}
+                  onChange={(e) =>
+                    setPurityForm({
+                      ...purityForm,
+                      material: e.target.value,
+                      purity: purityForMaterial(e.target.value, purityForm.purity),
+                    })
+                  }
                   className="bg-canvas border border-fg/10 rounded-lg px-2 py-2 text-xs text-heading"
                 >
                   <option value="GOLD">GOLD</option>
@@ -473,12 +487,12 @@ export default function Settings() {
                   <option value="PLATINUM">PLATINUM</option>
                   <option value="DIAMOND">DIAMOND</option>
                 </select>
-                <input
-                  type="text"
+                <PurityInput
+                  material={purityForm.material}
                   required
                   placeholder="Purity (e.g. 22K)"
                   value={purityForm.purity}
-                  onChange={(e) => setPurityForm({ ...purityForm, purity: e.target.value.toUpperCase() })}
+                  onChange={(purity) => setPurityForm({ ...purityForm, purity: purity.toUpperCase() })}
                   className="bg-canvas border border-fg/10 rounded-lg px-2 py-2 text-xs text-heading"
                 />
               </div>

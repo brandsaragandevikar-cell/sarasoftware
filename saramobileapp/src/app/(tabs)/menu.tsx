@@ -174,7 +174,7 @@ export default function MenuScreen() {
                 category: 'all',
               },
               {
-                title: '925 Sterling Silver',
+                title: 'Silver Ornaments',
                 subtitle: 'Payal, puja articles, chains & gifts',
                 category: 'all',
               },

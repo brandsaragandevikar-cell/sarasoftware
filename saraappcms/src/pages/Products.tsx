@@ -16,6 +16,7 @@ import type { ColumnDef } from '@tanstack/react-table';
 import { DataTable } from '../components/DataTable/DataTable';
 import { SummaryCards } from '../components/DataTable/SummaryCards';
 import { apiRequest, API_BASE, BACKEND_ORIGIN } from '../utils/api';
+import { purityLabel } from '../utils/liveRates';
 
 interface Product {
   id: string;
@@ -515,7 +516,7 @@ export default function Products() {
                   <td className="px-4 py-3">
                     <div className="text-heading font-semibold">{row.itemName}</div>
                     <div className="text-xs text-ink-400 font-mono">
-                      {row.material} {row.purity} • Gross {row.grossWeightGm}g / Net {row.netWeightGm}g
+                      {row.material} {purityLabel(row.purity, row.material)} • Gross {row.grossWeightGm}g / Net {row.netWeightGm}g
                       {row.diamondWeightCt > 0 ? ` / Dia ${row.diamondWeightCt}ct` : ''}
                     </div>
                   </td>

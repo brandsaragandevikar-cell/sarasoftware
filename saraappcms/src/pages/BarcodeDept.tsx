@@ -12,6 +12,7 @@ import { useAuthStore } from '../store/authStore';
 import { useSyncedBranches } from '../store/branchStore';
 import { getRolePermissionSpec } from '../config/rolePermissions';
 import { apiRequest } from '../utils/api';
+import { purityLabel } from '../utils/liveRates';
 
 interface PieceRow {
   id: string;
@@ -486,7 +487,7 @@ export default function BarcodeDept() {
                         <div>
                           <span className="font-mono font-bold text-gold-400">{p.pieceCode}</span>
                           <span className="ml-2 text-heading">{p.itemName}</span>
-                          <span className="ml-2 text-xs text-ink-400">({p.purity})</span>
+                          <span className="ml-2 text-xs text-ink-400">({purityLabel(p.purity, p.material)})</span>
                         </div>
                       </div>
                       <span className="text-xs font-mono">
@@ -537,7 +538,7 @@ export default function BarcodeDept() {
                   <td className="px-4 py-3">
                     <div className="text-heading font-semibold">{p.itemName}</div>
                     <div className="text-xs text-ink-400">
-                      {p.material || 'GOLD'} {p.purity} • {p.purchaseVoucherNumber}
+                      {p.material || 'GOLD'} {purityLabel(p.purity, p.material)} • {p.purchaseVoucherNumber}
                     </div>
                   </td>
                   <td className="px-4 py-3 text-xs font-mono text-ink-300">
@@ -773,7 +774,7 @@ export default function BarcodeDept() {
                 Tag &amp; Verify Physical Weight ({tagTarget.pieceCode})
               </h3>
               <p className="text-xs text-ink-400 mt-0.5">
-                {tagTarget.itemName} • {tagTarget.material || 'GOLD'} {tagTarget.purity} — Pricing Engine will create/update the draft Product automatically.
+                {tagTarget.itemName} • {tagTarget.material || 'GOLD'} {purityLabel(tagTarget.purity, tagTarget.material)} — Pricing Engine will create/update the draft Product automatically.
               </p>
             </div>
             <div className="grid grid-cols-2 gap-3">

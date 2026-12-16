@@ -17,6 +17,7 @@ import { RegisterProduct } from '@/components/common/ProductContext';
 import { JsonLd } from '@/components/common/JsonLd';
 import { Accordion, Badge, ButtonLink, buttonClasses } from '@/components/ui';
 import { WhatsAppAnchor } from '@/components/common/SiteSettings';
+import { metalWithPurity, purityLabel } from '@/lib/utils/purity';
 
 export const revalidate = 300;
 
@@ -34,7 +35,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   if (!product) return { title: 'Jewellery not found', robots: { index: false } };
   const desc =
     product.shortDescription ??
-    `${product.name}${product.purity || product.metal ? ` in ${[product.purity, product.metal].filter(Boolean).join(' ')}` : ''} from ${site.name}, ${site.city}. Ask for today’s price on WhatsApp.`;
+    `${product.name}${product.purity || product.metal ? ` in ${metalWithPurity(product.metal, product.purity)}` : ''} from ${site.name}, ${site.city}. Ask for today’s price on WhatsApp.`;
   return pageMetadata({ title: product.name, description: desc, path: `/product/${product.slug}`, image: product.images[0]?.url });
 }
 
@@ -48,7 +49,7 @@ export default async function ProductPage({ params }: Props) {
   const specs: [string, string | undefined][] = [
     ['SKU', product.sku || undefined],
     ['Metal', product.metal],
-    ['Purity', product.purity],
+    ['Purity', purityLabel(product.purity, product.metal)],
     ['Gross weight', formatWeight(product.grossWeight)],
     ['Net weight', formatWeight(product.netWeight)],
     ['Stone weight', formatWeight(product.stoneWeight)],
@@ -102,7 +103,7 @@ export default async function ProductPage({ params }: Props) {
                 </ButtonLink>
                 <WishlistButton
                   withLabel
-                  item={{ slug: product.slug, name: product.name, sku: product.sku, image: product.images[0]?.url, meta: [product.purity, product.metal].filter(Boolean).join(' ') }}
+                  item={{ slug: product.slug, name: product.name, sku: product.sku, image: product.images[0]?.url, meta: metalWithPurity(product.metal, product.purity) }}
                 />
               </div>
             </div>

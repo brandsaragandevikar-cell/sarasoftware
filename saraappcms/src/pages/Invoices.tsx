@@ -26,6 +26,8 @@ import {
 } from '../utils/phone';
 import { DataTable } from '../components/DataTable/DataTable';
 import { SummaryCards } from '../components/DataTable/SummaryCards';
+import { PurityInput } from '../components/PurityInput';
+import { purityForMaterial } from '../utils/liveRates';
 
 interface BranchOption {
   id: string;
@@ -1628,11 +1630,13 @@ export default function Invoices() {
                           value={it.material}
                           onChange={(e) => {
                             const nextMat = e.target.value;
+                            const nextPurity = purityForMaterial(nextMat, it.purity);
                             const next = [...items];
                             next[idx] = {
                               ...it,
                               material: nextMat,
-                              rate_per_gm: resolveLiveRate(nextMat, it.purity),
+                              purity: nextPurity,
+                              rate_per_gm: resolveLiveRate(nextMat, nextPurity),
                             };
                             setItems(next);
                           }}
@@ -1646,11 +1650,10 @@ export default function Invoices() {
                       </div>
                       <div>
                         <label className="block text-[11px] text-ink-400 mb-1">Purity</label>
-                        <input
-                          type="text"
+                        <PurityInput
+                          material={it.material}
                           value={it.purity}
-                          onChange={(e) => {
-                            const nextPurity = e.target.value;
+                          onChange={(nextPurity) => {
                             const next = [...items];
                             next[idx] = {
                               ...it,

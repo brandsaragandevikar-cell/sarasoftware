@@ -10,7 +10,7 @@ import { schemeLinks } from '@/config/schemes';
 import { ButtonLink } from '@/components/ui';
 import { buildMobileMenu } from './mega-menu-groups';
 import { MegaMenuGroupCard } from './MegaMenuGroupCard';
-import { contentLinks, metalLinks, moreLinks, type NavData } from './nav';
+import { contentLinks, legacyLink, metalLinks, moreLinks, type NavData } from './nav';
 
 /**
  * Slide-in drawer with accordion sections (native <details>, keyboard accessible).
@@ -64,6 +64,12 @@ export function MobileMenu({ nav, open, onClose }: { nav: NavData; open: boolean
       </ul>,
     );
 
+  const directLink = (l: { name: string; href: string }) => (
+    <Link key={l.href} href={l.href} onClick={onClose} className="border-b border-line px-5 py-4 font-medium hover:text-primary">
+      {l.name}
+    </Link>
+  );
+
   return createPortal(
     <div className="fixed inset-0 z-50 lg:hidden" role="dialog" aria-modal="true" aria-label="Menu">
       <button type="button" aria-label="Close menu" className="absolute inset-0 bg-[var(--bg-overlay)]" onClick={onClose} />
@@ -89,6 +95,7 @@ export function MobileMenu({ nav, open, onClose }: { nav: NavData; open: boolean
           nav.collections.map((c) => ({ name: c.name, href: `/collections/${c.slug}` })),
         )}
         {group('Offers & Schemes', schemeLinks)}
+        {directLink(legacyLink)}
         {group('Our Stores', [
           ...nav.branches.map((b) => ({ name: b.name, href: `/stores/${b.slug}` })),
           { name: 'All stores', href: '/stores' },
@@ -97,11 +104,7 @@ export function MobileMenu({ nav, open, onClose }: { nav: NavData; open: boolean
           { name: 'Wishlist', href: '/wishlist' },
           ...moreLinks,
           ...contentLinks(nav),
-        ].map((l) => (
-          <Link key={l.href} href={l.href} onClick={onClose} className="border-b border-line px-5 py-4 font-medium hover:text-primary">
-            {l.name}
-          </Link>
-        ))}
+        ].map(directLink)}
         <div className="space-y-2.5 p-5">
           <ButtonLink href="/schemes/suvarna-samruddhi#enroll" variant="outline" className="w-full" onClick={onClose}>
             My Gold SIP (Login / Register)

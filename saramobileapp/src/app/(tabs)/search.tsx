@@ -332,7 +332,7 @@ export default function SearchScreen() {
             {[
               { label: '22K Gold Jewellery', query: '22k' },
               { label: 'Diamond Collection', query: 'diamond' },
-              { label: '925 Sterling Silver', query: 'silver' },
+              { label: 'Silver Ornaments', query: 'silver' },
               { label: 'Platinum Pieces', query: 'platinum' },
             ].map((metal) => (
               <TouchableOpacity

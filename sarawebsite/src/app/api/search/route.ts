@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { getProducts } from '@/lib/api/catalog';
 import { clientIp, rateLimit } from '@/lib/security/rateLimit';
+import { metalWithPurity } from '@/lib/utils/purity';
 
 /** Live search suggestions for the header (safe product fields only). */
 export async function GET(request: Request) {
@@ -17,7 +18,7 @@ export async function GET(request: Request) {
         name: p.name,
         slug: p.slug,
         image: p.images[0]?.url ?? null,
-        meta: [p.purity, p.metal].filter(Boolean).join(' '),
+        meta: metalWithPurity(p.metal, p.purity),
       })),
     },
     { headers: { 'Cache-Control': 'public, s-maxage=60, stale-while-revalidate=300' } },

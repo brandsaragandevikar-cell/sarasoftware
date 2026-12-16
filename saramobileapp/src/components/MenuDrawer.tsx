@@ -52,7 +52,7 @@ const METAL_FILTERS = [
     purity: 'Diamond',
   },
   {
-    title: '925 Sterling Silver',
+    title: 'Silver Ornaments',
     subtitle: 'Payal, mekhla, puja articles & gifts',
     purity: 'Silver',
   },

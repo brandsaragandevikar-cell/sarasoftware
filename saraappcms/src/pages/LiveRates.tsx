@@ -11,7 +11,8 @@ import {
   GOLD_DERIVED_DEFAULTS,
   addGst,
   removeGst,
-  PURITY_LABELS,
+  purityLabel,
+  rateIdsToSave,
   rateKey,
   roundGoldRate,
   sortRates,
@@ -172,48 +173,52 @@ export default function LiveRates() {
   const handleUpdate = useCallback(
     async (id: string) => {
       if (!canEditRates) return;
-      const edit = edits[id];
-      if (!edit || edit.rate === undefined || edit.rate === '') {
-        alert('Please enter a valid rate.');
-        return;
-      }
       if (!token) {
         alert('Please sign in to update rates.');
         return;
       }
 
+      // Saving 24K also saves the gold rates recalculated from it
+      const ids = rateIdsToSave(rates, edits, id);
+      const updates = ids.map((rateId) => ({ id: rateId, rate: parseFloat(String(edits[rateId]?.rate ?? '')) }));
+      const invalid = updates.find((u) => Number.isNaN(u.rate) || u.rate <= 0);
+      if (invalid) {
+        const row = rates.find((r) => r.id === invalid.id);
+        alert(`Please enter a valid rate for ${row ? `${row.material} ${purityLabel(row.purity, row.material)}` : 'this row'}.`);
+        return;
+      }
+
       try {
-        const parsedRate = parseFloat(edit.rate.toString());
-        if (Number.isNaN(parsedRate) || parsedRate <= 0) {
-          alert('Please enter a positive rate.');
-          return;
-        }
-        const res = await fetch(`${API_BASE}/admin/rates/${id}`, {
-          method: 'PUT',
-          headers: {
-            'Content-Type': 'application/json',
-            Authorization: `Bearer ${token}`,
-          },
-          body: JSON.stringify({ rate: parsedRate }),
-        });
+        await Promise.all(
+          updates.map(async (u) => {
+            const res = await fetch(`${API_BASE}/admin/rates/${u.id}`, {
+              method: 'PUT',
+              headers: {
+                'Content-Type': 'application/json',
+                Authorization: `Bearer ${token}`,
+              },
+              body: JSON.stringify({ rate: u.rate }),
+            });
+            if (!res.ok) {
+              const errBody = (await res.json().catch(() => null)) as { message?: string } | null;
+              throw new Error(errBody?.message || 'Failed to update rate');
+            }
+          }),
+        );
 
-        if (!res.ok) {
-          const errBody = (await res.json().catch(() => null)) as { message?: string } | null;
-          throw new Error(errBody?.message || 'Failed to update rate');
-        }
-
-        alert('Rate updated successfully!');
+        alert(ids.length > 1 ? 'All gold rates updated successfully!' : 'Rate updated successfully!');
         setEdits((prev) => {
           const next = { ...prev };
-          delete next[id];
+          ids.forEach((rateId) => delete next[rateId]);
           return next;
         });
+        if (id === gold24Rate?.id) setGold24Inclusive('');
         await fetchRates();
       } catch (err: unknown) {
         alert(`Error updating rate: ${err instanceof Error ? err.message : 'Update failed'}`);
       }
     },
-    [canEditRates, edits, token, fetchRates],
+    [canEditRates, rates, edits, token, gold24Rate, fetchRates],
   );
 
   const handleUpdateAll = async () => {
@@ -275,7 +280,7 @@ export default function LiveRates() {
               {row.original.material}
             </p>
             <div className="inline-flex items-center px-2 py-0.5 mt-1 rounded text-xs font-medium bg-fg/10 text-ink-300">
-              {PURITY_LABELS[rateKey(row.original)] ?? row.original.purity}
+              {purityLabel(row.original.purity, row.original.material)}
             </div>
           </div>
         ),
@@ -309,7 +314,7 @@ export default function LiveRates() {
                 </span>
                 <input
                   type="number"
-                  aria-label={`${row.original.material} ${row.original.purity} rate`}
+                  aria-label={`${row.original.material} ${purityLabel(row.original.purity, row.original.material)} rate`}
                   value={displayVal}
                   onChange={(e) => meta?.handleRateChange(row.original, e.target.value)}
                   className="w-32 bg-canvas border border-fg/10 rounded-lg pl-8 pr-3 py-2 text-[14px] text-heading focus:border-info-500 focus:ring-1 focus:ring-info-500 outline-none transition"

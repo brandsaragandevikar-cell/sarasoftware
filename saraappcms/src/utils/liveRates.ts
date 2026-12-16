@@ -13,8 +13,36 @@ export const RATE_ORDER = [
   'PLATINUM|950',
 ];
 
-/** Stored purity code -> label shown to users. Silver stays "92.5" in the database so existing products keep pricing. */
-export const PURITY_LABELS: Record<string, string> = { 'SILVER|92.5': '925' };
+/**
+ * Stored silver purity code -> name shown to users. The codes stay in the database
+ * ("999", "92.5") so existing products and bills keep pricing.
+ */
+const SILVER_PURITY_LABELS: Record<string, string> = { '999': 'Bar', '92.5': 'Ornaments', '925': 'Ornaments' };
+
+/** Purity as shown to users. Leave material out only where the record does not carry it. */
+export const purityLabel = (purity: string, material?: string | null): string => {
+  if (material && material.trim().toUpperCase() !== 'SILVER') return purity;
+  return SILVER_PURITY_LABELS[(purity || '').trim()] ?? purity;
+};
+
+/** Silver choices on entry screens: staff pick the name, the code is what gets saved. */
+export const SILVER_PURITY_OPTIONS = [
+  { value: '92.5', label: 'Ornaments', finenessPct: 92.5 },
+  { value: '999', label: 'Bar', finenessPct: 99.9 },
+];
+
+const isSilver = (material?: string | null) => (material || '').trim().toUpperCase() === 'SILVER';
+
+/**
+ * Purity to use once a material is chosen: silver is always one of the two silver codes
+ * (Ornaments unless it already is Bar), and a silver code is not carried over to another metal.
+ */
+export const purityForMaterial = (material: string, purity: string): string => {
+  const current = (purity || '').trim();
+  if (isSilver(material)) return current === '999' || current.toUpperCase() === 'BAR' ? '999' : '92.5';
+  if (!(current in SILVER_PURITY_LABELS)) return purity;
+  return material.trim().toUpperCase() === 'PLATINUM' ? '950' : '22K';
+};
 
 /** Gold purities derived from 24K, with BIS hallmark fineness % used when Purity Master is unavailable. */
 export const GOLD_DERIVED_DEFAULTS: Record<string, number> = {
@@ -27,6 +55,20 @@ export const GOLD_DERIVED_DEFAULTS: Record<string, number> = {
 
 export const rateKey = (r: { material: string; purity: string }) =>
   `${r.material.toUpperCase()}|${r.purity.toUpperCase()}`;
+
+/**
+ * Rates to save when "Update Rate" is pressed on one row: saving GOLD 24K also saves the other
+ * gold rates recalculated from it; any other row saves only itself.
+ */
+export const rateIdsToSave = (
+  rates: { id: string; material: string; purity: string }[],
+  edits: Record<string, unknown>,
+  id: string,
+): string[] => {
+  const row = rates.find((r) => r.id === id);
+  if (!row || rateKey(row) !== 'GOLD|24K') return [id];
+  return [id, ...rates.filter((r) => r.id !== id && r.material.toUpperCase() === 'GOLD' && edits[r.id]).map((r) => r.id)];
+};
 
 export const sortRates = <T extends { material: string; purity: string }>(list: T[]): T[] => {
   const pos = (r: T) => {

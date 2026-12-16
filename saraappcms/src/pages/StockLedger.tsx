@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { History, Loader2, Search } from 'lucide-react';
 import { useAuthStore } from '../store/authStore';
 import { apiRequest } from '../utils/api';
+import { purityLabel } from '../utils/liveRates';
 
 interface StockSummaryData {
   totalLivePieces: number;
@@ -181,7 +182,7 @@ export default function StockLedger() {
                   <td className="px-4 py-3">
                     <div className="text-heading font-semibold">{p.itemName}</div>
                     <div className="text-xs text-ink-400">
-                      {p.purity} • Gross {p.grossWeightGm}g • Net {p.netGoldWeightGm}g
+                      {purityLabel(p.purity)} • Gross {p.grossWeightGm}g • Net {p.netGoldWeightGm}g
                     </div>
                   </td>
                   <td className="px-4 py-3 text-ink-300 text-xs">

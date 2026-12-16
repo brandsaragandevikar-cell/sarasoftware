@@ -12,6 +12,7 @@ import { ShoppingBag, MapPin, Calendar, Receipt, Sparkles, LogIn } from 'lucide-
 import { Colors } from '../theme/colors';
 import { useAuthStore } from '../store/useAuthStore';
 import { staffApi, JewelleryInvoiceRecord } from '../services/staffApi';
+import { purityLabel } from '../utils/purityLabel';
 
 export default function MyPurchasesScreen() {
   const router = useRouter();
@@ -127,7 +128,7 @@ export default function MyPurchasesScreen() {
                 <View style={{ flex: 1 }}>
                   <Text style={styles.itemName}>{item.itemName}</Text>
                   <Text style={styles.itemSub}>
-                    {item.material} • {item.purity} • {item.netWeightGm} gm × {item.quantity}
+                    {item.material} • {purityLabel(item.purity, item.material)} • {item.netWeightGm} gm × {item.quantity}
                   </Text>
                 </View>
                 <Text style={styles.itemPrice}>₹{item.lineTotal.toLocaleString('en-IN')}</Text>

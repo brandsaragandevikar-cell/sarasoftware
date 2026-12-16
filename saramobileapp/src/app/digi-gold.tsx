@@ -26,7 +26,7 @@ export default function DigiGoldScreen() {
 
       <Text style={styles.title}>Digi Gold & Silver</Text>
       <Text style={styles.subtitle}>
-        Invest digitally in 24K pure gold & 999 silver with 100% security and instant redemption.
+        Invest digitally in 24K pure gold & Silver Bar with 100% security and instant redemption.
       </Text>
 
       <View style={styles.comingSoonBadge}>

@@ -12,7 +12,7 @@ const icons = {
   ),
 };
 
-/** `circled`: icons in light circles (footer). */
+/** `circled`: larger gold icons in outlined circles (footer). */
 export function SocialIcons({
   className,
   social = site.social,
@@ -27,8 +27,8 @@ export function SocialIcons({
   return (
     <div className={cn('flex items-center gap-3', className)}>
       {links.map(([name, url]) => (
-        <a key={name} href={url} target="_blank" rel="noopener noreferrer" aria-label={`SARA on ${name}`} className={circled ? 'flex h-9 w-9 items-center justify-center rounded-full bg-on-dark text-footer transition-colors hover:bg-gold-light' : 'opacity-90 hover:opacity-100'}>
-          <svg viewBox="0 0 24 24" className="h-4 w-4 fill-current" aria-hidden>
+        <a key={name} href={url} target="_blank" rel="noopener noreferrer" aria-label={`SARA on ${name}`} className={circled ? 'flex h-12 w-12 items-center justify-center rounded-full border border-gold-light text-gold-light transition-colors hover:bg-gold-light hover:text-footer' : 'opacity-90 hover:opacity-100'}>
+          <svg viewBox="0 0 24 24" className={cn('fill-current', circled ? 'h-6 w-6' : 'h-4 w-4')} aria-hidden>
             {icons[name]}
           </svg>
         </a>

@@ -9,6 +9,7 @@ import {
 import { ChevronUp, ChevronDown, Sparkles } from 'lucide-react-native';
 import { LiveMetalRate } from '../types';
 import { rateUnitLabel } from '../services/productsApi';
+import { purityLabel } from '../utils/purityLabel';
 
 const AUTO_SLIDE_INTERVAL = 3500;
 
@@ -140,7 +141,7 @@ export const RatesBanner: React.FC<RatesBannerProps> = ({ rates }) => {
                           {rate.metal}
                         </Text>
                         <Text style={styles.purityBadge} numberOfLines={1}>
-                          {rate.purity}
+                          {purityLabel(rate.purity, rate.metal)}
                         </Text>
                       </View>
 

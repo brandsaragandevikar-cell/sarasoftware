@@ -61,7 +61,7 @@ export function ProductListing({
         </div>
         <div>
           <h2 className="mb-3 font-body text-sm font-semibold uppercase tracking-wide text-ink">Purity</h2>
-          <ul className="flex flex-wrap gap-2">{PURITIES.map((p) => chip(p === '92.5' ? '92.5 Silver' : p, 'purity', p))}</ul>
+          <ul className="flex flex-wrap gap-2">{PURITIES.map((p) => chip(p === '92.5' ? 'Silver Ornaments' : p, 'purity', p))}</ul>
         </div>
         {(params.metal || params.purity) && (
           <Link href={hrefWith(basePath, params, { metal: undefined, purity: undefined, page: undefined })} className="text-sm text-primary hover:underline">

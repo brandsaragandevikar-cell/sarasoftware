@@ -1,11 +1,5 @@
 import Link from 'next/link';
-
-const links = [
-  { name: 'About Us', href: '/about' },
-  { name: 'Blog', href: '/blog' },
-  { name: 'Contact Us', href: '/contact' },
-  { name: 'FAQs', href: '/faq' },
-];
+import { quickLinks } from './nav';
 
 /**
  * Thin bar under the top bar (same height): today's 22K gold rate on the left, quick links on
@@ -24,7 +18,7 @@ export function InfoBar({ goldRate22k }: { goldRate22k?: number }) {
         )}
         <nav aria-label="Quick links" className="hidden md:block">
           <ul className="flex items-center gap-6">
-            {links.map((l) => (
+            {quickLinks.map((l) => (
               <li key={l.href}>
                 <Link href={l.href} className="transition-colors hover:text-primary">
                   {l.name}

@@ -3,14 +3,17 @@ import { describe, it, beforeEach, expect, vi } from 'vitest';
 import { RatesService } from './rates.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { PricingEngineService } from '../pricing-engine/pricing-engine.service';
+import { WebsiteRevalidator } from '../website/website-revalidator.service';
 import { NotFoundException } from '@nestjs/common';
 
 describe('RatesService', () => {
   let service: RatesService;
   let prisma: any;
   let pricingEngine: any;
+  const revalidator = { refresh: vi.fn().mockResolvedValue(undefined) };
 
   beforeEach(async () => {
+    revalidator.refresh.mockClear();
     const prismaMock = {
       metalRate: {
         create: vi.fn(),
@@ -33,6 +36,7 @@ describe('RatesService', () => {
         RatesService,
         { provide: PrismaService, useValue: prismaMock },
         { provide: PricingEngineService, useValue: pricingEngineMock },
+        { provide: WebsiteRevalidator, useValue: revalidator },
       ],
     }).compile();
 
@@ -73,6 +77,7 @@ describe('RatesService', () => {
       }),
     });
     expect(pricingEngine.recalculateAffectedProducts).toHaveBeenCalledWith('GOLD', '22K');
+    expect(revalidator.refresh).toHaveBeenCalledWith(['rates']);
   });
 
   it('should update rate and trigger price recalculation', async () => {
@@ -110,6 +115,7 @@ describe('RatesService', () => {
       }),
     });
     expect(pricingEngine.recalculateAffectedProducts).toHaveBeenCalledWith('GOLD', '22K');
+    expect(revalidator.refresh).toHaveBeenCalledWith(['rates']);
   });
 
   it('should throw NotFoundException if rate to update does not exist', async () => {

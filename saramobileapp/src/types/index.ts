@@ -33,7 +33,7 @@ export interface Product {
   categoryId?: string;
   collection?: string;
   material: 'GOLD' | 'SILVER' | 'PLATINUM' | 'DIAMOND';
-  purity: '24K' | '22K' | '18K' | '14K' | '925 Silver' | '950 Platinum';
+  purity: '24K' | '22K' | '18K' | '14K' | '925 Silver' | '999 Silver' | '950 Platinum';
   grossWeight: number; // gross weight in grams
   netWeight: number;  // net weight in grams (without stones/diamonds)
   diamondWeightCarat?: number;

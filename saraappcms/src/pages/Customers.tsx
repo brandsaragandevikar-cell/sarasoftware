@@ -26,6 +26,7 @@ import {
 import { DataTable } from '../components/DataTable/DataTable';
 import { SummaryCards } from '../components/DataTable/SummaryCards';
 import { API_BASE } from '../utils/api';
+import { purityLabel } from '../utils/liveRates';
 
 interface BranchSummary {
   id: string;
@@ -1255,7 +1256,7 @@ export default function Customers() {
                               {inv.items.map((item) => (
                                 <div key={item.id} className="flex justify-between text-xs text-ink-300">
                                   <span>
-                                    {item.item_name} ({item.material} {item.purity} • {item.net_weight_gm}g × {item.quantity})
+                                    {item.item_name} ({item.material} {purityLabel(item.purity, item.material)} • {item.net_weight_gm}g × {item.quantity})
                                   </span>
                                   <span className="font-semibold text-heading">
                                     ₹{item.line_total.toLocaleString('en-IN')}

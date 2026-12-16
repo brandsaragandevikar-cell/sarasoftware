@@ -1,6 +1,7 @@
 import 'server-only';
 import { cache } from 'react';
 import type { Branch, MetalRate } from '@/types';
+import { isCustomerBranch } from '@/config/branches';
 import { absoluteMediaUrl, apiGet, asList } from './client';
 import { num, slugify, str, titleCase } from '@/lib/utils/format';
 
@@ -43,7 +44,7 @@ export const getBranches = cache(async (): Promise<Branch[]> => {
   const payload = await apiGet('/branches', { tags: ['branches'], revalidate: 3600 });
   const branches = asList(payload)
     .map(mapBranch)
-    .filter((b): b is Branch => b !== null);
+    .filter((b): b is Branch => b !== null && isCustomerBranch(b));
   // Keep slugs unique even if two branches share a name.
   const seen = new Map<string, number>();
   for (const b of branches) {

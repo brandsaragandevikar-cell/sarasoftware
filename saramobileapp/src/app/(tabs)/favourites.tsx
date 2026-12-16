@@ -13,6 +13,7 @@ import { useFavouritesStore } from '../../store/useFavouritesStore';
 import { useCompareStore } from '../../store/useCompareStore';
 import { useRouter } from 'expo-router';
 import { Heart, Trash2, Scale, ArrowRight, Sparkles } from 'lucide-react-native';
+import { purityLabel } from '../../utils/purityLabel';
 
 export default function FavouritesScreen() {
   const router = useRouter();
@@ -88,7 +89,7 @@ export default function FavouritesScreen() {
 
                 <View style={styles.favInfo}>
                   <View style={styles.metaRow}>
-                    <Text style={styles.purityBadge}>{item.purity}</Text>
+                    <Text style={styles.purityBadge}>{purityLabel(item.purity, item.material)}</Text>
                     <Text style={styles.skuText}>SKU: {item.sku}</Text>
                   </View>
 

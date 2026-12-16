@@ -8,7 +8,7 @@
 export type SchemeLink = { name: string; href: string };
 
 export const schemeLinks: SchemeLink[] = [
-  { name: 'Sara Suvarna Samruddhi Gold Savings Scheme', href: '/schemes/suvarna-samruddhi' },
+  { name: 'Sara Suvarna Samruddhi', href: '/schemes/suvarna-samruddhi' },
   { name: 'Sara Suvarna Vruddhi', href: '/schemes/suvarna-vruddhi' },
   { name: 'Gold Rate Booking', href: '/schemes/gold-rate-booking' },
 ];
