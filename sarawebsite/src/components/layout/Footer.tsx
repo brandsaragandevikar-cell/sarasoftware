@@ -9,7 +9,7 @@ import type { SiteSettings } from '@/lib/api/website';
 const legalLinks = [
   { name: 'Terms & Conditions', href: '/terms' },
   { name: 'Privacy Policy', href: '/privacy-policy' },
-  { name: 'Exchange Policy', href: '/exchange-policy' },
+  { name: 'Exchange, Refund & Shipping Policy', href: '/exchange-policy' },
   { name: 'Cookies', href: '/cookies' },
 ];
 

@@ -9,6 +9,9 @@
  * backend API, never from here.
  */
 
+import type { PageBlock } from '@/lib/content/parse';
+import { cookiesPage, exchangePage, privacyPage, termsPage } from './policies';
+
 export const site = {
   name: 'SARA Gandevikar Jewellers',
   legalName: 'SARA Gandevikar Jewellers Pvt. Ltd.',
@@ -152,7 +155,7 @@ export const whyChooseUs = [
   { title: 'BIS Hallmarked Gold', text: 'Every gold piece carries BIS hallmark and HUID for assured purity.', icon: 'shield' },
   { title: 'Certified Diamonds', text: 'Diamond jewellery with certification you can verify.', icon: 'gem' },
   { title: 'Transparent Exchange', text: 'Clear exchange and buy-back terms, explained at the counter.', icon: 'refresh' },
-  { title: 'Trusted Since 1927', text: 'Four generations of craftsmanship and family trust in Vadodara.', icon: 'award' },
+  { title: 'Trusted Since 1927', text: 'Three generations of craftsmanship and family trust in Vadodara.', icon: 'award' },
 ] as const;
 
 /** Testimonials appear on the home page only when real customer reviews are added here. */
@@ -193,11 +196,8 @@ export const faqs: Faq[] = [
   },
 ];
 
-/**
- * Simple CMS-style pages. Review this wording before launch: policy details must match
- * the store's actual terms.
- */
-export type ContentPage = { title: string; description: string; body: { heading?: string; paragraphs: string[] }[] };
+/** Built-in pages, used until a page with the same address is published in the CMS. Policy text: config/policies.ts. */
+export type ContentPage = { title: string; description: string; body: PageBlock[] };
 export const contentPages: Record<'about' | 'privacy-policy' | 'terms' | 'exchange-policy' | 'cookies', ContentPage> = {
   about: {
     title: 'About SARA Gandevikar Jewellers',
@@ -217,72 +217,10 @@ export const contentPages: Record<'about' | 'privacy-policy' | 'terms' | 'exchan
       },
     ],
   },
-  'privacy-policy': {
-    title: 'Privacy Policy',
-    description: 'How SARA Gandevikar Jewellers handles the information you share with us.',
-    body: [
-      {
-        paragraphs: [
-          'When you send an inquiry or book an appointment, we collect the details you enter (such as name, phone number, email and message) only to respond to you and serve you better.',
-          'We do not sell your personal information. We share it only with our staff and service providers who help us respond to you, or when required by law.',
-          'To contact us about your information, email info@saragandevikaronline.com.',
-        ],
-      },
-    ],
-  },
-  terms: {
-    title: 'Terms of Use',
-    description: 'Terms for using the SARA Gandevikar Jewellers website.',
-    body: [
-      {
-        paragraphs: [
-          'Product images are for illustration; actual weight, colour and finish may vary slightly. Prices depend on the day’s metal rate and are confirmed at the showroom.',
-          'Content on this website belongs to SARA Gandevikar Jewellers Pvt. Ltd. and may not be copied without permission.',
-        ],
-      },
-    ],
-  },
-  'exchange-policy': {
-    title: 'Exchange & Buy-back Policy',
-    description: 'Exchange and buy-back terms at SARA Gandevikar Jewellers.',
-    body: [
-      {
-        paragraphs: [
-          'Exchange and buy-back of jewellery purchased from SARA is done as per the terms printed on your invoice and the rules applicable on the day of exchange.',
-          'Please bring the original invoice. Our showroom team will explain the current terms before any exchange.',
-        ],
-      },
-    ],
-  },
-  cookies: {
-    title: 'Cookie Policy',
-    description: 'How the SARA Gandevikar Jewellers website uses cookies and browser storage.',
-    body: [
-      {
-        paragraphs: [
-          'This website does not use advertising cookies and does not sell or share your browsing data.',
-        ],
-      },
-      {
-        heading: 'What we store in your browser',
-        paragraphs: [
-          'Your wishlist, a short pause after you send a form (so it is not sent twice), and whether you closed the announcement bar. These stay on your device and are not sent to us.',
-        ],
-      },
-      {
-        heading: 'Analytics and security',
-        paragraphs: [
-          'If website analytics is switched on, Google Analytics sets cookies to count visits and see which pages are popular. Our forms may use Cloudflare Turnstile, which can use a cookie to check that a real person is sending the form.',
-        ],
-      },
-      {
-        heading: 'Your choices',
-        paragraphs: [
-          'You can block or delete cookies in your browser settings. The website still works, but your wishlist will be cleared. Questions: email info@saragandevikaronline.com.',
-        ],
-      },
-    ],
-  },
+  'privacy-policy': privacyPage,
+  terms: termsPage,
+  'exchange-policy': exchangePage,
+  cookies: cookiesPage,
 };
 
 /** Purposes offered in the appointment form. */

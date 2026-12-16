@@ -176,13 +176,15 @@ export type CmsPage = {
   body: PageBlock[];
   seoTitle?: string;
   seoDescription?: string;
+  /** True when the CMS has no such page and the built-in one is used. */
+  builtIn?: boolean;
 };
 
 export type BuiltInPageSlug = keyof typeof contentPages;
 
 function builtInPage(slug: string): CmsPage | null {
   const page = (contentPages as Record<string, (typeof contentPages)[BuiltInPageSlug]>)[slug];
-  return page ? { slug, title: page.title, description: page.description, body: page.body } : null;
+  return page ? { slug, title: page.title, description: page.description, body: page.body, builtIn: true } : null;
 }
 
 /** CMS page if published, otherwise the built-in page (for about and the policies). */
