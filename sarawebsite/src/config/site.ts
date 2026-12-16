@@ -44,11 +44,11 @@ export const site = {
     email: 'info@saragandevikaronline.com',
   },
 
-  /** Fill in to show social icons in the top bar and footer (leave empty to hide). */
+  /** Social icons in the top bar and footer. A link saved in CMS > Website > Settings is used instead of the one here. */
   social: {
-    instagram: '',
-    facebook: '',
-    youtube: '',
+    instagram: 'https://www.instagram.com/sara_gandevikar_jewellers/?hl=en',
+    facebook: 'https://www.facebook.com/SARAGandevikarJewellersPvtLtd',
+    youtube: 'https://www.youtube.com/@saragandevikar',
   } as Record<'instagram' | 'facebook' | 'youtube', string>,
 
   /** Store pages for the "Download Our App" buttons in the footer. Empty = shown as "Coming soon", without a link. */

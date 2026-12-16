@@ -53,7 +53,7 @@ export function MegaMenu({ nav }: { nav: NavData }) {
         <li className="relative" onMouseEnter={() => show('schemes')}>
           {trigger('schemes', 'Offers & Schemes')}
           {open === 'schemes' && (
-            <div className="absolute left-1/2 top-full z-10 w-80 -translate-x-1/2 pt-3" onMouseEnter={() => show('schemes')}>
+            <div className="absolute left-1/2 top-full z-10 w-60 -translate-x-1/2 pt-3" onMouseEnter={() => show('schemes')}>
               <ul className="overflow-hidden rounded-lg border border-line bg-surface py-2 shadow-hover">
                 {schemeLinks.map((l) => (
                   <li key={l.href}>

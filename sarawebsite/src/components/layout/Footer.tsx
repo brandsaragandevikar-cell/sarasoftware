@@ -1,6 +1,6 @@
 import Image from 'next/image';
 import Link from 'next/link';
-import { Gem, MapPin, Phone, Play, Smartphone, Users, type LucideIcon } from 'lucide-react';
+import { Gem, MapPin, Phone, Users, type LucideIcon } from 'lucide-react';
 import { footerShowrooms, site, type FooterShowroom } from '@/config/site';
 import { SocialIcons } from '@/components/common/SocialIcons';
 import { PaymentIcons } from '@/components/common/PaymentIcons';
@@ -50,24 +50,18 @@ function Showroom({ showroom: s }: { showroom: FooterShowroom }) {
   );
 }
 
-/** Store button; without a link (config/site.ts > appLinks) it shows "Coming soon". */
-function StoreButton({ icon: Icon, store, href }: { icon: LucideIcon; store: string; href: string }) {
-  const cls = 'flex items-center gap-2.5 rounded-lg border border-on-dark/40 bg-black px-3 py-2.5 text-on-dark';
-  const content = (
-    <>
-      <Icon className="h-6 w-6 shrink-0 text-gold-light" aria-hidden />
-      <span className="leading-tight">
-        <span className="block whitespace-nowrap text-xs text-on-dark-muted">{href ? 'Download on' : 'Coming soon'}</span>
-        <span className="block whitespace-nowrap text-sm font-medium">{store}</span>
-      </span>
-    </>
-  );
+/** Official store badge; without a link (config/site.ts > appLinks) it is marked "Coming soon". */
+function StoreBadge({ badge, store, href }: { badge: string; store: string; href: string }) {
+  const image = (label: string) => <Image src={badge} alt={label} width={196} height={58} className="h-auto w-full" />;
   return href ? (
-    <a href={href} target="_blank" rel="noopener noreferrer" className={`${cls} transition-colors hover:border-gold-light`}>
-      {content}
+    <a href={href} target="_blank" rel="noopener noreferrer" className="block transition-opacity hover:opacity-85">
+      {image(`Get the SARA app on ${store}`)}
     </a>
   ) : (
-    <div className={cls}>{content}</div>
+    <div>
+      {image(store)}
+      <p className="mt-1.5 text-center text-xs text-on-dark-muted">Coming soon</p>
+    </div>
   );
 }
 
@@ -97,8 +91,8 @@ export function Footer({ settings }: { settings: SiteSettings }) {
               <Heading icon={Gem}>Download Our App</Heading>
               <p className="mt-2 pl-12 text-on-dark">Shop Anytime, Anywhere</p>
               <div className="mt-5 grid max-w-sm grid-cols-2 gap-3">
-                <StoreButton icon={Play} store="Google Play" href={site.appLinks.googlePlay} />
-                <StoreButton icon={Smartphone} store="App Store" href={site.appLinks.appStore} />
+                <StoreBadge badge="/images/app/google-play-badge.svg" store="Google Play" href={site.appLinks.googlePlay} />
+                <StoreBadge badge="/images/app/app-store-badge.svg" store="App Store" href={site.appLinks.appStore} />
               </div>
             </section>
             {hasSocial && (
