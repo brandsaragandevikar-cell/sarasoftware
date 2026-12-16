@@ -5,13 +5,7 @@ import { footerShowrooms, site, type FooterShowroom } from '@/config/site';
 import { SocialIcons } from '@/components/common/SocialIcons';
 import { PaymentIcons } from '@/components/common/PaymentIcons';
 import type { SiteSettings } from '@/lib/api/website';
-
-const legalLinks = [
-  { name: 'Terms & Conditions', href: '/terms' },
-  { name: 'Privacy Policy', href: '/privacy-policy' },
-  { name: 'Exchange, Refund & Shipping Policy', href: '/exchange-policy' },
-  { name: 'Cookies', href: '/cookies' },
-];
+import { policyLinks } from './nav';
 
 const linkCls = 'text-sm text-on-dark-muted transition-colors hover:text-gold-light';
 
@@ -110,7 +104,7 @@ export function Footer({ settings }: { settings: SiteSettings }) {
             © {new Date().getFullYear()} {site.legalName}
           </p>
           <ul className="flex flex-wrap justify-center gap-x-6 gap-y-2">
-            {legalLinks.map((l) => (
+            {policyLinks.map((l) => (
               <li key={l.href}>
                 <Link href={l.href} className={linkCls}>
                   {l.name}

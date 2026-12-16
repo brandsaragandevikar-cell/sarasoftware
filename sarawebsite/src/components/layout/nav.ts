@@ -55,3 +55,11 @@ export const moreLinks = [
   { name: 'FAQs', href: '/faq' },
   { name: 'Gold Rate', href: '/gold-rate-today' },
 ];
+
+/** Policy pages: footer, and the side panel on the policy pages themselves. */
+export const policyLinks = [
+  { name: 'Terms & Conditions', href: '/terms' },
+  { name: 'Privacy Policy', href: '/privacy-policy' },
+  { name: 'Exchange, Refund & Shipping Policy', href: '/exchange-policy' },
+  { name: 'Cookies', href: '/cookies' },
+];
