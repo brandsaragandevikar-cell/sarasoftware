@@ -14,6 +14,7 @@ import {
   Image,
 } from 'react-native';
 import { useRouter } from 'expo-router';
+import Constants from 'expo-constants';
 import { useQuery } from '@tanstack/react-query';
 import {
   X,
@@ -478,7 +479,7 @@ export const MenuDrawer: React.FC<MenuDrawerProps> = ({ visible, onClose }) => {
 
             <View style={styles.footerNote}>
               <Text style={styles.footerText}>
-                SARA Gandevikar Jewellers App v1.0.0
+                SARA Gandevikar Jewellers App v{Constants.expoConfig?.version}
               </Text>
               <Text style={styles.footerSubText}>
                 Purity • Trust • Craftsmanship

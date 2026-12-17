@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { lazy, Suspense, useState, useEffect } from 'react';
 import {
   Package,
   MapPin,
@@ -19,6 +19,10 @@ import { useSyncedBranches } from '../store/branchStore';
 import { getRolePermissionSpec } from '../config/rolePermissions';
 import { formatIndianPhone } from '../utils/phone';
 import { API_BASE } from '../utils/api';
+import { goldRateTrend, productsByCategory, type NamedValue, type RatePoint } from '../utils/chartData';
+
+const ProductsByCategoryChart = lazy(() => import('../components/charts/Charts').then((m) => ({ default: m.ProductsByCategoryChart })));
+const GoldRateChart = lazy(() => import('../components/charts/Charts').then((m) => ({ default: m.GoldRateChart })));
 
 interface StatCard {
   title: string;
@@ -40,27 +44,32 @@ export default function Dashboard() {
     rates: 0,
   });
   const [loading, setLoading] = useState(true);
+  const [categoryData, setCategoryData] = useState<NamedValue[]>([]);
+  const [rateTrend, setRateTrend] = useState<RatePoint[]>([]);
 
   useEffect(() => {
     let active = true;
     const fetchStats = async () => {
       try {
         const headers = { Authorization: `Bearer ${token}` };
-        const [productsRes, categoriesRes, ratesRes] = await Promise.all([
+        const [productsRes, categoriesRes, ratesRes, historyRes] = await Promise.all([
           perms.canViewCatalog
             ? fetch(`${API_BASE}/admin/products?limit=10000`, { headers }).catch(() => null)
             : fetch(`${API_BASE}/products?limit=10000`).catch(() => null),
           fetch(`${API_BASE}/categories`).catch(() => null),
           fetch(`${API_BASE}/rates`).catch(() => null),
+          // Rate history is open to the roles that can edit rates
+          perms.canEditRates ? fetch(`${API_BASE}/admin/rates/history`, { headers }).catch(() => null) : null,
         ]);
 
-        const [products, categories, rates] = await Promise.all([
+        const [products, categories, rates, history] = await Promise.all([
           productsRes ? productsRes.json().catch(() => []) : [],
           categoriesRes ? categoriesRes.json().catch(() => []) : [],
           ratesRes ? ratesRes.json().catch(() => []) : [],
+          historyRes?.ok ? historyRes.json().catch(() => []) : [],
         ]);
 
-        let productArray: Array<{ status?: string }> = [];
+        let productArray: Array<{ status?: string; category?: { name?: string } | null }> = [];
         if (Array.isArray(products)) productArray = products;
         else if (Array.isArray(products?.data)) productArray = products.data;
         else if (products?.data && Array.isArray(products.data.data)) productArray = products.data.data;
@@ -69,7 +78,11 @@ export default function Dashboard() {
         const categoriesList = Array.isArray(categories) ? categories : categories?.data || [];
         const ratesList = Array.isArray(rates) ? rates : rates?.data || [];
 
+        const historyList = Array.isArray(history) ? history : history?.data || [];
+
         if (active) {
+          setCategoryData(productsByCategory(productArray));
+          setRateTrend(goldRateTrend(historyList, Date.now()));
           setStats({
             products: activeCount,
             categories: Array.isArray(categoriesList) ? categoriesList.length : 0,
@@ -89,7 +102,7 @@ export default function Dashboard() {
     return () => {
       active = false;
     };
-  }, [token, perms.canViewCatalog]);
+  }, [token, perms.canViewCatalog, perms.canEditRates]);
 
   const statCards: StatCard[] = [
     {
@@ -205,6 +218,15 @@ export default function Dashboard() {
           </div>
         ))}
       </div>
+
+      {!loading && (
+        <Suspense fallback={<div className="h-80" />}>
+          <div className={`grid grid-cols-1 gap-6 mb-8 ${perms.canEditRates ? 'xl:grid-cols-2' : ''}`}>
+            {perms.canEditRates && <GoldRateChart data={rateTrend} />}
+            <ProductsByCategoryChart data={categoryData} />
+          </div>
+        </Suspense>
+      )}
 
       {/* Role Permissions & Access Matrix */}
       <div className="bg-surface border border-fg/10 p-6 sm:p-8 rounded-2xl space-y-6">

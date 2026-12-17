@@ -1,6 +1,7 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { describe, it, beforeEach, expect, vi } from 'vitest';
 import { ProductsService } from './products.service';
+import { ImageStorageService } from '../storage/image-storage.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { PricingEngineService } from '../pricing-engine/pricing-engine.service';
 import { BadRequestException, NotFoundException } from '@nestjs/common';
@@ -67,6 +68,7 @@ describe('ProductsService', () => {
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         ProductsService,
+        { provide: ImageStorageService, useValue: { save: vi.fn() } },
         { provide: PrismaService, useValue: prismaMock },
         { provide: PricingEngineService, useValue: pricingEngineMock },
       ],

@@ -5,9 +5,9 @@ import csv from 'csv-parser';
 import * as stream from 'stream';
 import * as xlsx from 'xlsx';
 import AdmZip from 'adm-zip';
-import * as fs from 'fs';
 import * as path from 'path';
-import sharp from 'sharp';
+import { ImageStorageService } from '../storage/image-storage.service';
+import { optimizeProductImage } from '../storage/product-image.util';
 
 @Injectable()
 export class ImportsService {
@@ -15,6 +15,7 @@ export class ImportsService {
 
   constructor(
     private prisma: PrismaService,
+    private readonly imageStorage: ImageStorageService,
     @Optional() private readonly pricingEngine?: PricingEngineService,
   ) {}
 
@@ -258,11 +259,6 @@ export class ImportsService {
           dbProducts = await this.prisma.product.findMany(); // fetch all if no specific valid products
         }
 
-        const publicUploadsDir = path.join(process.cwd(), 'public', 'uploads', 'products');
-        if (!fs.existsSync(publicUploadsDir)) {
-          fs.mkdirSync(publicUploadsDir, { recursive: true });
-        }
-
         for (const dbProduct of dbProducts) {
           // Find matching images: images that start with the SKU (ignoring special chars like / that can't be in filenames)
           const safeSku = dbProduct.sku.replace(/[^a-zA-Z0-9]/g, '').toLowerCase();
@@ -275,31 +271,29 @@ export class ImportsService {
             // Sort them alphabetically to respect numbering like -1, -2, -1-a
             productImages.sort((a, b) => a.name.localeCompare(b.name));
             
+            // Store every image first: if one fails, the product keeps its current images
+            const urls: string[] = [];
+            try {
+              for (const img of productImages) {
+                const image = await optimizeProductImage(img.name, img.data);
+                urls.push(await this.imageStorage.save('products', img.name, image.data, image.extension));
+              }
+            } catch (error: any) {
+              errors.push({ row: { sku: dbProduct.sku }, error: `Images not saved: ${error.message}` });
+              continue;
+            }
+
             // Delete existing images to replace them with the new ones
             await this.prisma.productImage.deleteMany({
               where: { product_id: dbProduct.id }
             });
 
-            for (let i = 0; i < productImages.length; i++) {
-              const img = productImages[i];
-              const safeName = img.name.replace(/[^a-zA-Z0-9.\-_]/g, '');
-              const finalName = safeName;
-              const imgPath = path.join(publicUploadsDir, finalName);
-              
-              try {
-                await sharp(img.data)
-                  .resize(900, 900, { fit: 'inside', withoutEnlargement: true })
-                  .jpeg({ quality: 80, mozjpeg: true })
-                  .toFile(imgPath);
-              } catch {
-                fs.writeFileSync(imgPath, img.data);
-              }
-              
+            for (let i = 0; i < urls.length; i++) {
               // Insert into DB
               await this.prisma.productImage.create({
                 data: {
                   product_id: dbProduct.id,
-                  image_url: `/uploads/products/${finalName}`,
+                  image_url: urls[i],
                   sort_order: i,
                   is_primary: i === 0
                 }

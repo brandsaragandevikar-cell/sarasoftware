@@ -5,12 +5,11 @@ import {
   NotFoundException,
   Optional,
 } from '@nestjs/common';
-import * as fs from 'fs';
-import * as path from 'path';
-import sharp from 'sharp';
 import { PrismaService } from '../prisma/prisma.service';
 import { PricingEngineService } from '../pricing-engine/pricing-engine.service';
 import { StockLedgerService } from '../stock-ledger/stock-ledger.service';
+import { ImageStorageService } from '../storage/image-storage.service';
+import { optimizeProductImage } from '../storage/product-image.util';
 import { ComponentType, PieceStatus, Prisma, Status } from '@prisma/client';
 import { CreateProductDto } from './dto/create-product.dto';
 import { UpdateProductDto } from './dto/update-product.dto';
@@ -57,6 +56,7 @@ export class ProductsService {
   constructor(
     private prisma: PrismaService,
     private pricingEngine: PricingEngineService,
+    private readonly imageStorage: ImageStorageService,
     @Optional() private readonly stockLedger?: StockLedgerService,
   ) {}
 
@@ -920,24 +920,8 @@ export class ProductsService {
   }
 
   async uploadImage(file: Express.Multer.File): Promise<{ url: string }> {
-    const publicUploadsDir = path.join(process.cwd(), 'public', 'uploads', 'products');
-    if (!fs.existsSync(publicUploadsDir)) {
-      fs.mkdirSync(publicUploadsDir, { recursive: true });
-    }
-    
-    const filename = file.originalname.replace(/[^a-zA-Z0-9.\-_]/g, '');
-    const filePath = path.join(publicUploadsDir, filename);
-    
-    try {
-      await sharp(file.buffer)
-        .resize(900, 900, { fit: 'inside', withoutEnlargement: true })
-        .jpeg({ quality: 80, mozjpeg: true })
-        .toFile(filePath);
-    } catch {
-      fs.writeFileSync(filePath, file.buffer);
-    }
-    
-    return { url: `/uploads/products/${filename}` };
+    const image = await optimizeProductImage(file.originalname, file.buffer);
+    return { url: await this.imageStorage.save('products', file.originalname, image.data, image.extension) };
   }
 
   async bulkUpdate(

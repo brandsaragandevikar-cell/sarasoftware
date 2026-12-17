@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { lazy, Suspense, useState, useEffect } from 'react';
 import {
   Coins,
   TrendingUp,
@@ -17,6 +17,10 @@ import { useAuthStore } from '../store/authStore';
 import { useSyncedBranches } from '../store/branchStore';
 import { formatIndianPhone } from '../utils/phone';
 import { API_BASE } from '../utils/api';
+import { exportToExcel } from '../utils/excel';
+
+const MonthlyCollectionChart = lazy(() => import('../components/charts/Charts').then((m) => ({ default: m.MonthlyCollectionChart })));
+const BranchCollectionChart = lazy(() => import('../components/charts/Charts').then((m) => ({ default: m.BranchCollectionChart })));
 
 interface ReportSummary {
   financialYear: string;
@@ -70,21 +74,6 @@ interface ReportSummary {
     totalCollectionINR: number;
     totalGoldWeightGm: number;
   }>;
-}
-
-
-function exportToCsv(filename: string, headers: string[], rows: Array<Array<string | number>>) {
-  const escape = (val: string | number) => `"${String(val ?? '').replace(/"/g, '""')}"`;
-  const csv = [headers.map(escape).join(','), ...rows.map((r) => r.map(escape).join(','))].join('\n');
-  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = filename;
-  document.body.appendChild(link);
-  link.click();
-  document.body.removeChild(link);
-  URL.revokeObjectURL(url);
 }
 
 export default function SchemeReports() {
@@ -473,6 +462,17 @@ export default function SchemeReports() {
               </p>
             </div>
           </div>
+
+          <Suspense fallback={<div className="h-80" />}>
+            <div className="grid grid-cols-1 xl:grid-cols-2 gap-5 mb-8">
+              <MonthlyCollectionChart data={reportData.monthlyCollection} />
+              <BranchCollectionChart
+                data={reportData.branchPerformance
+                  .map((b) => ({ name: b.branchName, value: b.totalCollectionINR }))
+                  .sort((a, b) => b.value - a.value)}
+              />
+            </div>
+          </Suspense>
         </>
       )}
 
@@ -731,8 +731,9 @@ export default function SchemeReports() {
 
               <button
                 onClick={() =>
-                  exportToCsv(
-                    'sara-gold-sip-schemes.csv',
+                  exportToExcel(
+                    'sara-gold-sip-schemes.xlsx',
+                    'Schemes',
                     ['Scheme Number', 'Status', 'Customer', 'Phone', 'Branch', 'Monthly EMI', 'Paid Count', 'Paid INR', 'Gold (gm)'],
                     schemesList.map((s) => [
                       s.schemeNumber,
@@ -750,7 +751,7 @@ export default function SchemeReports() {
                 className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-success-600/20 text-success-400 hover:bg-success-600 hover:text-on-color transition text-xs font-bold"
               >
                 <Download className="w-3.5 h-3.5" />
-                CSV Export
+                Excel Export
               </button>
             </div>
           </div>
@@ -858,8 +859,9 @@ export default function SchemeReports() {
               </select>
               <button
                 onClick={() =>
-                  exportToCsv(
-                    'sara-gold-sip-attempts.csv',
+                  exportToExcel(
+                    'sara-gold-sip-attempts.xlsx',
+                    'Gateway attempts',
                     ['Scheme', 'Customer', 'Inst #', 'Amount', 'Status', 'Order ID', 'Payment ID', 'Reason', 'Date'],
                     attemptsList.map((a) => [
                       a.schemeNumber,
@@ -877,7 +879,7 @@ export default function SchemeReports() {
                 className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-success-600/20 text-success-400 hover:bg-success-600 hover:text-on-color transition text-xs font-bold"
               >
                 <Download className="w-3.5 h-3.5" />
-                CSV Export
+                Excel Export
               </button>
             </div>
           </div>

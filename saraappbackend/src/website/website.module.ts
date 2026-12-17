@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { PrismaModule } from '../prisma/prisma.module';
+import { StorageModule } from '../storage/storage.module';
 import { WebsiteAdminController } from './website-admin.controller';
 import { WebsiteContentService } from './website-content.service';
 import { WebsiteInquiriesService } from './website-inquiries.service';
@@ -11,7 +12,7 @@ import { IllustrativeGoldRatesPublicController } from './illustrative-gold-rates
 
 /** Public website content managed from CMS > Website (Phase 2). */
 @Module({
-  imports: [PrismaModule],
+  imports: [PrismaModule, StorageModule],
   controllers: [WebsitePublicController, WebsiteAdminController, IllustrativeGoldRatesPublicController],
   providers: [WebsiteContentService, WebsiteInquiriesService, WebsiteMediaService, WebsiteRevalidator, IllustrativeGoldRatesService],
   exports: [WebsiteRevalidator],

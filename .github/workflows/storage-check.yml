@@ -1,0 +1,20 @@
+# Opens the backend's image storage check once a day. This keeps the free Supabase project active
+# (it is paused after a week without use) and fails, with an email from GitHub, if storage is not working.
+# Delete this file after moving to Cloudflare R2.
+name: Image storage check
+on:
+  schedule:
+    - cron: '17 4 * * *' # 9:47 am India time
+  workflow_dispatch:
+permissions: {}
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check storage
+        run: |
+          # The free Render server sleeps, so allow time for it to wake up
+          body=$(curl -sS --fail --max-time 120 --retry 4 --retry-delay 20 --retry-all-errors https://sara-backend-ajvk.onrender.com/api/storage/status)
+          echo "$body"
+          echo "$body" | grep -q '"storage":"\(ok\|off\)"'

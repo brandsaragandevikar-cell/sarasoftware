@@ -127,6 +127,10 @@
   --sara-on-color: #ffffff;
   --sara-on-accent: #000000;
 
+  /* chart series: checked for contrast and colour-blind separation on this surface */
+  --sara-chart-1: #ca8a04;
+  --sara-chart-2: #4f46e5;
+
   /* neutral text / border scale (was gray-*) */
   --sara-ink-50: #111827;
   --sara-ink-100: #111827;
@@ -239,6 +243,9 @@
   --sara-scrim: #000000;
   --sara-on-color: #ffffff;
   --sara-on-accent: #000000;
+
+  --sara-chart-1: #ca8a04;
+  --sara-chart-2: #818cf8;
 
   /* neutral text / border scale (was gray-*) */
   --sara-ink-50: #f9fafb;

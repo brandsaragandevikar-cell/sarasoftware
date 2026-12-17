@@ -12,6 +12,7 @@ import { Header } from '../../components/Header';
 import { useQuery } from '@tanstack/react-query';
 import { productsApi, rateUnitLabel } from '../../services/productsApi';
 import { useRouter } from 'expo-router';
+import Constants from 'expo-constants';
 import { useFavouritesStore } from '../../store/useFavouritesStore';
 import {
   Sparkles,
@@ -301,7 +302,7 @@ export default function MenuScreen() {
 
         {/* App Version */}
         <View style={styles.footerNote}>
-          <Text style={styles.footerText}>SARA Gandevikar Jewellers App v1.0.0</Text>
+          <Text style={styles.footerText}>SARA Gandevikar Jewellers App v{Constants.expoConfig?.version}</Text>
           <Text style={styles.footerSubText}>Purity • Trust • Craftsmanship</Text>
         </View>
       </ScrollView>

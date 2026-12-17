@@ -8,6 +8,8 @@ import { ResponseInterceptor } from './common/interceptors/response.interceptor'
 import { NestExpressApplication } from '@nestjs/platform-express';
 import { join } from 'path';
 import { buildCorsOptions } from './config/cors.config';
+import { ImageStorageService } from './storage/image-storage.service';
+import { serveStoredUploads } from './storage/uploads.middleware';
 
 async function bootstrap() {
   const app = await NestFactory.create<NestExpressApplication>(AppModule, { rawBody: true });
@@ -23,6 +25,9 @@ async function bootstrap() {
       }
     },
   });
+
+  // Uploaded images that are not on this server's disk (after a redeploy) come from image storage
+  app.use('/uploads', serveStoredUploads(app.get(ImageStorageService, { strict: false })));
 
   // Global filters, interceptors, validation pipes
   app.useGlobalFilters(new HttpExceptionFilter());
