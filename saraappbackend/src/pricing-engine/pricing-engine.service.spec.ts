@@ -318,4 +318,40 @@ describe('PricingEngineService', () => {
     const recalc = await batchService.recalculateAffectedProducts('GOLD', '22K');
     expect(recalc.updated_count).toBe(2);
   });
+
+  describe('when a Live Rate is 0 (not in use)', () => {
+    const zeroService = new PricingEngineService({
+      metalRate: {
+        findMany: vi.fn().mockResolvedValue([
+          { id: '1', material: 'GOLD', purity: '14K', rate: 0, unit: '10GM', currency: 'INR', effective_from: new Date() },
+          { id: '2', material: 'GOLD', purity: '22K', rate: 115700, unit: '10GM', currency: 'INR', effective_from: new Date() },
+        ]),
+      },
+    } as unknown as PrismaService);
+    const line = { material: 'GOLD', purity: '14K', net_weight_gm: 5, making_charge: 2000 };
+
+    it('stops a bill or quotation, even with a typed rate', async () => {
+      const bill = { enforceManualOverridePolicy: true };
+      await expect(zeroService.computeLineItemsPricing([line], bill)).rejects.toThrow('Gold 14K price is not set. Please set the price first');
+      await expect(zeroService.computeLineItemsPricing([{ ...line, rate_per_gm: 7000 }], bill)).rejects.toThrow('set the price first');
+      await expect(zeroService.computeLineItemsPricing([{ ...line, purity: '22K' }], bill)).resolves.toMatchObject({ subtotal: 57850 });
+    });
+
+    it('gives a product no price instead of only its charges', async () => {
+      const components = [
+        { component_type: 'METAL', material: 'GOLD', purity: '14K', weight: 5 },
+        { component_type: 'MAKING', fixed_charge: 2000 },
+        { component_type: 'STONE', fixed_charge: 500 },
+      ];
+      const result = await zeroService.previewProductComponents({ components });
+      expect(result.price).toBe(0);
+      expect(result.price_breakup.making).toBe(0);
+      expect(result.rate_missing).toContain('Gold 14K price is not set');
+    });
+
+    it('asks for the price before a product is saved', async () => {
+      await expect(zeroService.assertRatesSet([{ material: 'GOLD', purity: '14K' }])).rejects.toThrow('set the price first');
+      await expect(zeroService.assertRatesSet([{ material: 'GOLD', purity: '22K' }])).resolves.toBeUndefined();
+    });
+  });
 });

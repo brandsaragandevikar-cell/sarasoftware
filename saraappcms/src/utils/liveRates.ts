@@ -73,6 +73,25 @@ export const rateIdsToSave = (
   return [id, ...rates.filter((r) => r.id !== id && r.material.toUpperCase() === 'GOLD' && edits[r.id]).map((r) => r.id)];
 };
 
+const ALWAYS_PRICED = new Set(['GOLD|24K', 'GOLD|22K', 'GOLD|18K']);
+
+/** 24K, 22K, 18K, silver and platinum must have a price. Others (20K, 14K, 9K...) can be 0: not in use. */
+export const rateMustBeSet = (r: { material: string; purity: string }): boolean =>
+  ALWAYS_PRICED.has(rateKey(r)) || ['SILVER', 'PLATINUM'].includes(r.material.toUpperCase());
+
+/** Why a typed rate cannot be saved, or null when it is fine. */
+export const rateError = (r: { material: string; purity: string }, value: unknown): string | null => {
+  const name = `${r.material} ${purityLabel(r.purity, r.material)}`;
+  const rate = parseFloat(String(value ?? ''));
+  if (Number.isNaN(rate) || rate < 0) return `Please enter a valid rate for ${name}.`;
+  if (rate === 0 && rateMustBeSet(r)) return `${name} price cannot be 0. Please enter the price.`;
+  return null;
+};
+
+/** A purity set to 0 (saved or just typed) is not in use, so a new 24K rate must not fill it in. */
+export const staysZero = (savedRate: number, typed?: string | number): boolean =>
+  Number(savedRate) === 0 || (typed !== undefined && typed !== '' && Number(typed) === 0);
+
 export const sortRates = <T extends { material: string; purity: string }>(list: T[]): T[] => {
   const pos = (r: T) => {
     const i = RATE_ORDER.indexOf(rateKey(r));

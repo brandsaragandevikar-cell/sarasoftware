@@ -557,6 +557,8 @@ export class BarcodeDeptService {
         `Piece ${piece.piece_code} must be in MAIN_BARCODE to tag (current: ${piece.current_status})`,
       );
     }
+    // The label and the product made here carry a price
+    await this.pricing.assertRatesSet([{ material: piece.material || 'GOLD', purity: piece.purity || '22K' }]);
 
     const billingCfg = await this.pricing.getBranchBillingConfig(piece.current_branch_id);
     const tolerance = dto.tolerance_gm ?? 0.02;

@@ -25,6 +25,8 @@ describe('RatesService', () => {
         create: vi.fn(),
         findMany: vi.fn(),
       },
+      product: { count: vi.fn().mockResolvedValue(0), findMany: vi.fn().mockResolvedValue([]) },
+      jewelleryPiece: { count: vi.fn().mockResolvedValue(0) },
     };
 
     const pricingEngineMock = {
@@ -124,5 +126,47 @@ describe('RatesService', () => {
     await expect(
       service.updateRate('non-existent', { rate: 7250 }, 'admin-1'),
     ).rejects.toThrow(NotFoundException);
+  });
+
+  describe('price 0 (not in use)', () => {
+    const setZero = (material: string, purity: string) => {
+      prisma.metalRate.findUnique.mockResolvedValue({ id: 'r', material, purity, rate: 100 });
+      prisma.metalRate.update.mockResolvedValue({ id: 'r', material, purity, rate: 0 });
+      return service.updateRate('r', { rate: 0 }, 'admin-1');
+    };
+
+    it.each([['GOLD', '24K'], ['GOLD', '22K'], ['GOLD', '18K'], ['SILVER', '92.5'], ['SILVER', '999'], ['PLATINUM', '950']])(
+      'refuses 0 for %s %s',
+      async (material, purity) => {
+        await expect(setZero(material, purity)).rejects.toThrow('price cannot be 0');
+        expect(prisma.metalRate.update).not.toHaveBeenCalled();
+      },
+    );
+
+    it.each(['20K', '14K', '9K'])('saves 0 for %s when no product is available in it', async (purity) => {
+      await expect(setZero('GOLD', purity)).resolves.toMatchObject({ rate: 0 });
+    });
+
+    it('asks for the price first when a product is available in that purity', async () => {
+      prisma.product.count.mockResolvedValue(2);
+      await expect(setZero('GOLD', '14K')).rejects.toThrow('2 products are available in Gold 14K');
+      expect(prisma.metalRate.update).not.toHaveBeenCalled();
+    });
+
+    it('counts imported products, whose purity is only in their text', async () => {
+      prisma.product.findMany.mockResolvedValue([{ name: '14K Ring' }, { name: 'Bangles', description: '22 Karat' }]);
+      await expect(setZero('GOLD', '14K')).rejects.toThrow('1 product is available in Gold 14K');
+      await expect(setZero('GOLD', '9K')).resolves.toMatchObject({ rate: 0 });
+    });
+
+    it('lists purities priced 0 that have products', async () => {
+      prisma.metalRate.findMany.mockResolvedValue([
+        { id: 'a', material: 'GOLD', purity: '14K', rate: 0 },
+        { id: 'b', material: 'GOLD', purity: '9K', rate: 0 },
+        { id: 'c', material: 'DIAMOND', purity: 'VVS-EF', rate: 0 },
+      ]);
+      prisma.product.findMany.mockResolvedValue([{ name: '14K Ring' }]);
+      await expect(service.findMissingPrices()).resolves.toEqual([{ id: 'a', label: 'Gold 14K', products: 1 }]);
+    });
   });
 });

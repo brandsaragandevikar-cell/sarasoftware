@@ -99,6 +99,8 @@ export class ProductsService {
       throw new ConflictException(`Product with SKU '${dto.sku}' already exists`);
     }
 
+    await this.pricingEngine.assertRatesSet((dto.components ?? []).filter((c) => c.component_type === ComponentType.METAL));
+
     const slug = dto.slug || slugify(dto.name);
     const existingSlug = await this.prisma.product.findUnique({
       where: { slug },
@@ -421,6 +423,7 @@ export class ProductsService {
     actor?: { userId: string; role: string },
   ) {
     await this.findOne(id);
+    await this.pricingEngine.assertRatesSet((dto.components ?? []).filter((c) => c.component_type === ComponentType.METAL));
 
     const {
       components,

@@ -1,8 +1,9 @@
-import { Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { BadRequestException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { Role, RoundingMode, Status } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { applyInvoiceRounding } from '../common/utils/document-series.util';
 import { normalizeRatePerBaseUnit } from '../common/utils/metal-rate.util';
+import { setPriceFirstMessage } from '../common/utils/rate-rules.util';
 import type {
   ActiveRateRecord,
   BatchLinePricingResult,
@@ -303,6 +304,26 @@ export class PricingEngineService {
     return null;
   }
 
+  /** "Set the price first" text when this metal's Live Rate is 0 (not in use), else null. */
+  private rateMissingMessage(snapshot: RatesSnapshot, material: string, purity: string): string | null {
+    if (!material || !purity || material === 'DIAMOND') return null;
+    const rate = this.resolveRateFromSnapshot(snapshot, material, purity);
+    return rate && rate.ratePerBaseUnit <= 0 ? setPriceFirstMessage(material, purity) : null;
+  }
+
+  /** Stops the work in hand when any of these metals has a Live Rate of 0. */
+  async assertRatesSet(
+    items: Array<{ material?: string | null; purity?: string | null; rate_source?: string | null }>,
+  ): Promise<void> {
+    if (items.length === 0) return;
+    const snapshot = await this.getRatesSnapshot();
+    for (const item of items) {
+      const { material, purity } = this.parseMaterialAndPurity(item.material, item.purity, item.rate_source);
+      const message = this.rateMissingMessage(snapshot, material, purity);
+      if (message) throw new BadRequestException(message);
+    }
+  }
+
   /**
    * Looks up the live per-gram (or per-carat for DIAMOND) rate for a given material and purity.
    */
@@ -418,6 +439,7 @@ export class PricingEngineService {
     let makingCharge = 0;
     let stoneCharge = 0;
     let otherCharge = 0;
+    let rateMissing: string | null = null;
 
     const components = product.components ?? [];
 
@@ -428,6 +450,7 @@ export class PricingEngineService {
         case 'METAL': {
           const parsed = this.parseMaterialAndPurity(comp.material, comp.purity, comp.rate_source);
           if (!parsed.material || !parsed.purity || !comp.weight) break;
+          rateMissing ??= this.rateMissingMessage(snapshot, parsed.material, parsed.purity);
           const rate = await this.resolveComponentRate(snapshot, parsed.material, parsed.purity);
           if (rate) {
             const normalizedWeight = this.normalizeWeightToBaseUnit(
@@ -472,8 +495,16 @@ export class PricingEngineService {
       }
     }
 
+    // Charges alone would be a wrong, very low price: show no price until the rate is set
+    if (rateMissing) {
+      metalValue = 0;
+      diamondValue = 0;
+      stoneCharge = 0;
+      otherCharge = 0;
+    }
+
     // Pass 2: Making charges (percentage applies on metal value only per Indian jewellery convention)
-    for (const comp of components) {
+    for (const comp of rateMissing ? [] : components) {
       const compType = (comp.component_type || '').trim().toUpperCase();
       if (compType === 'MAKING' || compType === 'MAKING_CHARGE') {
         if (comp.fixed_charge) {
@@ -512,6 +543,7 @@ export class PricingEngineService {
         rounding: roundingAmount,
         total: roundedTotal,
       },
+      ...(rateMissing ? { rate_missing: rateMissing } : {}),
     };
   }
 
@@ -591,6 +623,7 @@ export class PricingEngineService {
         rounding_mode: breakup.rounding_mode,
         rounding_amount: breakup.rounding_amount,
         price_breakup: breakup.price_breakup,
+        ...(breakup.rate_missing ? { rate_missing: breakup.rate_missing } : {}),
       });
     }
 
@@ -633,6 +666,12 @@ export class PricingEngineService {
       const netWt = item.net_weight_gm ?? item.gross_weight_gm ?? 0;
       const grossWt = item.gross_weight_gm ?? netWt;
       const diamondWt = item.diamond_weight_ct ?? 0;
+
+      // A bill or quotation never goes out for a purity whose price is not set, even with a typed rate
+      if (options?.enforceManualOverridePolicy && netWt > 0) {
+        const missing = this.rateMissingMessage(snapshot, material, purity);
+        if (missing) throw new BadRequestException(missing);
+      }
 
       const requestedManualRate =
         item.rate_per_gm !== undefined && item.rate_per_gm > 0 ? item.rate_per_gm : undefined;

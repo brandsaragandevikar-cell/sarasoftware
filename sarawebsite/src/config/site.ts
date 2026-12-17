@@ -92,6 +92,8 @@ export type HeroBanner = {
   alt: string;
   href?: string;
   buttonText?: string;
+  /** The picture already contains its text: show all of it, nothing on top, and link the whole banner. */
+  wholeImage?: boolean;
 };
 
 export const heroBanners: HeroBanner[] = [
@@ -112,6 +114,20 @@ export const heroBanners: HeroBanner[] = [
     alt: 'Diamond necklace on a purple velvet bust',
     href: '/book-appointment',
     buttonText: 'Book a Visit',
+  },
+  {
+    title: 'Suvarna Samruddhi Gold Savings Scheme',
+    imageDesktop: '/images/banners/suvarna-samruddhi-gold-savings-banner.jpg',
+    alt: 'SARA Suvarna Samruddhi gold savings scheme: 10 months, 22K gold accumulation, 80% benefit on the first installment. Call 7046008586 or 6354593951',
+    href: '/schemes/suvarna-samruddhi',
+    wholeImage: true,
+  },
+  {
+    title: 'Gold Rate Booking',
+    imageDesktop: '/images/banners/gold-rate-booking-at-sara-jewellers.jpg',
+    alt: 'SARA Gold Rate Booking: lock today’s gold rate for a brighter tomorrow. Call 7046008586 or 6354593951',
+    href: '/schemes/gold-rate-booking',
+    wholeImage: true,
   },
 ];
 

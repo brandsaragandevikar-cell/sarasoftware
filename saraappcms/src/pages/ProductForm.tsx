@@ -52,6 +52,8 @@ interface ProductPricePreview {
     gst: number;
     total: number;
   };
+  /** "Set the price first" text when the Live Rate of its metal is 0 */
+  rate_missing?: string;
 }
 
 export default function ProductForm() {
@@ -746,6 +748,9 @@ export default function ProductForm() {
                   {previewLoading ? 'Recalculating...' : `GST ${pricePreview.gst_rate}% applied`}
                 </span>
               </div>
+              {pricePreview.rate_missing && (
+                <p role="alert" className="text-sm text-warning-300">{pricePreview.rate_missing}</p>
+              )}
               <div className="grid grid-cols-2 sm:grid-cols-6 gap-3 text-xs">
                 <div>
                   <span className="text-ink-500 block">Gold / Metal</span>

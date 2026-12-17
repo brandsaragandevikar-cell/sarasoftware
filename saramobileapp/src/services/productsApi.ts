@@ -260,7 +260,8 @@ export const productsApi = {
             const previous = r.rate === latestHistory.new_rate ? latestHistory.old_rate : latestHistory.new_rate;
             // Stored rates use the CMS unit (per 10 gm / per kg); show the change in the same unit as the displayed rate
             const previousDisplay = rateForDisplay(r.material, ratePerGram(r.material, previous, r.unit)).displayRate;
-            change = Math.round((display.displayRate - previousDisplay) * 100) / 100;
+            // A purity priced again after 0 (not in use) has no earlier price to compare with
+            change = previousDisplay > 0 ? Math.round((display.displayRate - previousDisplay) * 100) / 100 : 0;
           }
 
           return {

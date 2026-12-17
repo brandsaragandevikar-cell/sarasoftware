@@ -8,11 +8,28 @@ import { buttonClasses } from '@/components/ui';
 import { CategoryCard, ProductCard } from '@/components/cards';
 import { Slider } from './Slider';
 
+/** A banner that carries its own text: the full picture over a blurred copy of itself, so nothing is cut off. */
+function WholeImageSlide({ banner }: { banner: HeroBanner }) {
+  const slide = (
+    <div className="relative h-[460px] w-full overflow-hidden bg-primary-dark sm:h-[520px] lg:h-[600px]">
+      <Image src={banner.imageDesktop} alt="" fill sizes="50vw" quality={30} className="scale-110 object-cover blur-2xl" />
+      <Image src={banner.imageDesktop} alt={banner.alt} fill sizes="100vw" className="object-contain" />
+    </div>
+  );
+  return banner.href ? (
+    <Link href={banner.href} className="block">
+      {slide}
+    </Link>
+  ) : (
+    slide
+  );
+}
+
 /** Full-width hero with fade in / fade out transitions (duration from --slider-fade-duration). */
 export function HeroSlider({ banners }: { banners: HeroBanner[] }) {
   return (
     <Slider ariaLabel="Featured jewellery" effect="fade" autoplay loop dots arrows={false} className="hero-slider">
-      {banners.map((b, i) => (
+      {banners.map((b, i) => b.wholeImage ? <WholeImageSlide key={b.title} banner={b} /> : (
         <div key={b.title} className="relative h-[460px] w-full overflow-hidden bg-primary-dark sm:h-[520px] lg:h-[600px]">
           <picture>
             {b.imageMobile && <source media="(max-width: 640px)" srcSet={b.imageMobile} />}

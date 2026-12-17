@@ -35,6 +35,12 @@ export class RatesController {
     return this.ratesService.findAll();
   }
 
+  @Get('missing')
+  @ApiOperation({ summary: 'Purities priced 0 while products are available in them' })
+  findMissingPrices() {
+    return this.ratesService.findMissingPrices();
+  }
+
   @Get('history')
   @ApiOperation({ summary: 'Get audit history of metal rate revisions' })
   getHistory() {

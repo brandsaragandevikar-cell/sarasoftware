@@ -218,6 +218,8 @@ export default function Invoices() {
     estimatedTotal: number;
     gstRate: number;
   } | null>(null);
+  // "Set the price first" text when an item's Live Rate is 0
+  const [previewMessage, setPreviewMessage] = useState('');
   const cashierMaxDiscountPct = activeBillingPolicy.cashier_max_discount_pct ?? 5;
   const canOverrideRate =
     activeBillingPolicy.allow_manual_rate_override || isManagerOrAbove;
@@ -459,7 +461,14 @@ export default function Invoices() {
             })),
           }),
         });
-        if (!res.ok || cancelled) return;
+        if (cancelled) return;
+        if (!res.ok) {
+          const errBody = (await res.json().catch(() => null)) as { message?: unknown } | null;
+          const message = typeof errBody?.message === 'string' ? errBody.message : '';
+          if (!cancelled) setPreviewMessage(/set the price first/i.test(message) ? message : '');
+          return;
+        }
+        setPreviewMessage('');
         const json = await res.json();
         const data = json.data || json;
         if (!cancelled && data && typeof data.grossBillTotal === 'number') {
@@ -1934,6 +1943,12 @@ export default function Invoices() {
                     ₹{estimatedSummary.estimatedTotal.toLocaleString('en-IN')}
                   </span>
                 </div>
+              )}
+
+              {previewMessage && items.length > 0 && (
+                <p role="alert" className="bg-warning-500/10 border border-warning-500/25 rounded-lg p-3 text-sm text-warning-300">
+                  {previewMessage}
+                </p>
               )}
 
               <div className="flex justify-end gap-3 pt-4 border-t border-fg/5">

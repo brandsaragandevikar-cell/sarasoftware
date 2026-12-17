@@ -12,10 +12,12 @@ import {
   addGst,
   removeGst,
   purityLabel,
+  rateError,
   rateIdsToSave,
   rateKey,
   roundGoldRate,
   sortRates,
+  staysZero,
 } from '../utils/liveRates';
 
 
@@ -110,7 +112,7 @@ export default function LiveRates() {
       for (const r of rates) {
         if (r.material.toUpperCase() !== 'GOLD') continue;
         const pct = goldFineness[r.purity.toUpperCase()];
-        if (pct === undefined) continue;
+        if (pct === undefined || staysZero(r.rate, next[r.id]?.rate)) continue;
         next[r.id] = { rate: roundGoldRate((base24k * pct) / 100) };
       }
       return next;
@@ -152,6 +154,21 @@ export default function LiveRates() {
     [gold24Rate, gstRate],
   );
 
+  // Purities priced 0 although products are available in them
+  const [missingPrices, setMissingPrices] = useState<{ id: string; label: string; products: number }[]>([]);
+
+  const fetchMissingPrices = useCallback(async () => {
+    if (!token || !canEditRates) return;
+    try {
+      const res = await fetch(`${API_BASE}/admin/rates/missing`, { headers: { Authorization: `Bearer ${token}` } });
+      const body = res.ok ? await res.json() : [];
+      const list = body.data ?? body;
+      setMissingPrices(Array.isArray(list) ? list : []);
+    } catch {
+      setMissingPrices([]);
+    }
+  }, [token, canEditRates]);
+
   const fetchRates = useCallback(async () => {
     setLoading(true);
     setError(null);
@@ -160,12 +177,13 @@ export default function LiveRates() {
       if (!res.ok) throw new Error('Failed to fetch rates');
       const data = await res.json();
       setRates(sortRates(data.data || data));
+      void fetchMissingPrices();
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'Failed to fetch rates');
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [fetchMissingPrices]);
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -186,10 +204,12 @@ export default function LiveRates() {
       // 24K typed in the "incl. GST" box saves on its own
       const ids = rateIdsToSave(rates, edits, id, gold24Inclusive !== '');
       const updates = ids.map((rateId) => ({ id: rateId, rate: parseFloat(String(edits[rateId]?.rate ?? '')) }));
-      const invalid = updates.find((u) => Number.isNaN(u.rate) || u.rate <= 0);
-      if (invalid) {
-        const row = rates.find((r) => r.id === invalid.id);
-        alert(`Please enter a valid rate for ${row ? `${row.material} ${purityLabel(row.purity, row.material)}` : 'this row'}.`);
+      const problem = rates
+        .filter((r) => ids.includes(r.id))
+        .map((r) => rateError(r, edits[r.id]?.rate))
+        .find(Boolean);
+      if (problem) {
+        alert(problem);
         return;
       }
 
@@ -240,15 +260,21 @@ export default function LiveRates() {
       return;
     }
 
+    const problem = rates
+      .filter((r) => idsToUpdate.includes(r.id))
+      .map((r) => rateError(r, edits[r.id]?.rate))
+      .find(Boolean);
+    if (problem) {
+      alert(problem);
+      return;
+    }
+
     try {
       setLoading(true);
       await Promise.all(
         idsToUpdate.map(async (id) => {
           const edit = edits[id];
           const parsedRate = parseFloat(edit.rate.toString());
-          if (Number.isNaN(parsedRate) || parsedRate <= 0) {
-            throw new Error(`Invalid rate for ID ${id}`);
-          }
           const res = await fetch(`${API_BASE}/admin/rates/${id}`, {
             method: 'PUT',
             headers: {
@@ -287,6 +313,9 @@ export default function LiveRates() {
             <div className="inline-flex items-center px-2 py-0.5 mt-1 rounded text-xs font-medium bg-fg/10 text-ink-300">
               {purityLabel(row.original.purity, row.original.material)}
             </div>
+            {Number(row.original.rate) === 0 && (
+              <p className="text-ink-400 text-xs mt-1">Not in use: hidden on website and app</p>
+            )}
           </div>
         ),
       },
@@ -450,6 +479,18 @@ export default function LiveRates() {
         <div className="bg-danger-500/10 border border-danger-500/20 p-4 rounded-xl mb-8 flex items-start space-x-3 text-danger-400">
           <AlertCircle className="w-5 h-5 flex-shrink-0 mt-0.5" />
           <p>{error}</p>
+        </div>
+      )}
+
+      {missingPrices.length > 0 && (
+        <div role="alert" className="bg-warning-500/10 border border-warning-500/20 p-4 rounded-xl mb-6 flex items-start space-x-3 text-warning-300 text-[14px]">
+          <AlertCircle className="w-5 h-5 flex-shrink-0 mt-0.5" />
+          <p>
+            Please set the price first. Products are available but the price is 0:{' '}
+            <strong>
+              {missingPrices.map((m) => `${m.label} (${m.products} ${m.products === 1 ? 'product' : 'products'})`).join(', ')}
+            </strong>
+          </p>
         </div>
       )}
 

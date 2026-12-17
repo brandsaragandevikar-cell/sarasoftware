@@ -864,6 +864,11 @@ export default function BarcodeDept() {
                   <span>Live Pricing Engine Preview</span>
                   <span>Rate ₹{modalEstimatedPrice.matchedRate.toLocaleString('en-IN')}/g</span>
                 </div>
+                {modalEstimatedPrice.matchedRate === 0 && (
+                  <p role="alert" className="text-sm text-warning-300">
+                    {tagTarget?.material} {tagTarget?.purity} price is not set. Please set the price first in CMS &gt; Live Rates.
+                  </p>
+                )}
                 <div className="grid grid-cols-4 gap-2">
                   <div>
                     <span className="text-ink-500 block">Metal</span>

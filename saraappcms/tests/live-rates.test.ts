@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { GOLD_DERIVED_DEFAULTS, addGst, purityForMaterial, purityLabel, rateIdsToSave, removeGst, roundGoldRate, sortRates } from '../src/utils/liveRates.ts';
+import { GOLD_DERIVED_DEFAULTS, addGst, purityForMaterial, purityLabel, rateError, rateIdsToSave, removeGst, roundGoldRate, sortRates, staysZero } from '../src/utils/liveRates.ts';
 
 describe('roundGoldRate', () => {
   it('rounds down when the last digit is 0-2', () => {
@@ -76,6 +76,30 @@ describe('rateIdsToSave', () => {
   });
   it('skips gold rates that have no unsaved change', () => {
     assert.deepEqual(rateIdsToSave(rates, { g24: { rate: 130000 }, g18: { rate: 97500 } }, 'g24'), ['g24', 'g18']);
+  });
+});
+
+describe('rateError', () => {
+  it('lets 20K, 14K and 9K be 0', () => {
+    for (const purity of ['20K', '14K', '9K']) assert.equal(rateError({ material: 'GOLD', purity }, '0'), null);
+  });
+  it('refuses 0 for 24K, 22K, 18K, silver and platinum', () => {
+    const rows = [['GOLD', '24K'], ['GOLD', '22K'], ['GOLD', '18K'], ['SILVER', '999'], ['SILVER', '92.5'], ['PLATINUM', '950']];
+    for (const [material, purity] of rows) assert.match(rateError({ material, purity }, 0) ?? '', /cannot be 0/);
+    assert.equal(rateError({ material: 'SILVER', purity: '92.5' }, 0), 'SILVER Ornaments price cannot be 0. Please enter the price.');
+  });
+  it('refuses an empty box and minus numbers for every rate', () => {
+    for (const value of ['', undefined, '-5']) assert.match(rateError({ material: 'GOLD', purity: '20K' }, value) ?? '', /valid rate/);
+  });
+});
+
+describe('staysZero', () => {
+  it('keeps a purity that is 0, saved or just typed, when 24K changes', () => {
+    assert.equal(staysZero(0), true);
+    assert.equal(staysZero(107080, '0'), true);
+    assert.equal(staysZero(107080), false);
+    assert.equal(staysZero(107080, ''), false);
+    assert.equal(staysZero(107080, 108000), false);
   });
 });
 

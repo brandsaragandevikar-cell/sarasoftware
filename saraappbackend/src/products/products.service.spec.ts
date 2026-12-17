@@ -61,6 +61,7 @@ describe('ProductsService', () => {
     };
 
     const pricingEngineMock = {
+      assertRatesSet: vi.fn().mockResolvedValue(undefined),
       calculatePriceBreakup: vi.fn(),
       invalidateCache: vi.fn(),
     };

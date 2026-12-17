@@ -68,6 +68,8 @@ export interface ProductPriceBreakup {
   rounding_mode: RoundingMode;
   rounding_amount: number;
   price_breakup: PriceBreakupDetails;
+  /** Set when a metal in the product has a Live Rate of 0: no price is worked out until it is set. */
+  rate_missing?: string;
 }
 
 export interface LinePricingInput {
