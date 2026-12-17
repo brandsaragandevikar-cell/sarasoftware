@@ -224,6 +224,7 @@ export default function HomeScreen() {
               key={`home-cat-${cat.id}`}
               categoryId={cat.id}
               categoryName={cat.name}
+              description={cat.description}
             />
           ))}
         {/* ─────────────────────────────────────────────────────────────────── */}

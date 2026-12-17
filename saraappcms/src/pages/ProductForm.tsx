@@ -408,7 +408,7 @@ export default function ProductForm() {
   }
 
   return (
-    <div className="max-w-5xl mx-auto pb-8">
+    <div className="pb-8">
       <div className="flex items-center space-x-4 mb-8">
         <button type="button" onClick={() => navigate('/products')} className="p-2 text-ink-400 hover:text-heading bg-surface rounded-lg border border-fg/5">
           <ArrowLeft className="w-5 h-5" />

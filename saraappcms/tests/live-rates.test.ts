@@ -67,6 +67,9 @@ describe('rateIdsToSave', () => {
   it('saves every recalculated gold rate with 24K, but not other metals', () => {
     assert.deepEqual(rateIdsToSave(rates, edits, 'g24'), ['g24', 'g22', 'g18']);
   });
+  it('saves only 24K when it was typed in the incl. GST box, even with other gold edits pending', () => {
+    assert.deepEqual(rateIdsToSave(rates, edits, 'g24', true), ['g24']);
+  });
   it('saves only the chosen row for any other rate', () => {
     assert.deepEqual(rateIdsToSave(rates, edits, 'g22'), ['g22']);
     assert.deepEqual(rateIdsToSave(rates, edits, 's'), ['s']);

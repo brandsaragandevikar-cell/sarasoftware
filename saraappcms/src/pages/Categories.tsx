@@ -12,6 +12,11 @@ interface Category {
   description: string;
   image_url: string;
   parent_id?: string | null;
+  recommendation_rule?: {
+    is_enabled: boolean;
+    max_products: number;
+    targets?: { target_category_id: string }[];
+  } | null;
   _count?: {
     products?: number;
   };
@@ -53,29 +58,22 @@ export default function Categories() {
     fetchCategories();
   }, []);
 
-  const handleOpenModal = async (category?: Category) => {
+  /** Edit fills the form from the clicked row; the category list already carries every field, recommendations included. */
+  const handleOpenModal = (category?: Category) => {
     if (category) {
+      const rule = category.recommendation_rule;
       setEditingId(category.id);
-      try {
-        const res = await fetch(`${API_BASE}/admin/categories/${category.id}`, {
-          headers: { 'Authorization': `Bearer ${token}` }
-        });
-        const fullCat = await res.json();
-        const rule = fullCat.recommendation_rule;
-        setFormData({ 
-          name: fullCat.name, 
-          description: fullCat.description || '', 
-          image_url: fullCat.image_url || '',
-          parent_id: fullCat.parent_id || '',
-          recommendation_rule: {
-            is_enabled: rule ? rule.is_enabled : true,
-            max_products: rule ? rule.max_products : 8,
-            targets: rule?.targets?.map((t: any) => t.target_category_id) || []
-          }
-        });
-      } catch (err) {
-        setFormData({ name: category.name, description: category.description || '', image_url: category.image_url || '', parent_id: category.parent_id || '', recommendation_rule: { is_enabled: true, max_products: 8, targets: [] } });
-      }
+      setFormData({
+        name: category.name,
+        description: category.description || '',
+        image_url: category.image_url || '',
+        parent_id: category.parent_id || '',
+        recommendation_rule: {
+          is_enabled: rule?.is_enabled ?? true,
+          max_products: rule?.max_products ?? 8,
+          targets: rule?.targets?.map((t) => t.target_category_id) ?? [],
+        },
+      });
     } else {
       setEditingId(null);
       setFormData({ name: '', description: '', image_url: '', parent_id: '', recommendation_rule: { is_enabled: true, max_products: 8, targets: [] } });
@@ -245,7 +243,7 @@ export default function Categories() {
   ], [categories]);
 
   return (
-    <div className="max-w-6xl mx-auto pb-8">
+    <div className="pb-8">
       <div className="flex items-center justify-between mb-8">
         <div>
           <h2 className="text-[20px] font-semibold text-heading mb-2">Categories</h2>

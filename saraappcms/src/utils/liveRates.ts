@@ -59,12 +59,15 @@ export const rateKey = (r: { material: string; purity: string }) =>
 /**
  * Rates to save when "Update Rate" is pressed on one row: saving GOLD 24K also saves the other
  * gold rates recalculated from it; any other row saves only itself.
+ * Pass only24K when the price came from the "incl. GST" box, which never touches the other purities.
  */
 export const rateIdsToSave = (
   rates: { id: string; material: string; purity: string }[],
   edits: Record<string, unknown>,
   id: string,
+  only24K = false,
 ): string[] => {
+  if (only24K) return [id];
   const row = rates.find((r) => r.id === id);
   if (!row || rateKey(row) !== 'GOLD|24K') return [id];
   return [id, ...rates.filter((r) => r.id !== id && r.material.toUpperCase() === 'GOLD' && edits[r.id]).map((r) => r.id)];

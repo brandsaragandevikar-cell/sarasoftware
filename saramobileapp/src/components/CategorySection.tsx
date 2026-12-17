@@ -19,6 +19,8 @@ interface CategorySectionProps {
   categoryId: string;
   /** Human-readable display name shown in the section header */
   categoryName: string;
+  /** Short description from the CMS; a generic line is shown when it is empty */
+  description?: string;
 }
 
 /**
@@ -30,6 +32,7 @@ interface CategorySectionProps {
 export const CategorySection: React.FC<CategorySectionProps> = ({
   categoryId,
   categoryName,
+  description,
 }) => {
   const router = useRouter();
 
@@ -66,7 +69,9 @@ export const CategorySection: React.FC<CategorySectionProps> = ({
           <Text style={styles.title} numberOfLines={1}>
             {categoryName.toUpperCase()}
           </Text>
-          <Text style={styles.subtitle}>{categoryName} jewellery designs</Text>
+          <Text style={styles.subtitle} numberOfLines={2}>
+            {description || `${categoryName} jewellery designs`}
+          </Text>
         </View>
 
         <TouchableOpacity

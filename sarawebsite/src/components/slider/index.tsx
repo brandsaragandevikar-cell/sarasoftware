@@ -53,6 +53,7 @@ export function ProductSlider({ products, ariaLabel }: { products: ProductSummar
   return (
     <Slider
       ariaLabel={ariaLabel}
+      arrowsOutside
       slidesPerView={2}
       spaceBetween={12}
       breakpoints={{ 640: { slidesPerView: 3, spaceBetween: 16 }, 1024: { slidesPerView: 4, spaceBetween: 20 } }}
@@ -69,6 +70,7 @@ export function CategorySlider({ categories }: { categories: Category[] }) {
   return (
     <Slider
       ariaLabel="Shop by category"
+      arrowsOutside
       slidesPerView={3}
       spaceBetween={16}
       breakpoints={{ 640: { slidesPerView: 4, spaceBetween: 20 }, 1024: { slidesPerView: 6, spaceBetween: 28 } }}

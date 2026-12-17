@@ -1,5 +1,6 @@
-import { Injectable, NotFoundException, ConflictException } from '@nestjs/common';
+import { Injectable, NotFoundException, ConflictException, Optional } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
+import { WebsiteRevalidator } from '../website/website-revalidator.service';
 import { Status } from '@prisma/client';
 import { CreateCollectionDto } from './dto/create-collection.dto';
 import { UpdateCollectionDto } from './dto/update-collection.dto';
@@ -15,7 +16,15 @@ function slugify(text: string): string {
 
 @Injectable()
 export class CollectionsService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    @Optional() private readonly websiteRevalidator?: WebsiteRevalidator,
+  ) {}
+
+  /** The website caches collections (menu, home page, Collections page); ask it to refresh. */
+  private refreshWebsite() {
+    void this.websiteRevalidator?.refresh(['collections']);
+  }
 
   async create(dto: CreateCollectionDto) {
     const slug = dto.slug || slugify(dto.name);
@@ -26,12 +35,14 @@ export class CollectionsService {
       throw new ConflictException(`Collection with slug '${slug}' already exists`);
     }
 
-    return this.prisma.collection.create({
+    const created = await this.prisma.collection.create({
       data: {
         ...dto,
         slug,
       },
     });
+    this.refreshWebsite();
+    return created;
   }
 
   async findAll(status?: Status) {
@@ -92,18 +103,22 @@ export class CollectionsService {
       }
     }
 
-    return this.prisma.collection.update({
+    const updated = await this.prisma.collection.update({
       where: { id },
       data: dto,
     });
+    this.refreshWebsite();
+    return updated;
   }
 
   async remove(id: string) {
     await this.findOne(id);
 
-    return this.prisma.collection.update({
+    const removed = await this.prisma.collection.update({
       where: { id },
       data: { status: Status.INACTIVE },
     });
+    this.refreshWebsite();
+    return removed;
   }
 }

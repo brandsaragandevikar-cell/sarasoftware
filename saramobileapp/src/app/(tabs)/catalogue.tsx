@@ -78,6 +78,8 @@ export default function CatalogueScreen() {
     return params.category;
   }, [manualCategory, params.category, categories]);
 
+  const selectedDescription = categories.find((c) => c.id === selectedCategory)?.description;
+
   const selectedPurity = manualPurity ?? params.purity ?? 'all';
   const setSelectedCategory = setManualCategory;
   const setSelectedPurity = setManualPurity;
@@ -218,6 +220,11 @@ export default function CatalogueScreen() {
           }}
         />
       </View>
+
+      {/* Description of the selected category (CMS > Categories) */}
+      {selectedDescription ? (
+        <Text style={styles.categoryDescription}>{selectedDescription}</Text>
+      ) : null}
 
       {/* Secondary Bar: Count, Purity Filter, and View Toggle */}
       <View style={styles.filterBar}>
@@ -382,6 +389,14 @@ const styles = StyleSheet.create({
   },
   pillTextActive: {
     color: '#FFF',
+  },
+  categoryDescription: {
+    fontFamily: FontFamily.regular,
+    fontSize: 13,
+    lineHeight: 18,
+    color: Colors.textSecondary,
+    paddingHorizontal: 16,
+    paddingTop: 10,
   },
   filterBar: {
     flexDirection: 'row',

@@ -24,7 +24,7 @@ export default function WebsiteContent() {
   const resource = RESOURCES.find((r) => r.key === tab);
 
   return (
-    <div className="mx-auto max-w-6xl pb-8">
+    <div className="pb-8">
       <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
         <div>
           <h2 className="mb-2 text-[20px] font-semibold text-heading">Website</h2>

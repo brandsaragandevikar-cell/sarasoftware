@@ -98,6 +98,7 @@
   /* Animation */
   --transition-fast: 200ms ease;
   --transition-slow: 600ms ease;
-  --slider-fade-duration: 1000ms;
-  --slider-autoplay-delay: 5000ms;
+  /* Also update DEFAULT_FADE_MS / DEFAULT_DELAY_MS in components/slider/Slider.tsx (first slide) */
+  --slider-fade-duration: 3000ms;
+  --slider-autoplay-delay: 7000ms;
 }

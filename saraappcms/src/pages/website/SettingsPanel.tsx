@@ -51,15 +51,17 @@ export function SettingsPanel() {
   }
 
   return (
-    <form onSubmit={save} className="max-w-2xl space-y-5 rounded-xl border border-fg/5 bg-surface p-6">
+    <form onSubmit={save} className="space-y-5 rounded-xl border border-fg/5 bg-surface p-6">
       <p className="text-ink-400">Contact details and social links used across the website. Empty fields fall back to the website’s built-in values.</p>
-      {FIELDS.map((f) => (
-        <div key={f.name}>
-          <label className="mb-1.5 block text-sm font-medium text-ink-400">{f.label}</label>
-          <input className={inputClass} value={form[f.name] ?? ''} placeholder={f.placeholder} onChange={(e) => setForm((p) => ({ ...p, [f.name]: e.target.value }))} />
-          {f.help && <p className="mt-1 text-xs text-ink-500">{f.help}</p>}
-        </div>
-      ))}
+      <div className="grid gap-5 lg:grid-cols-2">
+        {FIELDS.map((f) => (
+          <div key={f.name}>
+            <label className="mb-1.5 block text-sm font-medium text-ink-400">{f.label}</label>
+            <input className={inputClass} value={form[f.name] ?? ''} placeholder={f.placeholder} onChange={(e) => setForm((p) => ({ ...p, [f.name]: e.target.value }))} />
+            {f.help && <p className="mt-1 text-xs text-ink-500">{f.help}</p>}
+          </div>
+        ))}
+      </div>
       {message && (
         <div className={`flex items-start gap-2 rounded-lg border p-3 text-sm ${message.ok ? 'border-success-500/20 bg-success-500/10 text-success-300' : 'border-danger-500/20 bg-danger-500/10 text-danger-400'}`}>
           {message.ok ? <CheckCircle2 className="mt-0.5 h-4 w-4" /> : <AlertCircle className="mt-0.5 h-4 w-4" />}

@@ -76,7 +76,7 @@ export function ProductUploader() {
   };
 
   return (
-    <div className="w-full max-w-2xl mx-auto bg-surface-2/80 backdrop-blur-xl border border-fg/10 rounded-3xl p-8 shadow-2xl transition-all duration-300 relative mt-12">
+    <div className="w-full bg-surface-2/80 backdrop-blur-xl border border-fg/10 rounded-3xl p-8 shadow-2xl transition-all duration-300 relative mt-12">
       <div className="mb-8">
         <div className="flex justify-between items-start">
           <div>

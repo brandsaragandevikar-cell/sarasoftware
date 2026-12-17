@@ -1198,7 +1198,7 @@ export default function Invoices() {
   );
 
   return (
-    <div className="max-w-7xl mx-auto pb-8">
+    <div className="pb-8">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-8">
         <div>
           <h2 className="text-[20px] font-semibold text-heading mb-1 tracking-tight">

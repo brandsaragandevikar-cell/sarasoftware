@@ -78,7 +78,7 @@ export function ProductCard({ product, priority }: { product: ProductSummary; pr
   const meta = metalWithPurity(product.metal, product.purity);
   const weight = formatWeight(product.grossWeight ?? product.netWeight);
   return (
-    <article className="group relative flex flex-col overflow-hidden rounded-lg border border-line bg-surface shadow-card transition-shadow hover:shadow-hover">
+    <article className="group @container relative flex flex-col overflow-hidden rounded-lg border border-line bg-surface shadow-card transition-shadow hover:shadow-hover">
       <Link href={`/product/${product.slug}`} className="relative block aspect-square overflow-hidden bg-muted">
         {first ? (
           <>
@@ -117,7 +117,7 @@ export function ProductCard({ product, priority }: { product: ProductSummary; pr
           <h3 className="line-clamp-2 font-body text-sm font-medium text-ink hover:text-primary sm:text-base">{product.name}</h3>
         </Link>
         <p className="mt-1 text-xs text-ink-muted">{[meta, weight].filter(Boolean).join(' · ') || ' '}</p>
-        <div className="mt-auto flex items-center justify-between gap-2 pt-3">
+        <div className="mt-auto flex items-center justify-between gap-x-2 gap-y-1 pt-3 @max-[155px]:flex-wrap">
           <span className="text-sm font-medium text-gold-text">{site.priceLabel}</span>
           <WhatsAppAnchor
             message={`Hello, I would like to inquire about ${product.name}${product.sku ? ` (SKU: ${product.sku})` : ''}.`}

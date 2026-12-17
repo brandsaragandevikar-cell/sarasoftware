@@ -63,7 +63,7 @@ export function GoldRateTablePanel() {
   }
 
   return (
-    <form onSubmit={save} className="max-w-2xl space-y-5 rounded-xl border border-fg/5 bg-surface p-6">
+    <form onSubmit={save} className="space-y-5 rounded-xl border border-fg/5 bg-surface p-6">
       <p className="text-ink-400">
         22K rate <strong>per gram</strong> for each month of the “Illustrative Gold Accumulation Example” table on the Suvarna
         Samruddhi page (website and app). The table shows it per 10 gm.

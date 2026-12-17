@@ -399,7 +399,7 @@ export default function Products() {
   ], [navigate]);
 
   return (
-    <div className="max-w-7xl mx-auto pb-8">
+    <div className="pb-8">
       <div className="flex items-center justify-between mb-8">
         <div>
           <h2 className="text-[20px] font-semibold text-heading mb-2">Products</h2>

@@ -99,6 +99,7 @@ export default async function HomePage() {
           <SectionHeading eyebrow="Offers & Schemes" title="Save Smart with SARA" />
           <Slider
             ariaLabel="Offers and schemes"
+            arrowsOutside
             slidesPerView={1}
             spaceBetween={20}
             dots
@@ -163,7 +164,7 @@ export default async function HomePage() {
       {testimonials.length > 0 && (
         <Section tone="tint">
           <SectionHeading eyebrow="Kind words" title="What Our Customers Say" />
-          <Slider ariaLabel="Customer testimonials" dots autoplay loop slidesPerView={1} breakpoints={{ 768: { slidesPerView: 2 }, 1200: { slidesPerView: 3 } }} spaceBetween={20} className="!pb-10">
+          <Slider ariaLabel="Customer testimonials" arrowsOutside dots autoplay loop slidesPerView={1} breakpoints={{ 768: { slidesPerView: 2 }, 1200: { slidesPerView: 3 } }} spaceBetween={20} className="!pb-10">
             {testimonials.map((t) => (
               <figure key={t.name + t.message.slice(0, 20)} className="h-full rounded-lg border border-line bg-surface p-6">
                 {t.rating ? (

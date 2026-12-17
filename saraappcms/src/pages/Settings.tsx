@@ -197,7 +197,7 @@ export default function Settings() {
   }
 
   return (
-    <div className="max-w-7xl mx-auto pb-8 space-y-8">
+    <div className="pb-8 space-y-8">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h2 className="text-[20px] font-semibold text-heading tracking-tight flex items-center gap-2.5">

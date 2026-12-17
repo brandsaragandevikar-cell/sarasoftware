@@ -300,7 +300,7 @@ export const productsApi = {
     }
   },
 
-  getCategories: async (): Promise<{ id: string; name: string }[]> => {
+  getCategories: async (): Promise<{ id: string; name: string; description?: string }[]> => {
     try {
       const res = await api.get('/categories');
       const raw = res.data?.data ?? res.data;
@@ -315,6 +315,7 @@ export const productsApi = {
           id: c.id,
           slug: c.slug ?? c.id,
           name: c.name,
+          description: c.description?.trim() || undefined,
         }));
         return [{ id: 'all', name: 'All' }, ...mapped];
       }

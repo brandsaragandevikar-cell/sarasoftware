@@ -396,7 +396,7 @@ export default function BarcodeDept() {
   };
 
   return (
-    <div className="max-w-7xl mx-auto pb-8 space-y-6">
+    <div className="pb-8 space-y-6">
       <div>
         <h2 className="text-[20px] font-semibold text-heading tracking-tight">
           Barcode Department (MAIN Gold Section)

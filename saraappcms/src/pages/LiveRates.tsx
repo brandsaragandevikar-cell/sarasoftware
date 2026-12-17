@@ -135,17 +135,21 @@ export default function LiveRates() {
 
   const gold24Rate = useMemo(() => rates.find((r) => rateKey(r) === 'GOLD|24K'), [rates]);
 
-  /** Typing the GST-inclusive 24K price stores 24K excl. GST (rounded) and derives the other purities from it. */
+  /** Typing the GST-inclusive 24K price changes only 24K (stored excl. GST, rounded); other purities stay as they are. */
   const handleGold24InclusiveChange = useCallback(
     (value: string) => {
       setGold24Inclusive(value);
       if (!gold24Rate) return;
       const inclusive = parseFloat(value);
-      if (Number.isNaN(inclusive) || inclusive <= 0) return;
-      const base = removeGst(inclusive, gstRate);
-      setEdits((prev) => applyGoldDerivation({ ...prev, [gold24Rate.id]: { rate: base } }, base));
+      setEdits((prev) => {
+        const next = { ...prev };
+        // Clearing the box puts 24K back to its saved rate
+        if (Number.isNaN(inclusive) || inclusive <= 0) delete next[gold24Rate.id];
+        else next[gold24Rate.id] = { rate: removeGst(inclusive, gstRate) };
+        return next;
+      });
     },
-    [gold24Rate, gstRate, applyGoldDerivation],
+    [gold24Rate, gstRate],
   );
 
   const fetchRates = useCallback(async () => {
@@ -178,8 +182,9 @@ export default function LiveRates() {
         return;
       }
 
-      // Saving 24K also saves the gold rates recalculated from it
-      const ids = rateIdsToSave(rates, edits, id);
+      // Saving 24K typed in the table also saves the gold rates recalculated from it;
+      // 24K typed in the "incl. GST" box saves on its own
+      const ids = rateIdsToSave(rates, edits, id, gold24Inclusive !== '');
       const updates = ids.map((rateId) => ({ id: rateId, rate: parseFloat(String(edits[rateId]?.rate ?? '')) }));
       const invalid = updates.find((u) => Number.isNaN(u.rate) || u.rate <= 0);
       if (invalid) {
@@ -218,7 +223,7 @@ export default function LiveRates() {
         alert(`Error updating rate: ${err instanceof Error ? err.message : 'Update failed'}`);
       }
     },
-    [canEditRates, rates, edits, token, gold24Rate, fetchRates],
+    [canEditRates, rates, edits, token, gold24Rate, gold24Inclusive, fetchRates],
   );
 
   const handleUpdateAll = async () => {
@@ -366,7 +371,7 @@ export default function LiveRates() {
   }, [canEditRates]);
 
   return (
-    <div className="max-w-5xl mx-auto pb-8">
+    <div className="pb-8">
       <div className="flex items-center justify-between mb-8">
         <div>
           <h2 className="text-[20px] font-semibold text-heading mb-2">
@@ -418,8 +423,8 @@ export default function LiveRates() {
             Gold 24K rate (incl. {gstRate}% GST)
           </label>
           <p className="text-ink-400 text-[13px] mb-3">
-            Type today's 24K price with GST. It is saved without GST, and 22K, 20K, 18K, 14K and 9K are
-            calculated from it. GST is added once, on the bill.
+            Type today's 24K price with GST. It is saved without GST. Only 24K changes; 22K, 20K, 18K, 14K
+            and 9K stay as they are. GST is added once, on the bill.
           </p>
           <div className="flex flex-wrap items-center gap-4">
             <div className="relative">
