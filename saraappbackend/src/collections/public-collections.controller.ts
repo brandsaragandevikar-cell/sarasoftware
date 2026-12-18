@@ -1,7 +1,6 @@
 import { Controller, Get, Param } from '@nestjs/common';
 import { CollectionsService } from './collections.service';
 import { ApiTags, ApiOperation, ApiResponse } from '@nestjs/swagger';
-import { Status } from '@prisma/client';
 
 @ApiTags('Public Collections')
 @Controller('api/collections')
@@ -12,7 +11,7 @@ export class PublicCollectionsController {
   @ApiOperation({ summary: 'Get active collections for mobile and public catalogue' })
   @ApiResponse({ status: 200, description: 'List of active collections' })
   findAll() {
-    return this.collectionsService.findAll(Status.ACTIVE);
+    return this.collectionsService.findAllPublic();
   }
 
   @Get(':slug')

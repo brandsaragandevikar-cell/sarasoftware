@@ -1,15 +1,16 @@
 import type { Metadata, Viewport } from 'next';
 import localFont from 'next/font/local';
-import Script from 'next/script';
 import './globals.css';
 import { site } from '@/config/site';
-import { getCategories, getCollections } from '@/lib/api/catalog';
+import { getCollections, getStockedCategories } from '@/lib/api/catalog';
 import { getBranches, getMetalRates } from '@/lib/api/stores';
 import { getBlogPosts, getGallery, getWebsiteContent } from '@/lib/api/website';
 import { organizationJsonLd, siteUrl, websiteJsonLd } from '@/lib/seo/jsonld';
 import { JsonLd } from '@/components/common/JsonLd';
 import { Providers } from '@/components/common/Providers';
 import { FloatingActions } from '@/components/common/FloatingActions';
+import { Analytics } from '@/components/consent/Analytics';
+import { CookieConsent } from '@/components/consent/CookieConsent';
 import { TopBar } from '@/components/layout/TopBar';
 import { Header } from '@/components/layout/Header';
 import { InfoBar } from '@/components/layout/InfoBar';
@@ -72,7 +73,7 @@ const GA_ID = process.env.NEXT_PUBLIC_GA_ID;
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const [categories, collections, branches, rates, content, blog, gallery] = await Promise.all([
-    getCategories(),
+    getStockedCategories(),
     getCollections(),
     getBranches(),
     getMetalRates(),
@@ -107,15 +108,9 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           </main>
           <Footer settings={settings} />
           <FloatingActions />
+          <CookieConsent />
         </Providers>
-        {GA_ID && (
-          <>
-            <Script src={`https://www.googletagmanager.com/gtag/js?id=${GA_ID}`} strategy="afterInteractive" />
-            <Script id="ga4" strategy="afterInteractive">
-              {`window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}gtag('js',new Date());gtag('config','${GA_ID}');`}
-            </Script>
-          </>
-        )}
+        {GA_ID && <Analytics id={GA_ID} />}
       </body>
     </html>
   );

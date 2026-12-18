@@ -5,6 +5,9 @@ import type { ColumnDef } from '@tanstack/react-table';
 import { DataTable } from '../components/DataTable/DataTable';
 import { SummaryCards } from '../components/DataTable/SummaryCards';
 import { API_BASE } from '../utils/api';
+import { ImageField } from './website/ImageField';
+import { previewUrl } from './website/websiteApi';
+import { attributeKey, type CategoryAttribute } from '../utils/categoryAttributes';
 
 interface Category {
   id: string;
@@ -12,6 +15,7 @@ interface Category {
   description: string;
   image_url: string;
   parent_id?: string | null;
+  attribute_schema?: CategoryAttribute[] | null;
   recommendation_rule?: {
     is_enabled: boolean;
     max_products: number;
@@ -36,6 +40,7 @@ export default function Categories() {
     description: '', 
     image_url: '',
     parent_id: '',
+    attribute_schema: [] as CategoryAttribute[],
     recommendation_rule: { is_enabled: true, max_products: 8, targets: [] as string[] }
   });
   const [saving, setSaving] = useState(false);
@@ -68,6 +73,7 @@ export default function Categories() {
         description: category.description || '',
         image_url: category.image_url || '',
         parent_id: category.parent_id || '',
+        attribute_schema: category.attribute_schema ?? [],
         recommendation_rule: {
           is_enabled: rule?.is_enabled ?? true,
           max_products: rule?.max_products ?? 8,
@@ -76,7 +82,7 @@ export default function Categories() {
       });
     } else {
       setEditingId(null);
-      setFormData({ name: '', description: '', image_url: '', parent_id: '', recommendation_rule: { is_enabled: true, max_products: 8, targets: [] } });
+      setFormData({ name: '', description: '', image_url: '', parent_id: '', attribute_schema: [], recommendation_rule: { is_enabled: true, max_products: 8, targets: [] } });
     }
     setIsModalOpen(true);
   };
@@ -93,10 +99,18 @@ export default function Categories() {
       
       const method = editingId ? 'PUT' : 'POST';
 
-      const payload: Record<string, unknown> = { ...formData, parent_id: formData.parent_id || null };
-      if (!payload.image_url) {
-        delete payload.image_url;
+      // Attributes keep their key when renamed, so products do not lose their values
+      const attributes: CategoryAttribute[] = [];
+      for (const a of formData.attribute_schema.filter((x) => x.label.trim())) {
+        const key = a.key || attributeKey(a.label, [...formData.attribute_schema.map((x) => x.key), ...attributes.map((x) => x.key)]);
+        attributes.push({ key, label: a.label.trim(), ...(a.unit?.trim() ? { unit: a.unit.trim() } : {}) });
       }
+      const payload: Record<string, unknown> = {
+        ...formData,
+        parent_id: formData.parent_id || null,
+        image_url: formData.image_url || null,
+        attribute_schema: attributes,
+      };
 
       const res = await fetch(url, {
         method,
@@ -190,7 +204,7 @@ export default function Categories() {
       header: 'Image',
       cell: ({ row }) => (
         row.original.image_url ? (
-          <img src={row.original.image_url} alt={row.original.name} className="w-10 h-10 rounded-lg object-cover bg-canvas" />
+          <img src={previewUrl(row.original.image_url)} alt={row.original.name} className="w-10 h-10 rounded-lg object-cover bg-canvas" />
         ) : (
           <div className="w-10 h-10 rounded-lg bg-canvas flex items-center justify-center text-xs text-ink-500 font-medium border border-fg/5">
             N/A
@@ -287,7 +301,7 @@ export default function Categories() {
       {/* Modal for Add/Edit Category */}
       {isModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-scrim/80 backdrop-blur-sm">
-          <div className="bg-surface border border-fg/10 rounded-2xl w-full max-w-md overflow-hidden shadow-2xl">
+          <div className="bg-surface border border-fg/10 rounded-2xl w-full max-w-md max-h-[calc(100dvh-2rem)] overflow-y-auto shadow-2xl">
             <div className="flex justify-between items-center p-6 border-b border-fg/5 bg-surface-2">
               <h3 className="text-xl font-bold text-heading">{editingId ? 'Edit Category' : 'New Category'}</h3>
               <button onClick={() => setIsModalOpen(false)} className="text-ink-400 hover:text-heading transition">
@@ -334,14 +348,42 @@ export default function Categories() {
               </div>
 
               <div>
-                <label className="block text-sm font-medium text-ink-400 mb-2">Image URL</label>
-                <input 
-                  type="url" 
-                  value={formData.image_url}
-                  onChange={e => setFormData({...formData, image_url: e.target.value})}
-                  className="w-full bg-canvas border border-fg/10 rounded-lg px-3 py-2 text-[14px] text-heading focus:border-info-500 focus:ring-1 focus:ring-info-500 outline-none transition"
-                  placeholder="https://..."
-                />
+                <label className="block text-sm font-medium text-ink-400 mb-2">Image</label>
+                <ImageField value={formData.image_url} onChange={(image_url) => setFormData((f) => ({ ...f, image_url }))} />
+                <p className="mt-1 text-xs text-ink-500">Without an image the website shows a photo of one of its products.</p>
+              </div>
+
+              <div className="pt-4 border-t border-fg/10 space-y-3">
+                <h4 className="text-lg font-bold text-heading">Website Filters</h4>
+                <p className="text-xs text-ink-500">Extra filters on this category's page, such as ring size or chain length. Enter the values on each product.</p>
+                {formData.attribute_schema.map((a, i) => {
+                  const change = (patch: Partial<CategoryAttribute>) =>
+                    setFormData((f) => ({ ...f, attribute_schema: f.attribute_schema.map((x, j) => (j === i ? { ...x, ...patch } : x)) }));
+                  const field = 'bg-canvas border border-fg/10 rounded-lg px-3 py-2 text-[14px] text-heading focus:border-info-500 outline-none';
+                  return (
+                    <div key={i} className="flex items-center gap-2">
+                      <input aria-label="Filter name" placeholder="Ring size" maxLength={40} value={a.label} onChange={(e) => change({ label: e.target.value })} className={`${field} min-w-0 flex-1`} />
+                      <input aria-label="Unit (optional)" placeholder="Unit" maxLength={12} value={a.unit ?? ''} onChange={(e) => change({ unit: e.target.value })} className={`${field} w-20`} />
+                      <button
+                        type="button"
+                        aria-label={`Remove filter ${a.label}`}
+                        onClick={() => setFormData((f) => ({ ...f, attribute_schema: f.attribute_schema.filter((_, j) => j !== i) }))}
+                        className="p-2 text-ink-400 hover:text-danger-400"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    </div>
+                  );
+                })}
+                {formData.attribute_schema.length < 12 && (
+                  <button
+                    type="button"
+                    onClick={() => setFormData((f) => ({ ...f, attribute_schema: [...f.attribute_schema, { key: '', label: '' }] }))}
+                    className="flex items-center gap-2 text-sm text-info-400 hover:text-info-300"
+                  >
+                    <Plus className="w-4 h-4" /> Add filter
+                  </button>
+                )}
               </div>
 
               <div className="pt-4 border-t border-fg/10 space-y-4">

@@ -57,6 +57,24 @@ export class CollectionsService {
     });
   }
 
+  /** Active collections for customers, with a product photo for collections without their own image. */
+  async findAllPublic() {
+    const [collections, covers] = await Promise.all([
+      this.findAll(Status.ACTIVE),
+      this.prisma.product.findMany({
+        where: { status: Status.ACTIVE, is_deleted: false, collection_id: { not: null }, images: { some: {} } },
+        distinct: ['collection_id'],
+        orderBy: [{ collection_id: 'asc' }, { is_featured: 'desc' }, { created_at: 'desc' }],
+        select: {
+          collection_id: true,
+          images: { orderBy: [{ is_primary: 'desc' }, { sort_order: 'asc' }], take: 1, select: { image_url: true } },
+        },
+      }),
+    ]);
+    const coverOf = new Map(covers.map((p) => [p.collection_id, p.images[0]?.image_url ?? null]));
+    return collections.map((c) => ({ ...c, cover_image_url: coverOf.get(c.id) ?? null }));
+  }
+
   async findOne(id: string) {
     const collection = await this.prisma.collection.findUnique({
       where: { id },

@@ -2,7 +2,7 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { Award, CalendarCheck, Gem, MessageCircle, RefreshCw, ShieldCheck, Sparkles } from 'lucide-react';
 import { site, whyChooseUs } from '@/config/site';
-import { getCategories, getCollections, getProducts } from '@/lib/api/catalog';
+import { getCollections, getProducts, getStockedCategories } from '@/lib/api/catalog';
 import { getBranches, getMetalRates } from '@/lib/api/stores';
 import { getWebsiteContent } from '@/lib/api/website';
 import { Section, SectionHeading } from '@/components/layout/primitives';
@@ -19,7 +19,7 @@ const whyIcons = { shield: ShieldCheck, gem: Gem, refresh: RefreshCw, award: Awa
 
 export default async function HomePage() {
   const [categories, collections, newest, featured, rates, branches, content] = await Promise.all([
-    getCategories(),
+    getStockedCategories(),
     getCollections(),
     getProducts({ sort: 'newest', limit: 12 }),
     getProducts({ sort: 'featured', limit: 12 }),

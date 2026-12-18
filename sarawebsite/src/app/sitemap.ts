@@ -3,6 +3,7 @@ import { getCategories, getCollections, getProducts } from '@/lib/api/catalog';
 import { getBranches } from '@/lib/api/stores';
 import { getBlogPosts, getGallery } from '@/lib/api/website';
 import { absoluteUrl } from '@/lib/seo/jsonld';
+import { productHref } from '@/lib/utils/urls';
 
 export const revalidate = 3600;
 
@@ -56,6 +57,6 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     ...(posts.length ? [{ url: xmlUrl('/blog'), lastModified: now, priority: 0.6, changeFrequency: 'weekly' as const }] : []),
     ...posts.map((p) => ({ url: xmlUrl(`/blog/${p.slug}`), lastModified: p.publishedAt ? new Date(p.publishedAt) : now, priority: 0.5, changeFrequency: 'monthly' as const })),
     ...(gallery.length ? [{ url: xmlUrl('/gallery'), lastModified: now, priority: 0.4, changeFrequency: 'monthly' as const }] : []),
-    ...productSlugs.map((slug) => ({ url: xmlUrl(`/product/${slug}`), lastModified: now, priority: 0.6, changeFrequency: 'weekly' as const })),
+    ...productSlugs.map((slug) => ({ url: xmlUrl(productHref(slug)), lastModified: now, priority: 0.6, changeFrequency: 'weekly' as const })),
   ];
 }

@@ -1,17 +1,22 @@
 import {
+  ArrayMaxSize,
   IsArray,
   IsBoolean,
   IsEnum,
+  IsIn,
   IsNotEmpty,
   IsNumber,
+  IsObject,
   IsOptional,
   IsString,
+  MaxLength,
   Min,
   ValidateNested,
 } from 'class-validator';
 import { Type } from 'class-transformer';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Status } from '@prisma/client';
+import { PRODUCT_TYPES } from '../../search/product-facts.util';
 import { CreateProductComponentDto } from './create-component.dto';
 
 export class ProductImageDto {
@@ -85,6 +90,30 @@ export class CreateProductDto {
   @IsOptional()
   @IsBoolean()
   is_featured?: boolean;
+
+  @ApiPropertyOptional({ enum: PRODUCT_TYPES, default: 'JEWELLERY', description: 'COIN keeps the product out of the metal and purity filters' })
+  @IsOptional()
+  @IsIn(PRODUCT_TYPES)
+  product_type?: string;
+
+  @ApiPropertyOptional({ example: 'SARA' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(80)
+  brand?: string;
+
+  @ApiPropertyOptional({ type: [String], description: 'Extra search words' })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(30)
+  @IsString({ each: true })
+  @MaxLength(60, { each: true })
+  keywords?: string[];
+
+  @ApiPropertyOptional({ example: { ring_size: '12' }, description: "Values for the category's filter attributes" })
+  @IsOptional()
+  @IsObject()
+  attributes?: Record<string, string>;
 
   @ApiPropertyOptional({ example: 5.5, description: 'Gross weight in grams' })
   @IsOptional()

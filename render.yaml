@@ -57,6 +57,11 @@ services:
         value: https://sara-website-nns2.onrender.com
       - key: WEBSITE_REVALIDATE_SECRET
         sync: false
+      # Product search. Empty = search in the database. Server-only: never add these to sara-website or sara-cms
+      - key: MEILISEARCH_HOST
+        sync: false
+      - key: MEILISEARCH_API_KEY
+        sync: false
       # Uploaded images: S3-compatible bucket (Supabase Storage now, Cloudflare R2 later). See saraappbackend/.env.example
       - key: STORAGE_ENDPOINT
         sync: false

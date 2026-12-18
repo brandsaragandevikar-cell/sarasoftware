@@ -1,10 +1,10 @@
 import Link from 'next/link';
-import { getCategories } from '@/lib/api/catalog';
+import { getStockedCategories } from '@/lib/api/catalog';
 import { Container } from '@/components/layout/primitives';
 import { ButtonLink } from '@/components/ui';
 
 export default async function NotFound() {
-  const categories = await getCategories();
+  const categories = await getStockedCategories();
   return (
     <Container className="section-y text-center">
       <p className="font-heading text-[length:var(--fs-3xl)] text-gold-gradient">404</p>

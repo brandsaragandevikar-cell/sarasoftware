@@ -3,19 +3,18 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { BadgeCheck, CalendarCheck, MapPin, MessageCircle, ShieldCheck } from 'lucide-react';
 import { site } from '@/config/site';
-import { getWebsiteContent } from '@/lib/api/website';
-import { getProduct, getProducts, getRelatedProducts } from '@/lib/api/catalog';
+import { getProduct, getProducts, getProductSections } from '@/lib/api/catalog';
 import { pageMetadata } from '@/lib/seo/metadata';
-import { absoluteUrl, faqJsonLd, productJsonLd } from '@/lib/seo/jsonld';
+import { absoluteUrl, productJsonLd } from '@/lib/seo/jsonld';
 import { formatWeight } from '@/lib/utils/format';
+import { decodeSlug, productHref } from '@/lib/utils/urls';
 import { Breadcrumb, Container, Section, SectionHeading } from '@/components/layout/primitives';
 import { ProductGallery } from '@/components/slider/ProductGallery';
 import { ProductSlider } from '@/components/slider';
-import { ProductInquiryForm } from '@/components/forms';
 import { WishlistButton } from '@/components/common/WishlistButton';
 import { RegisterProduct } from '@/components/common/ProductContext';
 import { JsonLd } from '@/components/common/JsonLd';
-import { Accordion, Badge, ButtonLink, buttonClasses } from '@/components/ui';
+import { Badge, ButtonLink, buttonClasses } from '@/components/ui';
 import { WhatsAppAnchor } from '@/components/common/SiteSettings';
 import { metalWithPurity, purityLabel } from '@/lib/utils/purity';
 
@@ -26,58 +25,67 @@ type Props = { params: Promise<{ slug: string }> };
 // Pre-render the newest products at build time; others render on first visit and are then cached.
 export async function generateStaticParams() {
   const { items } = await getProducts({ limit: 40, sort: 'newest' });
-  return items.map((p) => ({ slug: p.slug }));
+  // Slugs with "&" or "/" need encoding, so those pages are always made on the first visit
+  return items.filter((p) => encodeURIComponent(p.slug) === p.slug).map((p) => ({ slug: p.slug }));
 }
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
-  const { slug } = await params;
-  const product = await getProduct(slug);
+  const product = await getProduct(decodeSlug((await params).slug));
   if (!product) return { title: 'Jewellery not found', robots: { index: false } };
   const desc =
     product.shortDescription ??
     `${product.name}${product.purity || product.metal ? ` in ${metalWithPurity(product.metal, product.purity)}` : ''} from ${site.name}, ${site.city}. Ask for today’s price on WhatsApp.`;
-  return pageMetadata({ title: product.name, description: desc, path: `/product/${product.slug}`, image: product.images[0]?.url });
+  return pageMetadata({ title: product.name, description: desc, path: productHref(product.slug), image: product.images[0]?.url });
 }
 
 export default async function ProductPage({ params }: Props) {
-  const { slug } = await params;
-  const product = await getProduct(slug);
+  const product = await getProduct(decodeSlug((await params).slug));
   if (!product) notFound();
-  const related = await getRelatedProducts(product.slug);
+  const { similar, boughtTogether, alsoLike } = await getProductSections(product.slug);
 
-  const url = absoluteUrl(`/product/${product.slug}`);
+  const url = absoluteUrl(productHref(product.slug));
   const specs: [string, string | undefined][] = [
-    ['SKU', product.sku || undefined],
     ['Metal', product.metal],
     ['Purity', purityLabel(product.purity, product.metal)],
     ['Gross weight', formatWeight(product.grossWeight)],
-    ['Net weight', formatWeight(product.netWeight)],
+    ['Net metal weight', formatWeight(product.netWeight)],
+    ['Diamond weight', product.diamondWeightCt ? `${product.diamondWeightCt} ct` : product.hasDiamond ? 'Yes' : undefined],
     ['Stone weight', formatWeight(product.stoneWeight)],
-    ['Diamond', product.diamondWeightCt ? `${product.diamondWeightCt} ct` : product.hasDiamond ? 'Yes' : undefined],
+    ...product.attributes.map((a): [string, string] => [a.label, a.value]),
+    ['Hallmark', product.isHallmarked ? 'BIS, with HUID' : undefined],
+    ['Brand', product.brand],
     ['Category', product.category?.name],
     ['Collection', product.collection?.name],
+    ['Product code', product.sku || undefined],
   ];
   const waMessage = `Hello, I would like to know the price of:\n${product.name}${product.sku ? ` (SKU: ${product.sku})` : ''}\n${url}`;
   const crumbs = [
     ...(product.category ? [{ name: product.category.name, href: `/category/${product.category.slug}` }] : [{ name: 'Jewellery', href: '/search' }]),
     { name: product.name },
   ];
-  const { faqs } = await getWebsiteContent();
-  const productFaqs = faqs.filter((f) => ['Pricing', 'Purity', 'Shopping'].includes(f.category ?? ''));
+  // Only sections with real products are shown
+  const sections = [
+    { title: 'Similar Products', products: similar },
+    { title: 'Frequently Bought Together', products: boughtTogether },
+    { title: 'You May Also Like', products: alsoLike },
+  ].filter((s) => s.products.length > 0);
 
   return (
     <>
-      <JsonLd data={productFaqs.length ? [productJsonLd(product), faqJsonLd(productFaqs)] : productJsonLd(product)} />
+      <JsonLd data={productJsonLd(product)} />
       <RegisterProduct name={product.name} sku={product.sku} />
       <Container>
         <Breadcrumb items={crumbs} />
       </Container>
 
       <Container className="pb-12 lg:pb-16">
-        <div className="grid gap-8 lg:grid-cols-2 lg:gap-12">
-          <ProductGallery images={product.images} name={product.name} />
+        {/* Desktop: the photos stay in view while longer details scroll past them */}
+        <div className="grid gap-8 lg:grid-cols-2 lg:items-start lg:gap-12">
+          <div className="min-w-0 lg:sticky lg:top-[calc(var(--header-height-compact)+1.5rem)]">
+            <ProductGallery images={product.images} name={product.name} />
+          </div>
 
-          <div>
+          <div className="min-w-0">
             <div className="flex flex-wrap gap-2">
               {product.isNew && <Badge>New Arrival</Badge>}
               {product.isFeatured && <Badge tone="gold">Featured</Badge>}
@@ -157,31 +165,16 @@ export default async function ProductPage({ params }: Props) {
                 <p className="mt-2 whitespace-pre-line text-sm text-ink-soft">{product.description}</p>
               </div>
             )}
-
-            <div className="mt-8 rounded-lg border border-line bg-surface p-5 shadow-card">
-              <h2 className="text-xl">Send an inquiry</h2>
-              <p className="mb-4 mt-1 text-sm text-ink-soft">Get today’s price, size options and more photos.</p>
-              <ProductInquiryForm productName={product.name} productSku={product.sku} productUrl={url} />
-            </div>
           </div>
         </div>
       </Container>
 
-      {related.length > 0 && (
-        <Section tone="muted">
-          <SectionHeading title="You May Also Like" />
-          <ProductSlider products={related} ariaLabel="Related jewellery" />
+      {sections.map((s, i) => (
+        <Section key={s.title} tone={i % 2 === 0 ? 'muted' : 'body'}>
+          <SectionHeading title={s.title} />
+          <ProductSlider products={s.products} ariaLabel={s.title} />
         </Section>
-      )}
-
-      {productFaqs.length > 0 && (
-        <Section>
-          <SectionHeading title="Frequently Asked Questions" />
-          <div className="mx-auto max-w-3xl">
-            <Accordion items={productFaqs} />
-          </div>
-        </Section>
-      )}
+      ))}
     </>
   );
 }

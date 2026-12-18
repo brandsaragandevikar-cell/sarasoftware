@@ -6,7 +6,7 @@ import { pageMetadata } from '@/lib/seo/metadata';
 import { formatDate } from '@/lib/utils/format';
 import { Container, PageHeader } from '@/components/layout/primitives';
 import { ButtonLink, EmptyState } from '@/components/ui';
-import { ImagePlaceholder } from '@/components/cards';
+import { LogoFallback } from '@/components/common/SafeImage';
 
 export const revalidate = 300;
 
@@ -57,7 +57,7 @@ export default async function BlogPage({ searchParams }: Props) {
                     {post.coverImage ? (
                       <Image src={post.coverImage} alt="" fill sizes="(min-width:1024px) 33vw, (min-width:640px) 50vw, 100vw" className="object-cover" />
                     ) : (
-                      <ImagePlaceholder />
+                      <LogoFallback />
                     )}
                   </Link>
                   <div className="flex flex-1 flex-col p-5">

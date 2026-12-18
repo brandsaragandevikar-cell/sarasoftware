@@ -1,6 +1,7 @@
 import { Injectable, NotFoundException, ConflictException, BadRequestException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
-import { Status } from '@prisma/client';
+import { Prisma, Status } from '@prisma/client';
+import { attributeSchema } from '../search/product-facts.util';
 import { CreateCategoryDto, CategoryRecommendationRuleDto } from './dto/create-category.dto';
 import { UpdateCategoryDto } from './dto/update-category.dto';
 
@@ -12,6 +13,11 @@ function slugify(text: string): string {
     .replace(/[\s_-]+/g, '-')
     .replace(/^-+|-+$/g, '');
 }
+
+const PRODUCT_COVER_SELECT = {
+  category_id: true,
+  images: { orderBy: [{ is_primary: 'desc' }, { sort_order: 'asc' }], take: 1, select: { image_url: true } },
+} satisfies Prisma.ProductSelect;
 
 @Injectable()
 export class CategoriesService {
@@ -39,6 +45,14 @@ export class CategoriesService {
     }
   }
 
+  /** The filter attributes to store; undefined leaves them unchanged. */
+  private schemaData(schema: CreateCategoryDto['attribute_schema']): { attribute_schema?: Prisma.InputJsonValue } {
+    if (schema === undefined) return {};
+    const clean = attributeSchema(schema);
+    if (clean.length !== schema.length) throw new BadRequestException('Each filter attribute needs its own key and a label');
+    return { attribute_schema: clean as unknown as Prisma.InputJsonValue };
+  }
+
   async create(dto: CreateCategoryDto) {
     const slug = dto.slug || slugify(dto.name);
     const existing = await this.prisma.category.findUnique({
@@ -49,12 +63,13 @@ export class CategoriesService {
     }
 
     await this.assertValidParent(null, dto.parent_id);
-    const { recommendation_rule, ...rest } = dto;
+    const { recommendation_rule, attribute_schema, ...rest } = dto;
 
     const category = await this.prisma.category.create({
       data: {
         ...rest,
         slug,
+        ...this.schemaData(attribute_schema),
       },
     });
 
@@ -122,6 +137,32 @@ export class CategoriesService {
     });
   }
 
+  /**
+   * Active categories for customers. Adds how many products a customer can really see
+   * (`visible_product_count`, used to hide empty categories from the menu) and a product photo
+   * (`cover_image_url`) for categories without their own image.
+   */
+  async findAllPublic() {
+    const categories = await this.findAll(Status.ACTIVE);
+    const visible = { status: Status.ACTIVE, is_deleted: false };
+    const [counts, covers] = await Promise.all([
+      this.prisma.product.groupBy({ by: ['category_id'], where: visible, _count: { _all: true } }),
+      this.prisma.product.findMany({
+        where: { ...visible, category_id: { not: null }, images: { some: {} } },
+        distinct: ['category_id'],
+        orderBy: [{ category_id: 'asc' }, { is_featured: 'desc' }, { created_at: 'desc' }],
+        select: PRODUCT_COVER_SELECT,
+      }),
+    ]);
+    const countOf = new Map(counts.map((c) => [c.category_id, c._count._all]));
+    const coverOf = new Map(covers.map((p) => [p.category_id, p.images[0]?.image_url ?? null]));
+    return categories.map((c) => ({
+      ...c,
+      visible_product_count: countOf.get(c.id) ?? 0,
+      cover_image_url: coverOf.get(c.id) ?? null,
+    }));
+  }
+
   async findOne(id: string) {
     const category = await this.prisma.category.findUnique({
       where: { id },
@@ -176,11 +217,11 @@ export class CategoriesService {
     }
 
     if (dto.parent_id !== undefined) await this.assertValidParent(id, dto.parent_id);
-    const { recommendation_rule, ...categoryData } = dto;
+    const { recommendation_rule, attribute_schema, ...categoryData } = dto;
 
     const updated = await this.prisma.category.update({
       where: { id },
-      data: categoryData,
+      data: { ...categoryData, ...this.schemaData(attribute_schema) },
     });
 
     if (recommendation_rule !== undefined) {

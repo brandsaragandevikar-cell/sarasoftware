@@ -1,7 +1,19 @@
 import 'server-only';
 import { cache } from 'react';
-import type { Category, Collection, Paginated, ProductDetail, ProductFilters, ProductSummary } from '@/types';
-import { absoluteMediaUrl, apiGet, asList, unwrapData } from './client';
+import type {
+  Category,
+  Collection,
+  Facet,
+  Paginated,
+  ProductDetail,
+  ProductFilters,
+  ProductSections,
+  ProductSummary,
+  SearchResult,
+} from '@/types';
+import type { ListingQuery } from '@/lib/catalog/listing-query';
+import { mergeCategoryFacet } from '@/lib/catalog/facets';
+import { absoluteMediaUrl, apiGet, apiGetWithStatus, asList, unwrapData } from './client';
 import { canonicalCategory, findMergedCategory, mergeCategories } from '@/lib/catalog/merged-categories';
 import { num, str, titleCase } from '@/lib/utils/format';
 
@@ -15,14 +27,15 @@ function mapCategory(raw: Raw): Category | null {
   const slug = str(raw.slug);
   const name = str(raw.name);
   if (!slug || !name || (raw.status && raw.status !== 'ACTIVE')) return null;
-  const count = (raw._count as Raw | undefined)?.products;
+  const count = raw.visible_product_count ?? (raw._count as Raw | undefined)?.products;
   return {
     id: String(raw.id),
     parentId: str(raw.parent_id),
     name,
     slug,
     description: str(raw.description),
-    image: absoluteMediaUrl(str(raw.image_url)),
+    // The CMS image, otherwise a photo of one of its products
+    image: absoluteMediaUrl(str(raw.image_url) ?? str(raw.cover_image_url)),
     productCount: num(count),
   };
 }
@@ -36,11 +49,20 @@ function mapCollection(raw: Raw): Collection | null {
     name,
     slug,
     description: str(raw.description),
-    image: absoluteMediaUrl(str(raw.image_url)),
+    image: absoluteMediaUrl(str(raw.image_url) ?? str(raw.cover_image_url)),
   };
 }
 
 function metalOf(raw: Raw): { metal?: string; purity?: string; hasDiamond: boolean } {
+  // The backend works these out from components, stock pieces or the imported sheet
+  const facts = raw.facts as Raw | undefined;
+  if (facts) {
+    return {
+      metal: titleCase(str(facts.primary_metal)),
+      purity: str(facts.purity),
+      hasDiamond: Array.isArray(facts.materials) && facts.materials.includes('DIAMOND'),
+    };
+  }
   const components = Array.isArray(raw.components) ? (raw.components as Raw[]) : [];
   const pieces = Array.isArray(raw.jewelleryPieces) ? (raw.jewelleryPieces as Raw[]) : [];
   const metalComp = components.find((c) => c.component_type === 'METAL' && str(c.material));
@@ -66,6 +88,7 @@ function mapProductSummary(raw: Raw): ProductSummary | null {
   const slug = str(raw.slug);
   if (!name || !slug) return null;
   const { metal, purity } = metalOf(raw);
+  const facts = (raw.facts ?? raw) as Raw;
   const category = raw.category as Raw | null | undefined;
   const collection = raw.collection as Raw | null | undefined;
   const created = str(raw.created_at);
@@ -78,8 +101,8 @@ function mapProductSummary(raw: Raw): ProductSummary | null {
     images: mapImages(raw, name),
     metal,
     purity,
-    grossWeight: num(raw.gross_weight),
-    netWeight: num(raw.net_weight),
+    grossWeight: num(facts.gross_weight) ?? undefined,
+    netWeight: num(facts.net_weight) ?? undefined,
     isFeatured: raw.is_featured === true,
     isNew,
     category: category && str(category.slug) ? canonicalCategory({ name: String(category.name), slug: String(category.slug) }) : undefined,
@@ -94,8 +117,10 @@ function mapProductDetail(raw: Raw): ProductDetail | null {
   const pieces = Array.isArray(raw.jewelleryPieces) ? (raw.jewelleryPieces as Raw[]) : [];
   const branchLinks = Array.isArray(raw.branches) ? (raw.branches as Raw[]) : [];
   const { hasDiamond } = metalOf(raw);
-  const diamondCt = pieces.map((p) => num(p.diamond_weight_ct) ?? 0).find((v) => v > 0);
-  const stone = pieces.map((p) => num(p.actual_stone_weight_gm) ?? num(p.stone_weight_gm) ?? 0).find((v) => v > 0);
+  const facts = raw.facts as Raw | undefined;
+  const diamondCt = num(facts?.diamond_weight_ct) ?? pieces.map((p) => num(p.diamond_weight_ct) ?? 0).find((v) => v > 0);
+  const stone = num(facts?.stone_weight) ?? pieces.map((p) => num(p.actual_stone_weight_gm) ?? num(p.stone_weight_gm) ?? 0).find((v) => v > 0);
+  const attributes = Array.isArray(facts?.attributes) ? (facts.attributes as Raw[]) : [];
   return {
     ...summary,
     description: str(raw.description),
@@ -103,7 +128,12 @@ function mapProductDetail(raw: Raw): ProductDetail | null {
     hasDiamond,
     diamondWeightCt: diamondCt,
     stoneWeight: stone,
-    isHallmarked: pieces.some((p) => Boolean(str(p.huid))),
+    isHallmarked: facts ? facts.is_hallmarked === true : pieces.some((p) => Boolean(str(p.huid))),
+    brand: str(raw.brand),
+    attributes: attributes.flatMap((a) => {
+      const [label, value, unit] = [str(a.label), str(a.value), str(a.unit)];
+      return label && value ? [{ label, value: unit ? `${value} ${unit}` : value }] : [];
+    }),
     branches: branchLinks
       .filter((b) => {
         const branch = b.branch as Raw | undefined;
@@ -121,6 +151,13 @@ export const getCategories = cache(async (): Promise<Category[]> => {
     .map(mapCategory)
     .filter((c): c is Category => c !== null);
   return mergeCategories(categories);
+});
+
+/** Categories with at least one product a customer can see, or with a sub-category that has one. */
+export const getStockedCategories = cache(async (): Promise<Category[]> => {
+  const categories = await getCategories();
+  const stocked = (c: Category) => c.productCount === undefined || c.productCount > 0;
+  return categories.filter((c) => stocked(c) || categories.some((child) => child.parentId === c.id && stocked(child)));
 });
 
 export const getCategory = cache(async (slug: string): Promise<Category | null> => {
@@ -144,73 +181,13 @@ export const getCollection = cache(async (slug: string): Promise<Collection | nu
   return raw ? mapCollection(raw) : null;
 });
 
-const MAX_BACKEND_LIMIT = 10_000;
-
-const productOrder: Record<NonNullable<ProductFilters['sort']>, (a: Raw, b: Raw) => number> = {
-  newest: (a, b) => String(b.created_at ?? '').localeCompare(String(a.created_at ?? '')),
-  featured: (a, b) => Number(b.is_featured === true) - Number(a.is_featured === true) || productOrder.newest(a, b),
-  name_asc: (a, b) => String(a.name ?? '').localeCompare(String(b.name ?? '')),
-};
-
-/**
- * One listing over several categories. The backend filters by a single category, so this reads the
- * first `page * limit` products of each one, sorts them together and cuts out the requested page.
- */
-async function getProductsOfCategories(
-  ids: string[],
-  filters: ProductFilters,
-  page: number,
-  limit: number,
-): Promise<Paginated<ProductSummary>> {
-  const sort = filters.sort ?? 'newest';
-  const payloads = await Promise.all(
-    ids.map((id) =>
-      apiGet<Raw>('/products', {
-        tags: ['products'],
-        query: {
-          page: 1,
-          limit: Math.min(page * limit, MAX_BACKEND_LIMIT),
-          search: filters.search,
-          metal: filters.metal?.toUpperCase(),
-          purity: filters.purity,
-          category_id: id,
-          collection_id: filters.collectionId,
-          sort,
-        },
-      }),
-    ),
-  );
-  const total = payloads.reduce(
-    (sum, payload) => sum + (num(unwrapData<{ meta?: Raw }>(payload)?.meta?.total) ?? asList(payload).length),
-    0,
-  );
-  const items = payloads
-    .flatMap(asList)
-    .sort(productOrder[sort])
-    .slice((page - 1) * limit, page * limit)
-    .map(mapProductSummary)
-    .filter((p): p is ProductSummary => p !== null);
-  return { items, total, page, totalPages: Math.max(1, Math.ceil(total / limit)) };
-}
-
+/** Plain product lists (home page, sitemap). Lists with filters use searchProducts(). */
 export async function getProducts(filters: ProductFilters = {}): Promise<Paginated<ProductSummary>> {
   const limit = Math.min(filters.limit ?? 24, 60);
   const page = Math.max(filters.page ?? 1, 1);
-  if (filters.categoryIds && filters.categoryIds.length > 1) {
-    return getProductsOfCategories(filters.categoryIds, filters, page, limit);
-  }
   const payload = await apiGet<Raw>('/products', {
     tags: ['products'],
-    query: {
-      page,
-      limit,
-      search: filters.search,
-      metal: filters.metal?.toUpperCase(),
-      purity: filters.purity,
-      category_id: filters.categoryIds?.[0] ?? filters.categoryId,
-      collection_id: filters.collectionId,
-      sort: filters.sort ?? 'newest',
-    },
+    query: { page, limit, sort: filters.sort ?? 'newest' },
   });
   const items = asList(payload)
     .map(mapProductSummary)
@@ -231,10 +208,95 @@ export const getProduct = cache(async (slug: string): Promise<ProductDetail | nu
   return raw ? mapProductDetail(raw) : null;
 });
 
-export async function getRelatedProducts(slug: string): Promise<ProductSummary[]> {
-  const payload = await apiGet(`/products/${encodeURIComponent(slug)}/recommendations`, { tags: ['products'] });
-  return asList(payload)
-    .map((r) => mapProductSummary((r.product as Raw | undefined) ?? (r.recommended_product as Raw | undefined) ?? r))
-    .filter((p): p is ProductSummary => p !== null && p.slug !== slug)
-    .slice(0, 12);
+/** "Similar Products", "Frequently Bought Together" and "You May Also Like" for a product page. */
+export async function getProductSections(slug: string): Promise<ProductSections> {
+  const payload = await apiGet<Raw>(`/products/${encodeURIComponent(slug)}/recommendation-sections`, { tags: ['products'] });
+  const raw = unwrapData<Raw>(payload) ?? {};
+  const list = (value: unknown) =>
+    asList(value)
+      .map(mapProductSummary)
+      .filter((p): p is ProductSummary => p !== null && p.slug !== slug)
+      .slice(0, 12);
+  return { similar: list(raw.similar), boughtTogether: list(raw.bought_together), alsoLike: list(raw.also_like) };
+}
+
+/* ---------- search and filters ---------- */
+
+const EMPTY_RESULT: SearchResult = { items: [], total: 0, page: 1, totalPages: 1, facets: [], price: null };
+const PAGE_SIZE = 24;
+
+/** CMS category ids behind website slugs (a merged category has several); null when a slug is unknown. */
+async function categoryIds(slugs: string[]): Promise<string[] | null> {
+  const categories = await getCategories();
+  const ids = slugs.map((slug) => {
+    const wanted = findMergedCategory(slug)?.slug ?? slug;
+    const category = categories.find((c) => c.slug.toLowerCase() === wanted);
+    return category ? (category.sourceIds ?? [category.id]) : null;
+  });
+  return ids.includes(null) ? null : ids.flatMap((i) => i ?? []);
+}
+
+/**
+ * Product search with filters and counts (backend: GET /api/search/products).
+ * `scope` fixes the category or collection of a category/collection page.
+ */
+export async function searchProducts(query: ListingQuery, scope: { categoryIds?: string[]; collectionId?: string } = {}): Promise<SearchResult> {
+  const category = scope.categoryIds ?? (query.category.length ? await categoryIds(query.category) : undefined);
+  if (category === null) return EMPTY_RESULT;
+
+  const { status, data } = await apiGetWithStatus<Raw>('/search/products', {
+    tags: ['products', 'categories'],
+    query: {
+      q: query.q,
+      category: category?.join(','),
+      collection: scope.collectionId,
+      metal: query.metal.join(','),
+      purity: query.purity.join(','),
+      brand: query.brand,
+      availability: query.availability.join(','),
+      attributes: query.attributes,
+      minPrice: query.minPrice,
+      maxPrice: query.maxPrice,
+      sort: query.sort,
+      page: query.page,
+      pageSize: PAGE_SIZE,
+    },
+  });
+  const raw = unwrapData<Raw>(data);
+  if (!raw) return { ...EMPTY_RESULT, unavailable: status !== 400 };
+
+  const price = raw.price as { min?: unknown; max?: unknown } | null | undefined;
+  const [min, max] = [num(price?.min), num(price?.max)];
+  return {
+    items: asList(raw.items)
+      .map(mapSearchItem)
+      .filter((p): p is ProductSummary => p !== null),
+    total: num(raw.total) ?? 0,
+    page: num(raw.page) ?? query.page,
+    totalPages: num(raw.totalPages) ?? 1,
+    facets: mergeCategoryFacet(Array.isArray(raw.facets) ? (raw.facets as Facet[]) : []),
+    price: min !== undefined && max !== undefined ? { min, max } : null,
+  };
+}
+
+/** Search items are already reduced to card fields; only their names differ from the product API. */
+function mapSearchItem(raw: Raw): ProductSummary | null {
+  const images = Array.isArray(raw.images) ? (raw.images as Raw[]) : [];
+  return mapProductSummary({
+    ...raw,
+    images: images.map((i) => ({ image_url: i.url, alt_text: i.alt })),
+    facts: { primary_metal: raw.metal, purity: raw.purity, materials: raw.materials, gross_weight: raw.gross_weight, net_weight: raw.net_weight },
+  });
+}
+
+export async function getSuggestions(q: string): Promise<{ products: ProductSummary[]; categories: { name: string; slug: string; count: number }[] }> {
+  const raw = unwrapData<Raw>(await apiGet<Raw>('/search/suggest', { tags: ['products', 'categories'], query: { q } })) ?? {};
+  const facet = asList(raw.categories).map((c) => ({ value: String(c.slug), label: String(c.name), count: num(c.count) ?? 0 }));
+  const [merged] = mergeCategoryFacet([{ key: 'category', label: '', values: facet }]);
+  return {
+    products: asList(raw.products)
+      .map(mapSearchItem)
+      .filter((p): p is ProductSummary => p !== null),
+    categories: merged.values.map((v) => ({ name: v.label, slug: v.value, count: v.count })),
+  };
 }

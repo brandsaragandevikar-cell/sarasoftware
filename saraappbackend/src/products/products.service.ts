@@ -14,6 +14,7 @@ import { ComponentType, PieceStatus, Prisma, Status } from '@prisma/client';
 import { CreateProductDto } from './dto/create-product.dto';
 import { UpdateProductDto } from './dto/update-product.dto';
 import { ProductQueryDto, ProductSortOrder } from './dto/product-query.dto';
+import { productFacts, type ProductForFacts } from '../search/product-facts.util';
 
 const PIECE_CATALOG_SUMMARY_SELECT = {
   id: true,
@@ -880,8 +881,8 @@ export class ProductsService {
     return removed;
   }
 
-  async getPriceBreakup(idOrSlug: string) {
-    const product = await this.findByIdOrSlug(idOrSlug);
+  async getPriceBreakup(idOrSlug: string, options?: { publicOnly?: boolean }) {
+    const product = await this.findByIdOrSlug(idOrSlug, options);
     return this.pricingEngine.calculatePriceBreakup(product.id);
   }
 
@@ -945,8 +946,8 @@ export class ProductsService {
     });
   }
 
-  async getRecommendations(idOrSlug: string) {
-    const product = await this.findByIdOrSlug(idOrSlug);
+  async getRecommendations(idOrSlug: string, options?: { publicOnly?: boolean }) {
+    const product = await this.findByIdOrSlug(idOrSlug, options);
     let rule: any = null;
     if (product.category_id) {
       try {
@@ -1085,4 +1086,82 @@ export class ProductsService {
     }
     return resultList;
   }
+
+  /**
+   * The three sections of the product page. A product appears in one section only, and a section without
+   * real data is empty (the website then leaves it out):
+   * - similar: same category, closest in metal, purity, collection and weight first
+   * - bought_together: products that customers bought on the same bill, at least twice
+   * - also_like: the CMS recommendations, with the existing fallbacks
+   */
+  async getRecommendationSections(idOrSlug: string) {
+    const product = await this.findByIdOrSlug(idOrSlug, { publicOnly: true });
+    const include = {
+      category: true,
+      collection: true,
+      images: { orderBy: { sort_order: 'asc' as const } },
+      components: true,
+      branches: true,
+      jewelleryPieces: { select: PIECE_CATALOG_SUMMARY_SELECT },
+    } satisfies Prisma.ProductInclude;
+    const visible = { status: Status.ACTIVE, is_deleted: false };
+
+    const [candidates, boughtIds, alsoLike] = await Promise.all([
+      product.category_id
+        ? this.prisma.product.findMany({
+            where: { ...visible, category_id: product.category_id, id: { not: product.id } },
+            include,
+            orderBy: { created_at: 'desc' },
+            take: 300,
+          })
+        : Promise.resolve([]),
+      this.boughtTogetherIds(product.id),
+      this.getRecommendations(product.id, { publicOnly: true }) as Promise<Array<{ id: string }>>,
+    ]);
+    const bought = boughtIds.length ? await this.prisma.product.findMany({ where: { ...visible, id: { in: boughtIds } }, include }) : [];
+    bought.sort((a, b) => boughtIds.indexOf(a.id) - boughtIds.indexOf(b.id));
+
+    const used = new Set(bought.map((p) => p.id));
+    const similar = rankSimilar(product, candidates).filter((p) => !used.has(p.id)).slice(0, 12);
+    similar.forEach((p) => used.add(p.id));
+    return { similar, bought_together: bought, also_like: alsoLike.filter((p) => !used.has(p.id)) };
+  }
+
+  /** Other products on the same (not cancelled) bills, most often first. One shared bill is chance, not a habit. */
+  private async boughtTogetherIds(productId: string): Promise<string[]> {
+    const rows = await this.prisma.$queryRaw<Array<{ product_id: string }>>`
+      SELECT other."product_id"
+      FROM "JewelleryInvoiceItem" mine
+      JOIN "JewelleryInvoice" inv ON inv."id" = mine."invoice_id" AND inv."is_finalized" AND inv."status" NOT IN ('CANCELLED', 'REFUNDED')
+      JOIN "JewelleryInvoiceItem" other ON other."invoice_id" = mine."invoice_id" AND other."product_id" <> mine."product_id"
+      WHERE mine."product_id" = ${productId}
+      GROUP BY other."product_id"
+      HAVING COUNT(DISTINCT mine."invoice_id") >= 2
+      ORDER BY COUNT(DISTINCT mine."invoice_id") DESC, other."product_id"
+      LIMIT 8`;
+    return rows.map((r) => r.product_id);
+  }
+}
+
+/** Same metal counts most, then purity, diamonds, collection and a close weight. Newest first among equals. */
+export function rankSimilar<T extends ProductForFacts & { collection_id: string | null }>(
+  product: ProductForFacts & { collection_id: string | null },
+  candidates: T[],
+): T[] {
+  const own = productFacts(product);
+  const points = (p: T) => {
+    const f = productFacts(p);
+    const closeWeight = own.net_weight && f.net_weight ? Math.min(own.net_weight, f.net_weight) / Math.max(own.net_weight, f.net_weight) : 0;
+    return (
+      (f.primary_metal === own.primary_metal ? 4 : 0) +
+      (f.purity === own.purity ? 2 : 0) +
+      (f.materials.includes('DIAMOND') === own.materials.includes('DIAMOND') ? 2 : 0) +
+      (product.collection_id && p.collection_id === product.collection_id ? 2 : 0) +
+      closeWeight
+    );
+  };
+  return candidates
+    .map((p, i) => ({ p, i, points: points(p) }))
+    .sort((a, b) => b.points - a.points || a.i - b.i)
+    .map((x) => x.p);
 }

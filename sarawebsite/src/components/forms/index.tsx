@@ -25,28 +25,6 @@ export function ContactForm({ topic }: { topic?: string }) {
   );
 }
 
-export function ProductInquiryForm({ productName, productSku, productUrl }: { productName: string; productSku?: string; productUrl: string }) {
-  return (
-    <Form
-      type="product-inquiry"
-      submitLabel="Ask for Price & Details"
-      defaultValues={{ productName, productSku: productSku ?? '', productUrl }}
-      compact
-    >
-      {({ register, formState: { errors } }) => (
-        <>
-          <input type="hidden" {...register('productName')} />
-          <input type="hidden" {...register('productSku')} />
-          <input type="hidden" {...register('productUrl')} />
-          <Input label="Your name" required autoComplete="name" error={err(errors.name)} {...register('name')} />
-          <PhoneInput label="Mobile number" required error={err(errors.phone)} {...register('phone')} />
-          <Textarea label="Message (optional)" rows={3} placeholder="Size, weight or any question…" error={err(errors.message)} {...register('message')} />
-        </>
-      )}
-    </Form>
-  );
-}
-
 export function BookAppointmentForm({ branches, defaultBranch }: { branches: string[]; defaultBranch?: string }) {
   return (
     <Form type="appointment" submitLabel="Request Appointment" defaultValues={{ branch: defaultBranch ?? '' }}>

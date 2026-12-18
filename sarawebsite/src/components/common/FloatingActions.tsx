@@ -7,6 +7,7 @@ import { site } from '@/config/site';
 import { whatsappLink } from '@/lib/utils/format';
 import { cn } from '@/lib/utils/cn';
 import { trackEvent } from '@/lib/analytics';
+import { useConsent } from '@/lib/consent';
 import { useProductContext } from './ProductContext';
 import { useSiteSettings } from './SiteSettings';
 
@@ -34,8 +35,11 @@ export function FloatingActions() {
     ? `Hello, I would like to inquire about this jewellery:\n${product.name}${product.sku ? ` (SKU: ${product.sku})` : ''}\n${typeof window !== 'undefined' ? window.location.origin : ''}${pathname}`
     : site.whatsappDefaultMessage;
 
+  // On phones the cookie notice uses the same corner, so these buttons wait until it is answered
+  const noticeOpen = useConsent() === null;
+
   return (
-    <div className="fixed bottom-4 right-4 z-40 flex flex-col items-center gap-3 sm:bottom-6 sm:right-6">
+    <div className={cn('fixed bottom-4 right-4 z-40 flex flex-col items-center gap-3 sm:bottom-6 sm:right-6', noticeOpen && 'max-sm:hidden')}>
       <button
         type="button"
         aria-label="Scroll to top"

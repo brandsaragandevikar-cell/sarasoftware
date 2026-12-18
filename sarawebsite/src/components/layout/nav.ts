@@ -11,7 +11,7 @@ export type NavData = {
 
 export const metalLinks = [
   { name: 'Gold Jewellery', href: '/search?metal=gold' },
-  { name: 'Diamond Jewellery', href: '/search?q=diamond' },
+  { name: 'Diamond Jewellery', href: '/search?metal=diamond' },
   { name: 'Silver Jewellery', href: '/search?metal=silver' },
   { name: 'Platinum Jewellery', href: '/search?metal=platinum' },
 ];

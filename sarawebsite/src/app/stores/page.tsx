@@ -1,4 +1,5 @@
 import { getBranches } from '@/lib/api/stores';
+import { MapEmbed } from '@/components/consent/MapEmbed';
 import { pageMetadata } from '@/lib/seo/metadata';
 import { branchJsonLd } from '@/lib/seo/jsonld';
 import { site } from '@/config/site';
@@ -50,12 +51,10 @@ export default async function StoresPage({ searchParams }: Props) {
           </div>
         )}
         <div className="mt-10 overflow-hidden rounded-lg border border-line">
-          <iframe
+          <MapEmbed
             title={`Map of ${site.name} showrooms`}
             src={`https://www.google.com/maps?q=${mapQuery}&output=embed`}
             className="h-[360px] w-full"
-            loading="lazy"
-            referrerPolicy="no-referrer-when-downgrade"
           />
         </div>
       </Container>

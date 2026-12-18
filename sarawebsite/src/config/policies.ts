@@ -161,9 +161,22 @@ export const cookiesPage: PolicyPage = {
   body: [
     {
       paragraphs: [
-        UPDATED,
+        'Last updated on 18 December 2026',
         'This page explains the cookies and browser storage used on this website. A cookie is a small text file that a website saves in your browser. Browser storage works in a similar way, but what it holds stays on your device.',
         'We do not use advertising cookies and we do not sell your browsing data.',
+      ],
+    },
+    {
+      heading: 'Your cookie choice',
+      paragraphs: [
+        'On your first visit we ask which cookies you allow. We remember your answer in a cookie (sara_consent) for 180 days. It holds only your choice, its date and the version of this policy. If we change how we use cookies, we ask again.',
+        'You can change your choice at any time with "Cookie Settings" at the bottom of every page:',
+      ],
+      bullets: [
+        'Necessary: always on. The website does not work properly without them.',
+        'Performance: Google Analytics. Off until you allow it.',
+        'Targeting: advertising. We do not use any at present. Off until you allow it.',
+        'Functional: extras from other companies, such as Google Maps on our showroom pages. Off until you allow it. You can also open a single map yourself.',
       ],
     },
     {
@@ -185,14 +198,15 @@ export const cookiesPage: PolicyPage = {
       paragraphs: ['These companies may set their own cookies, under their own privacy policies:'],
       bullets: [
         'Razorpay: used only when you make an online Gold SIP payment, to process the payment securely.',
-        'Google Analytics: if switched on, counts visits and shows us which pages are popular.',
+        'Google Analytics: only if you allow performance cookies. Counts visits and shows us which pages are popular.',
+        'Google Maps: only if you allow functional cookies or open a map. Shows where our showrooms are.',
         'Cloudflare Turnstile: if switched on, checks that a real person is sending a form.',
       ],
     },
     {
       heading: 'Your choices',
       paragraphs: [
-        'You can block or delete cookies and browser storage in your browser settings. You can still browse the website, but your wishlist will be cleared and you will need to log in to Gold SIP again. If you block cookies, Gold SIP login will not work.',
+        'Use "Cookie Settings" at the bottom of every page. You can also block or delete cookies and browser storage in your browser settings. You can still browse the website, but your wishlist will be cleared and you will need to log in to Gold SIP again. If you block cookies, Gold SIP login will not work.',
       ],
     },
     {

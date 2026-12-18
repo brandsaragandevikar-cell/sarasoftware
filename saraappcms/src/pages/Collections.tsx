@@ -5,6 +5,8 @@ import type { ColumnDef } from '@tanstack/react-table';
 import { DataTable } from '../components/DataTable/DataTable';
 import { SummaryCards } from '../components/DataTable/SummaryCards';
 import { API_BASE } from '../utils/api';
+import { ImageField } from './website/ImageField';
+import { previewUrl } from './website/websiteApi';
 
 interface Collection {
   id: string;
@@ -66,10 +68,7 @@ export default function Collections() {
       
       const method = editingId ? 'PUT' : 'POST';
 
-      const payload = { ...formData };
-      if (!payload.image_url) {
-        delete (payload as any).image_url;
-      }
+      const payload = { ...formData, image_url: formData.image_url || null };
 
       const res = await fetch(url, {
         method,
@@ -158,7 +157,7 @@ export default function Collections() {
       header: 'Image',
       cell: ({ row }) => (
         row.original.image_url ? (
-          <img src={row.original.image_url} alt={row.original.name} className="w-10 h-10 rounded-lg object-cover bg-canvas" />
+          <img src={previewUrl(row.original.image_url)} alt={row.original.name} className="w-10 h-10 rounded-lg object-cover bg-canvas" />
         ) : (
           <div className="w-10 h-10 rounded-lg bg-canvas flex items-center justify-center text-xs text-ink-500 font-medium border border-fg/5">
             N/A
@@ -269,14 +268,9 @@ export default function Collections() {
               </div>
 
               <div>
-                <label className="block text-sm font-medium text-ink-400 mb-2">Image URL</label>
-                <input 
-                  type="url" 
-                  value={formData.image_url}
-                  onChange={e => setFormData({...formData, image_url: e.target.value})}
-                  className="w-full bg-canvas border border-fg/10 rounded-lg px-3 py-2 text-[14px] text-heading focus:border-info-500 focus:ring-1 focus:ring-info-500 outline-none transition"
-                  placeholder="https://..."
-                />
+                <label className="block text-sm font-medium text-ink-400 mb-2">Image</label>
+                <ImageField value={formData.image_url} onChange={(image_url) => setFormData((f) => ({ ...f, image_url }))} />
+                <p className="mt-1 text-xs text-ink-500">Without an image the website shows a photo of one of its products.</p>
               </div>
 
               <div className="flex justify-end space-x-3 pt-4 border-t border-fg/5">

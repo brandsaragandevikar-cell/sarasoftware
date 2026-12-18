@@ -25,6 +25,7 @@ import { SellingCountersModule } from './selling-counters/selling-counters.modul
 import { WhatsAppModule } from './whatsapp/whatsapp.module';
 import { PermissionsModule } from './permissions/permissions.module';
 import { WebsiteModule } from './website/website.module';
+import { SearchModule } from './search/search.module';
 
 @Module({
   imports: [
@@ -52,6 +53,7 @@ import { WebsiteModule } from './website/website.module';
     SellingCountersModule,
     WhatsAppModule,
     WebsiteModule,
+    SearchModule,
   ],
   controllers: [AppController],
   providers: [AppService],

@@ -1,4 +1,5 @@
 import { site } from '@/config/site';
+import { productHref } from '@/lib/utils/urls';
 import type { Branch, Faq } from '@/lib/seo/types';
 import type { ProductDetail } from '@/types';
 
@@ -98,7 +99,7 @@ export function productJsonLd(product: ProductDetail) {
     '@type': 'Product',
     name: product.name,
     sku: product.sku || undefined,
-    url: absoluteUrl(`/product/${product.slug}`),
+    url: absoluteUrl(productHref(product.slug)),
     image: product.images.map((i) => i.url).slice(0, 6),
     description: product.shortDescription ?? product.description ?? `${product.name} from ${site.name}`,
     brand: { '@type': 'Brand', name: site.shortName },

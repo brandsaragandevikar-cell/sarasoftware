@@ -17,6 +17,15 @@ import { SearchableMultiSelect } from '../components/SearchableMultiSelect';
 import { API_BASE, BACKEND_ORIGIN } from '../utils/api';
 import { PurityInput } from '../components/PurityInput';
 import { purityForMaterial, purityLabel } from '../utils/liveRates';
+import type { CategoryAttribute } from '../utils/categoryAttributes';
+
+const PRODUCT_TYPES = [
+  { value: 'JEWELLERY', label: 'Jewellery' },
+  { value: 'COIN', label: 'Coin or bar' },
+  { value: 'ACCESSORY', label: 'Accessory' },
+  { value: 'WATCH', label: 'Watch' },
+  { value: 'MURTI', label: 'Murti or frame' },
+];
 
 interface LinkedPieceSummary {
   id: string;
@@ -67,7 +76,7 @@ export default function ProductForm() {
   const [pricePreview, setPricePreview] = useState<ProductPricePreview | null>(null);
   const [previewLoading, setPreviewLoading] = useState(false);
 
-  const [categories, setCategories] = useState<{ id: string, name: string }[]>([]);
+  const [categories, setCategories] = useState<{ id: string, name: string, attribute_schema?: CategoryAttribute[] | null }[]>([]);
   const [collections, setCollections] = useState<{ id: string, name: string }[]>([]);
   const [recommendationOptions, setRecommendationOptions] = useState<CatalogOption[]>([]);
   const { branches } = useSyncedBranches();
@@ -90,10 +99,16 @@ export default function ProductForm() {
     is_featured: false,
     gross_weight: '',
     net_weight: '',
+    product_type: 'JEWELLERY',
+    brand: '',
+    keywords: '',
+    attributes: {},
     branch_ids: [],
     components: [],
     images: []
   });
+  /** Website filters of the chosen category, e.g. ring size */
+  const categoryAttributes = categories.find((c) => c.id === selectedCategoryIds[0])?.attribute_schema ?? [];
 
   useEffect(() => {
     // Fetch categories, collections, and active catalog products for recommendations
@@ -146,6 +161,10 @@ export default function ProductForm() {
             is_featured: product.is_featured || false,
             gross_weight: product.gross_weight ?? '',
             net_weight: product.net_weight ?? '',
+            product_type: product.product_type || 'JEWELLERY',
+            brand: product.brand || '',
+            keywords: (product.keywords || []).join(', '),
+            attributes: product.attributes || {},
             branch_ids: product.branches ? product.branches.map((b: any) => b.branch_id) : [],
             components: (product.components || []).map((comp: any) => ({
               ...comp,
@@ -237,6 +256,10 @@ export default function ProductForm() {
     payload.category_id = selectedCategoryIds.length > 0 ? selectedCategoryIds[0] : null;
     payload.collection_id = selectedCollectionIds.length > 0 ? selectedCollectionIds[0] : null;
     payload.recommended_product_ids = selectedRecommendationIds;
+    payload.keywords = String(payload.keywords).split(',').map((k: string) => k.trim()).filter(Boolean);
+    payload.attributes = Object.fromEntries(
+      Object.entries(payload.attributes as Record<string, string>).map(([k, v]) => [k, String(v).trim()]).filter(([, v]) => v),
+    );
     if (publishForDispatch) {
       payload.status = 'ACTIVE';
       payload.publish_for_dispatch = true;
@@ -564,6 +587,39 @@ export default function ProductForm() {
                 className="w-full bg-canvas border border-fg/10 rounded-lg px-3 py-2 text-[14px] text-heading focus:border-info-500"
               />
             </div>
+
+            <div>
+              <label htmlFor="product-type" className="block text-sm font-medium text-ink-400 mb-2">Product Type</label>
+              <select id="product-type" value={formData.product_type} onChange={e => setFormData({ ...formData, product_type: e.target.value })} className="w-full bg-canvas border border-fg/10 rounded-lg px-3 py-2 text-[14px] text-heading focus:border-info-500">
+                {PRODUCT_TYPES.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}
+              </select>
+              <p className="mt-1 text-xs text-ink-500">Coins do not appear under the Gold and Silver jewellery filters.</p>
+            </div>
+
+            <div>
+              <label htmlFor="product-brand" className="block text-sm font-medium text-ink-400 mb-2">Brand</label>
+              <input id="product-brand" type="text" maxLength={80} value={formData.brand} onChange={e => setFormData({ ...formData, brand: e.target.value })} className="w-full bg-canvas border border-fg/10 rounded-lg px-3 py-2 text-[14px] text-heading focus:border-info-500" />
+            </div>
+
+            <div className="col-span-2">
+              <label htmlFor="product-keywords" className="block text-sm font-medium text-ink-400 mb-2">Search Keywords</label>
+              <input id="product-keywords" type="text" placeholder="temple, kangan, daily wear" value={formData.keywords} onChange={e => setFormData({ ...formData, keywords: e.target.value })} className="w-full bg-canvas border border-fg/10 rounded-lg px-3 py-2 text-[14px] text-heading focus:border-info-500" />
+              <p className="mt-1 text-xs text-ink-500">Other words customers may search for, separated by commas.</p>
+            </div>
+
+            {categoryAttributes.map((a) => (
+              <div key={a.key}>
+                <label htmlFor={`attribute-${a.key}`} className="block text-sm font-medium text-ink-400 mb-2">{a.label}{a.unit ? ` (${a.unit})` : ''}</label>
+                <input
+                  id={`attribute-${a.key}`}
+                  type="text"
+                  maxLength={80}
+                  value={formData.attributes[a.key] ?? ''}
+                  onChange={e => setFormData({ ...formData, attributes: { ...formData.attributes, [a.key]: e.target.value } })}
+                  className="w-full bg-canvas border border-fg/10 rounded-lg px-3 py-2 text-[14px] text-heading focus:border-info-500"
+                />
+              </div>
+            ))}
 
             <div className="flex items-center mt-8">
               <label className="flex items-center space-x-3 cursor-pointer">

@@ -13,6 +13,7 @@ export type Category = {
   slug: string;
   description?: string;
   image?: string;
+  /** Products a customer can see. 0 = leave the category out of menus. */
   productCount?: number;
   /** CMS category ids behind a category that merges several (see lib/catalog/merged-categories). */
   sourceIds?: string[];
@@ -42,6 +43,9 @@ export type ProductSummary = {
   collection?: { name: string; slug: string };
 };
 
+/** A CMS-defined detail of a category, e.g. ring size. */
+export type ProductAttribute = { label: string; value: string };
+
 export type ProductDetail = ProductSummary & {
   description?: string;
   shortDescription?: string;
@@ -49,7 +53,22 @@ export type ProductDetail = ProductSummary & {
   diamondWeightCt?: number;
   stoneWeight?: number;
   isHallmarked: boolean;
+  brand?: string;
+  attributes: ProductAttribute[];
   branches: { name: string; city?: string }[];
+};
+
+/** Product page sections; a section without real data is empty and not shown. */
+export type ProductSections = { similar: ProductSummary[]; boughtTogether: ProductSummary[]; alsoLike: ProductSummary[] };
+
+export type FacetValue = { value: string; label: string; count: number };
+export type Facet = { key: string; label: string; values: FacetValue[] };
+export type SearchResult = Paginated<ProductSummary> & {
+  facets: Facet[];
+  /** Lowest and highest price in this list; null when no product has a published price. */
+  price: { min: number; max: number } | null;
+  /** True when the list could not be loaded at all. */
+  unavailable?: boolean;
 };
 
 export type Paginated<T> = { items: T[]; total: number; page: number; totalPages: number };
@@ -87,12 +106,5 @@ export type MetalRate = {
 export type ProductFilters = {
   page?: number;
   limit?: number;
-  search?: string;
-  metal?: string;
-  purity?: string;
-  categoryId?: string;
-  /** Several categories listed together; takes the place of categoryId. */
-  categoryIds?: string[];
-  collectionId?: string;
   sort?: 'newest' | 'featured' | 'name_asc';
 };

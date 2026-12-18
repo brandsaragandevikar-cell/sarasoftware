@@ -1,11 +1,12 @@
 import type { Metadata } from 'next';
 import Image from 'next/image';
 import { notFound } from 'next/navigation';
-import { getCollection, getCollections, getProducts } from '@/lib/api/catalog';
+import { getCollection, getCollections, searchProducts } from '@/lib/api/catalog';
+import { parseListingQuery } from '@/lib/catalog/listing-query';
 import { pageMetadata } from '@/lib/seo/metadata';
 import { site } from '@/config/site';
 import { Breadcrumb, Container } from '@/components/layout/primitives';
-import { ProductListing, listingParams } from '@/components/catalog/ProductListing';
+import { ProductListing } from '@/components/catalog/ProductListing';
 
 export const revalidate = 300;
 
@@ -31,8 +32,8 @@ export default async function CollectionPage({ params, searchParams }: Props) {
   const { slug } = await params;
   const collection = await getCollection(slug);
   if (!collection) notFound();
-  const sp = listingParams(await searchParams);
-  const result = await getProducts({ collectionId: collection.id, page: sp.page, sort: sp.sort, metal: sp.metal, purity: sp.purity });
+  const query = parseListingQuery(await searchParams);
+  const result = await searchProducts(query, { collectionId: collection.id });
 
   return (
     <>
@@ -52,7 +53,7 @@ export default async function CollectionPage({ params, searchParams }: Props) {
         <ProductListing
           result={result}
           basePath={`/collections/${collection.slug}`}
-          params={{ metal: sp.metal, purity: sp.purity, sort: sp.sort, page: sp.page > 1 ? String(sp.page) : undefined }}
+          query={query}
           emptyTitle={`${collection.name} designs coming soon`}
         />
       </Container>

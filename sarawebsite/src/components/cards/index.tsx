@@ -6,9 +6,12 @@ import type { Branch, Category, Collection, ProductSummary } from '@/types';
 import type { Offer } from '@/config/site';
 import { site } from '@/config/site';
 import { Badge, buttonClasses } from '@/components/ui';
+import { SafeImage } from '@/components/common/SafeImage';
 import { WishlistButton } from '@/components/common/WishlistButton';
+import { ProductCardImages } from './ProductCardImages';
 import { formatWeight } from '@/lib/utils/format';
 import { cn } from '@/lib/utils/cn';
+import { productHref } from '@/lib/utils/urls';
 import { WhatsAppAnchor } from '@/components/common/SiteSettings';
 import { metalWithPurity } from '@/lib/utils/purity';
 
@@ -41,17 +44,13 @@ export function Card({
       className={cn('group block overflow-hidden rounded-lg border border-line bg-surface shadow-card transition-shadow hover:shadow-hover', className)}
     >
       <div className={cn('relative overflow-hidden bg-muted', aspect)}>
-        {image ? (
-          <Image
-            src={image}
-            alt={imageAlt ?? title}
-            fill
-            sizes="(min-width:1024px) 25vw, (min-width:640px) 33vw, 50vw"
-            className="object-cover transition-transform duration-500 group-hover:scale-105"
-          />
-        ) : (
-          <ImagePlaceholder />
-        )}
+        <SafeImage
+          src={image}
+          alt={imageAlt ?? title}
+          fill
+          sizes="(min-width:1024px) 25vw, (min-width:640px) 33vw, 50vw"
+          className="object-cover transition-transform duration-500 group-hover:scale-105"
+        />
         {badge && <div className="absolute left-3 top-3">{badge}</div>}
       </div>
       <div className="p-4">
@@ -63,14 +62,6 @@ export function Card({
   );
 }
 
-export function ImagePlaceholder() {
-  return (
-    <div className="flex h-full w-full items-center justify-center bg-tint">
-      <Image src="/images/brand/sara-logo-3.png" alt="" width={92} height={68} className="h-12 w-auto opacity-40" />
-    </div>
-  );
-}
-
 /* ---------- Product card ---------- */
 
 export function ProductCard({ product, priority }: { product: ProductSummary; priority?: boolean }) {
@@ -79,30 +70,8 @@ export function ProductCard({ product, priority }: { product: ProductSummary; pr
   const weight = formatWeight(product.grossWeight ?? product.netWeight);
   return (
     <article className="group @container relative flex flex-col overflow-hidden rounded-lg border border-line bg-surface shadow-card transition-shadow hover:shadow-hover">
-      <Link href={`/product/${product.slug}`} className="relative block aspect-square overflow-hidden bg-muted">
-        {first ? (
-          <>
-            <Image
-              src={first.url}
-              alt={first.alt}
-              fill
-              priority={priority}
-              sizes="(min-width:1024px) 25vw, (min-width:640px) 33vw, 50vw"
-              className={cn('object-cover transition-opacity duration-500', second && 'group-hover:opacity-0')}
-            />
-            {second && (
-              <Image
-                src={second.url}
-                alt=""
-                fill
-                sizes="(min-width:1024px) 25vw, (min-width:640px) 33vw, 50vw"
-                className="object-cover opacity-0 transition-opacity duration-500 group-hover:opacity-100"
-              />
-            )}
-          </>
-        ) : (
-          <ImagePlaceholder />
-        )}
+      <Link href={productHref(product.slug)} className="relative block aspect-square overflow-hidden bg-muted">
+        <ProductCardImages first={first} second={second} priority={priority} />
         <div className="absolute left-3 top-3 flex flex-col gap-1.5">
           {product.isNew && <Badge>New</Badge>}
           {product.isFeatured && <Badge tone="gold">Featured</Badge>}
@@ -113,7 +82,7 @@ export function ProductCard({ product, priority }: { product: ProductSummary; pr
         item={{ slug: product.slug, name: product.name, sku: product.sku, image: first?.url, meta }}
       />
       <div className="flex flex-1 flex-col p-3 sm:p-4">
-        <Link href={`/product/${product.slug}`}>
+        <Link href={productHref(product.slug)}>
           <h3 className="line-clamp-2 font-body text-sm font-medium text-ink hover:text-primary sm:text-base">{product.name}</h3>
         </Link>
         <p className="mt-1 text-xs text-ink-muted">{[meta, weight].filter(Boolean).join(' · ') || ' '}</p>
@@ -138,11 +107,7 @@ export function CategoryCard({ category }: { category: Category }) {
   return (
     <Link href={`/category/${category.slug}`} className="group flex flex-col items-center text-center">
       <span className="relative block aspect-square w-full overflow-hidden rounded-full border-2 border-line bg-tint shadow-card transition-[border-color] group-hover:border-gold">
-        {category.image ? (
-          <Image src={category.image} alt={category.name} fill sizes="(min-width:1024px) 15vw, 30vw" className="object-cover transition-transform duration-500 group-hover:scale-105" />
-        ) : (
-          <ImagePlaceholder />
-        )}
+        <SafeImage src={category.image} alt={category.name} fill sizes="(min-width:1024px) 15vw, 30vw" className="object-cover transition-transform duration-500 group-hover:scale-105" />
       </span>
       <span className="mt-3 text-sm font-medium text-ink group-hover:text-primary sm:text-base">{category.name}</span>
     </Link>

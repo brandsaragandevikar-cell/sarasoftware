@@ -32,28 +32,38 @@ export function absoluteMediaUrl(url?: string | null): string | undefined {
 type FetchOptions = {
   revalidate?: number;
   tags?: string[];
-  query?: Record<string, string | number | undefined>;
+  /** A list repeats the parameter. */
+  query?: Record<string, string | number | string[] | undefined>;
 };
 
+const requestHeaders = () => ({
+  Accept: 'application/json',
+  ...(process.env.API_SECRET_KEY ? { 'x-api-key': process.env.API_SECRET_KEY } : {}),
+  // Tells the backend this is the website server, so its search limit per visitor does not apply
+  ...(process.env.WEBSITE_API_KEY ? { 'x-website-key': process.env.WEBSITE_API_KEY } : {}),
+});
+
 export async function apiGet<T = unknown>(path: string, options: FetchOptions = {}): Promise<T | null> {
+  return (await apiGetWithStatus<T>(path, options)).data;
+}
+
+/** Like apiGet, but also tells a refused request (400, 404) from a backend that is down (status 0 or 5xx). */
+export async function apiGetWithStatus<T = unknown>(path: string, options: FetchOptions = {}): Promise<{ status: number; data: T | null }> {
   const url = new URL(`${apiBaseUrl()}${path.startsWith('/') ? path : `/${path}`}`);
   for (const [key, value] of Object.entries(options.query ?? {})) {
-    if (value !== undefined && value !== '') url.searchParams.set(key, String(value));
+    if (Array.isArray(value)) value.forEach((v) => url.searchParams.append(key, v));
+    else if (value !== undefined && value !== '') url.searchParams.set(key, String(value));
   }
 
   try {
     const res = await fetch(url, {
-      headers: {
-        Accept: 'application/json',
-        ...(process.env.API_SECRET_KEY ? { 'x-api-key': process.env.API_SECRET_KEY } : {}),
-      },
+      headers: requestHeaders(),
       next: { revalidate: options.revalidate ?? DEFAULT_REVALIDATE_SECONDS, tags: options.tags },
       signal: AbortSignal.timeout(TIMEOUT_MS),
     });
-    if (!res.ok) return null;
-    return (await res.json()) as T;
+    return { status: res.status, data: res.ok ? ((await res.json()) as T) : null };
   } catch {
-    return null;
+    return { status: 0, data: null };
   }
 }
 

@@ -1,10 +1,11 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
-import { getCategories, getCategory, getProducts } from '@/lib/api/catalog';
+import { getCategories, getCategory, getStockedCategories, searchProducts } from '@/lib/api/catalog';
+import { parseListingQuery } from '@/lib/catalog/listing-query';
 import { pageMetadata } from '@/lib/seo/metadata';
 import { site } from '@/config/site';
 import { Container, PageHeader } from '@/components/layout/primitives';
-import { ProductListing, listingParams } from '@/components/catalog/ProductListing';
+import { ProductListing } from '@/components/catalog/ProductListing';
 
 export const revalidate = 300;
 
@@ -31,8 +32,9 @@ export default async function CategoryPage({ params, searchParams }: Props) {
   const { slug } = await params;
   const category = await getCategory(slug);
   if (!category) notFound();
-  const sp = listingParams(await searchParams);
-  const result = await getProducts({ categoryId: category.id, categoryIds: category.sourceIds, page: sp.page, sort: sp.sort, metal: sp.metal, purity: sp.purity });
+  // The page itself is the category, so a category in the address is ignored
+  const query = { ...parseListingQuery(await searchParams), category: [] };
+  const [result, stocked] = await Promise.all([searchProducts(query, { categoryIds: category.sourceIds ?? [category.id] }), getStockedCategories()]);
 
   return (
     <>
@@ -45,7 +47,9 @@ export default async function CategoryPage({ params, searchParams }: Props) {
         <ProductListing
           result={result}
           basePath={`/category/${category.slug}`}
-          params={{ metal: sp.metal, purity: sp.purity, sort: sp.sort, page: sp.page > 1 ? String(sp.page) : undefined }}
+          query={query}
+          hide={['category']}
+          subcategories={stocked.filter((c) => c.parentId === category.id)}
           emptyTitle={`${category.name} designs coming soon`}
         />
       </Container>

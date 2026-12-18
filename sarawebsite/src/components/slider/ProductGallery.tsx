@@ -1,17 +1,18 @@
 'use client';
 
-import Image from 'next/image';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight, Expand, X } from 'lucide-react';
 import type { ImageRef } from '@/types';
 import { cn } from '@/lib/utils/cn';
-import { ImagePlaceholder } from '@/components/cards';
+import { LogoFallback, SafeImage } from '@/components/common/SafeImage';
 
 /** Product images with thumbnails, zoom-on-hover and a full-screen lightbox. */
 export function ProductGallery({ images, name }: { images: ImageRef[]; name: string }) {
   const [active, setActive] = useState(0);
   const [zoom, setZoom] = useState<{ x: number; y: number } | null>(null);
   const [lightbox, setLightbox] = useState(false);
+  const closeRef = useRef<HTMLButtonElement>(null);
+  const openRef = useRef<HTMLButtonElement>(null);
 
   const go = useCallback((dir: 1 | -1) => setActive((i) => (i + dir + images.length) % images.length), [images.length]);
 
@@ -25,7 +26,10 @@ export function ProductGallery({ images, name }: { images: ImageRef[]; name: str
     document.addEventListener('keydown', onKey);
     const prev = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
+    closeRef.current?.focus();
+    const opener = openRef.current;
     return () => {
+      opener?.focus({ preventScroll: true });
       document.removeEventListener('keydown', onKey);
       document.body.style.overflow = prev;
     };
@@ -33,8 +37,8 @@ export function ProductGallery({ images, name }: { images: ImageRef[]; name: str
 
   if (images.length === 0) {
     return (
-      <div className="aspect-square overflow-hidden rounded-lg border border-line">
-        <ImagePlaceholder />
+      <div className="relative aspect-square w-full max-w-[calc(100dvh-9rem)] overflow-hidden rounded-lg border border-line">
+        <LogoFallback />
       </div>
     );
   }
@@ -42,9 +46,9 @@ export function ProductGallery({ images, name }: { images: ImageRef[]; name: str
   const current = images[active];
 
   return (
-    <div className="flex flex-col-reverse gap-3 sm:flex-row">
+    <div className="flex flex-col-reverse gap-3 sm:flex-row sm:items-start">
       {images.length > 1 && (
-        <ul className="flex gap-2 overflow-x-auto sm:w-20 sm:flex-col" aria-label="Product images">
+        <ul className="flex gap-2 overflow-x-auto sm:max-h-[calc(100dvh-9rem)] sm:w-20 sm:shrink-0 sm:flex-col sm:overflow-y-auto" aria-label="Product images">
           {images.map((img, i) => (
             <li key={`${img.url}-${i}`} className="shrink-0">
               <button
@@ -54,13 +58,14 @@ export function ProductGallery({ images, name }: { images: ImageRef[]; name: str
                 aria-current={i === active}
                 className={cn('relative block h-16 w-16 overflow-hidden rounded-md border-2 sm:h-20 sm:w-20', i === active ? 'border-primary' : 'border-line')}
               >
-                <Image src={img.url} alt="" fill sizes="80px" className="object-cover" />
+                <SafeImage src={img.url} alt="" fill sizes="80px" className="object-cover" />
               </button>
             </li>
           ))}
         </ul>
       )}
-      <div className="relative flex-1">
+      {/* A square that always fits the screen. The full-screen button belongs to it, so it stays in its corner. */}
+      <div className="relative w-full min-w-0 flex-1 lg:max-w-[calc(100dvh-9rem)]">
         <div
           className="relative aspect-square cursor-zoom-in overflow-hidden rounded-lg border border-line bg-muted"
           onMouseMove={(e) => {
@@ -70,7 +75,7 @@ export function ProductGallery({ images, name }: { images: ImageRef[]; name: str
           onMouseLeave={() => setZoom(null)}
           onClick={() => setLightbox(true)}
         >
-          <Image
+          <SafeImage
             src={current.url}
             alt={current.alt || name}
             fill
@@ -81,6 +86,7 @@ export function ProductGallery({ images, name }: { images: ImageRef[]; name: str
           />
         </div>
         <button
+          ref={openRef}
           type="button"
           onClick={() => setLightbox(true)}
           aria-label="View full screen"
@@ -92,21 +98,21 @@ export function ProductGallery({ images, name }: { images: ImageRef[]; name: str
 
       {lightbox && (
         <div role="dialog" aria-modal="true" aria-label={`${name} images`} className="fixed inset-0 z-[60] flex items-center justify-center bg-ink/90 p-4">
-          <button type="button" onClick={() => setLightbox(false)} aria-label="Close" className="absolute right-4 top-4 rounded-full bg-surface p-2 text-ink">
+          <button ref={closeRef} type="button" onClick={() => setLightbox(false)} aria-label="Close" className="absolute right-4 top-4 z-10 rounded-full bg-surface p-2 text-ink">
             <X className="h-5 w-5" aria-hidden />
           </button>
           {images.length > 1 && (
             <>
-              <button type="button" onClick={() => go(-1)} aria-label="Previous image" className="absolute left-4 rounded-full bg-surface p-2 text-ink">
+              <button type="button" onClick={() => go(-1)} aria-label="Previous image" className="absolute left-4 z-10 rounded-full bg-surface p-2 text-ink">
                 <ChevronLeft className="h-5 w-5" aria-hidden />
               </button>
-              <button type="button" onClick={() => go(1)} aria-label="Next image" className="absolute right-4 rounded-full bg-surface p-2 text-ink">
+              <button type="button" onClick={() => go(1)} aria-label="Next image" className="absolute right-4 z-10 rounded-full bg-surface p-2 text-ink">
                 <ChevronRight className="h-5 w-5" aria-hidden />
               </button>
             </>
           )}
           <div className="relative h-[80vh] w-full max-w-4xl">
-            <Image src={current.url} alt={current.alt || name} fill sizes="100vw" className="object-contain" />
+            <SafeImage src={current.url} alt={current.alt || name} fill sizes="100vw" className="object-contain" />
           </div>
         </div>
       )}

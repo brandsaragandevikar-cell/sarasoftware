@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { Gem, MapPin, Phone, Users, type LucideIcon } from 'lucide-react';
 import { footerShowrooms, site, type FooterShowroom } from '@/config/site';
 import { SocialIcons } from '@/components/common/SocialIcons';
+import { CookieSettingsButton } from '@/components/consent/CookieSettingsButton';
 import { PaymentIcons } from '@/components/common/PaymentIcons';
 import type { SiteSettings } from '@/lib/api/website';
 import { policyLinks } from './nav';
@@ -111,6 +112,9 @@ export function Footer({ settings }: { settings: SiteSettings }) {
                 </Link>
               </li>
             ))}
+            <li>
+              <CookieSettingsButton className={linkCls} />
+            </li>
           </ul>
           <PaymentIcons />
         </div>

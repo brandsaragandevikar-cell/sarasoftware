@@ -14,5 +14,21 @@ services:
     volumes:
       - pgdata:/var/lib/postgresql/data
 
+  # Product search (optional: without it the backend searches the database). Set in saraappbackend/.env:
+  #   MEILISEARCH_HOST=http://localhost:7700
+  #   MEILISEARCH_API_KEY=sara_dev_master_key
+  meilisearch:
+    image: getmeili/meilisearch:latest
+    container_name: sara-meilisearch
+    restart: always
+    environment:
+      MEILI_MASTER_KEY: sara_dev_master_key
+      MEILI_NO_ANALYTICS: 'true'
+    ports:
+      - '7700:7700'
+    volumes:
+      - meilidata:/meili_data
+
 volumes:
   pgdata:
+  meilidata:

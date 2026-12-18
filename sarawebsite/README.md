@@ -36,7 +36,7 @@ details. The mappers in `src/lib/api/catalog.ts` and `src/lib/api/stores.ts` kee
 (name, images, metal, purity, weights, branch name/address/phone), so none of that data is ever sent to
 the browser. Products always show **"Price on Request"**.
 
-## Forms (contact, product inquiry, appointment, custom design, callback)
+## Forms (contact, appointment, custom design, callback)
 
 All forms post to `/api/forms`, which applies, in order: request-flood limit → honeypot → minimum fill
 time (3 s) → Cloudflare Turnstile (when keys are set) → Zod validation → duplicate protection

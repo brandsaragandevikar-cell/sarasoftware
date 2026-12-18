@@ -3,6 +3,7 @@ import { notFound } from 'next/navigation';
 import Image from 'next/image';
 import { Clock, Mail, MapPin, MessageCircle, Navigation, Phone } from 'lucide-react';
 import { getBranchBySlug, getBranches } from '@/lib/api/stores';
+import { MapEmbed } from '@/components/consent/MapEmbed';
 import { pageMetadata } from '@/lib/seo/metadata';
 import { branchJsonLd } from '@/lib/seo/jsonld';
 import { site } from '@/config/site';
@@ -100,7 +101,7 @@ export default async function StorePage({ params }: Props) {
               </a>
             </div>
             <div className="overflow-hidden rounded-lg border border-line">
-              <iframe title={`Map of ${branch.name}`} src={`https://www.google.com/maps?q=${mapQuery}&output=embed`} className="h-[320px] w-full" loading="lazy" referrerPolicy="no-referrer-when-downgrade" />
+              <MapEmbed title={`Map of ${branch.name}`} src={`https://www.google.com/maps?q=${mapQuery}&output=embed`} className="h-[320px] w-full" />
             </div>
           </div>
           <div className="rounded-lg border border-line bg-surface p-6 shadow-card">

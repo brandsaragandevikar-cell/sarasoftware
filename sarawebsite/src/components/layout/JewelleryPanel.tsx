@@ -1,5 +1,6 @@
 import Image from 'next/image';
 import Link from 'next/link';
+import type { CSSProperties } from 'react';
 import { Gem, ShieldCheck, Star } from 'lucide-react';
 import { site } from '@/config/site';
 import { buildMegaMenu } from './mega-menu-groups';
@@ -16,6 +17,8 @@ const trustPoints = [
 /** Content of the "Jewellery" mega menu: grouped categories, metals, trust strip and banner. */
 export function JewelleryPanel({ categories, onNavigate }: { categories: NavCategory[]; onNavigate: () => void }) {
   const columns = buildMegaMenu(categories);
+  // Height of the longest first group (heading + 28px per link), so the second row of headings lines up
+  const firstRow = 70 + 28 * Math.max(0, ...columns.map(([g]) => g.items.reduce((n, i) => n + 1 + (i.children?.length ?? 0), 0)));
 
   return (
     <div className="max-h-[calc(100dvh-9.5rem)] overflow-y-auto overscroll-contain">
@@ -25,7 +28,7 @@ export function JewelleryPanel({ categories, onNavigate }: { categories: NavCate
             {columns.length === 0 ? (
               <p className="text-sm text-ink-muted">Categories will appear here soon.</p>
             ) : (
-              <div className="grid grid-cols-4 divide-x divide-line">
+              <div className="grid grid-cols-4 divide-x divide-line" style={{ '--first-row': `${firstRow}px` } as CSSProperties}>
                 {columns.map((groups) => (
                   <div key={groups[0].title} className="space-y-4 px-3 first:pl-0 last:pr-0 xl:px-5">
                     {groups.map((group) => (
@@ -34,7 +37,7 @@ export function JewelleryPanel({ categories, onNavigate }: { categories: NavCate
                         group={group}
                         onNavigate={onNavigate}
                         // On tall screens the first groups share one height, so the second row of headings lines up.
-                        className="[@media(min-height:850px)]:first:min-h-[266px]"
+                        className="[@media(min-height:850px)]:first:min-h-[var(--first-row)]"
                       />
                     ))}
                   </div>

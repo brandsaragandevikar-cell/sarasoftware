@@ -1,13 +1,13 @@
 'use client';
 
-import Image from 'next/image';
 import Link from 'next/link';
 import { Heart, MessageCircle, Trash2 } from 'lucide-react';
 import { useSiteSettings } from '@/components/common/SiteSettings';
 import { useWishlist } from '@/lib/wishlist';
 import { whatsappLink } from '@/lib/utils/format';
 import { ButtonLink, EmptyState, buttonClasses } from '@/components/ui';
-import { ImagePlaceholder } from '@/components/cards';
+import { SafeImage } from '@/components/common/SafeImage';
+import { productHref } from '@/lib/utils/urls';
 
 export function WishlistView() {
   const { items, remove } = useWishlist();
@@ -24,7 +24,7 @@ export function WishlistView() {
   }
   const origin = typeof window !== 'undefined' ? window.location.origin : '';
   const share = `Hello, I am interested in these designs:\n${items
-    .map((i, n) => `${n + 1}. ${i.name}${i.sku ? ` (SKU: ${i.sku})` : ''} ${origin}/product/${i.slug}`)
+    .map((i, n) => `${n + 1}. ${i.name}${i.sku ? ` (SKU: ${i.sku})` : ''} ${origin}${productHref(i.slug)}`)
     .join('\n')}`;
 
   return (
@@ -38,12 +38,12 @@ export function WishlistView() {
       <ul className="grid grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-4">
         {items.map((item) => (
           <li key={item.slug} className="overflow-hidden rounded-lg border border-line bg-surface shadow-card">
-            <Link href={`/product/${item.slug}`} className="relative block aspect-square bg-muted">
-              {item.image ? <Image src={item.image} alt={item.name} fill sizes="(min-width:1024px) 25vw, 50vw" className="object-cover" /> : <ImagePlaceholder />}
+            <Link href={productHref(item.slug)} className="relative block aspect-square bg-muted">
+              <SafeImage src={item.image} alt={item.name} fill sizes="(min-width:1024px) 25vw, 50vw" className="object-cover" />
             </Link>
             <div className="flex items-start justify-between gap-2 p-3">
               <div>
-                <Link href={`/product/${item.slug}`} className="text-sm font-medium hover:text-primary">
+                <Link href={productHref(item.slug)} className="text-sm font-medium hover:text-primary">
                   {item.name}
                 </Link>
                 {item.meta && <p className="text-xs text-ink-muted">{item.meta}</p>}
