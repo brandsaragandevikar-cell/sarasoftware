@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo, useCallback } from 'react';
+import { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import {
   UserPlus,
   History,
@@ -14,7 +14,6 @@ import {
   Edit2,
   Trash2,
 } from 'lucide-react';
-import type { ColumnDef } from '@tanstack/react-table';
 import { useAuthStore } from '../store/authStore';
 import { useSyncedBranches } from '../store/branchStore';
 import {
@@ -23,7 +22,8 @@ import {
   isValidIndianMobile,
   normalizeIndianPhone,
 } from '../utils/phone';
-import { DataTable } from '../components/DataTable/DataTable';
+import { loadAll } from '../utils/loadAll';
+import { DataTable, type Column } from '../components/DataTable/DataTable';
 import { SummaryCards } from '../components/DataTable/SummaryCards';
 import { API_BASE } from '../utils/api';
 import { purityLabel } from '../utils/liveRates';
@@ -169,6 +169,27 @@ const SOURCE_LABELS: Record<string, { label: string; cls: string }> = {
   ADMIN_PANEL: { label: 'Admin Created', cls: 'bg-purple-500/15 text-purple-300 border-purple-500/30' },
 };
 
+/** The staff list has fewer details than the list for Admins */
+const withDefaults = (c: CustomerRow): CustomerRow => ({
+  ...c,
+  registrationSource: c.registrationSource || 'STAFF_ASSISTED',
+  isPhoneVerified: c.isPhoneVerified ?? false,
+  hasPinSet: c.hasPinSet ?? false,
+  membershipTier: c.membershipTier || 'SARA Privilege Member',
+  createdByEmployee: c.createdByEmployee || null,
+  stats: c.stats || {
+    invoicesCount: c.linkedCounts?.invoices || 0,
+    totalSpentINR: 0,
+    totalGoldBoughtGm: 0,
+    schemesCount: c.linkedCounts?.schemes || 0,
+    totalSchemePaidINR: 0,
+    branchesVisited: c.preferredBranch ? [c.preferredBranch] : [],
+  },
+  canDelete:
+    c.canDelete ??
+    ((c.stats?.invoicesCount || 0) === 0 && (c.stats?.schemesCount || 0) === 0),
+});
+
 export default function Customers() {
   const { token, user } = useAuthStore();
   const isAdminTier = user?.role === 'SUPER_ADMIN' || user?.role === 'ADMIN';
@@ -214,7 +235,13 @@ export default function Customers() {
   const [historyData, setHistoryData] = useState<HistoryDetail | null>(null);
   const [loadingHistory, setLoadingHistory] = useState(false);
 
+  const [progress, setProgress] = useState<{ loaded: number; total: number } | null>(null);
+  const latestLoad = useRef<AbortController | null>(null);
   const fetchCustomers = useCallback(async () => {
+    // A newer load replaces one that is still running
+    latestLoad.current?.abort();
+    const current = new AbortController();
+    latestLoad.current = current;
     setLoading(true);
     setError(null);
     try {
@@ -223,53 +250,30 @@ export default function Customers() {
       if (sourceFilter) params.set('registrationSource', sourceFilter);
 
       const endpoint = isAdminTier
-        ? `${API_BASE}/admin/customers?${params.toString()}`
-        : `${API_BASE}/customers?${params.toString()}`;
+        ? `/admin/customers?${params.toString()}`
+        : `/customers?${params.toString()}`;
 
-      const [custRes, reqRes] = await Promise.all([
-        fetch(endpoint, { headers: { Authorization: `Bearer ${token}` } }),
+      const [, reqRes] = await Promise.all([
+        loadAll<CustomerRow>(endpoint, token!, (rows, total) => {
+          const done = rows.length >= total;
+          // While loading again, the old complete list stays until the new one is at least as long
+          setCustomers((old) => (done || rows.length >= old.length ? rows.map(withDefaults) : old));
+          setProgress(done ? null : { loaded: rows.length, total });
+          setLoading(false);
+        }, current.signal),
         fetch(`${API_BASE}/customers/deletion-requests`, {
           headers: { Authorization: `Bearer ${token}` },
         }).catch(() => null),
       ]);
-      if (!custRes.ok) {
-        const err = await custRes.json().catch(() => ({}));
-        throw new Error(err.message || 'Failed to load customers');
-      }
-      const custData = await custRes.json();
-      const rawList = (custData.data || []) as Array<CustomerRow & {
-        linkedCounts?: { invoices: number; schemes: number; payments: number };
-        canDelete?: boolean;
-      }>;
-      setCustomers(
-        rawList.map((c) => ({
-          ...c,
-          registrationSource: c.registrationSource || 'STAFF_ASSISTED',
-          isPhoneVerified: c.isPhoneVerified ?? false,
-          hasPinSet: c.hasPinSet ?? false,
-          membershipTier: c.membershipTier || 'SARA Privilege Member',
-          createdByEmployee: c.createdByEmployee || null,
-          stats: c.stats || {
-            invoicesCount: c.linkedCounts?.invoices || 0,
-            totalSpentINR: 0,
-            totalGoldBoughtGm: 0,
-            schemesCount: c.linkedCounts?.schemes || 0,
-            totalSchemePaidINR: 0,
-            branchesVisited: c.preferredBranch ? [c.preferredBranch] : [],
-          },
-          canDelete:
-            c.canDelete ??
-            ((c.stats?.invoicesCount || 0) === 0 && (c.stats?.schemesCount || 0) === 0),
-        })),
-      );
+      if (current.signal.aborted) return;
       if (reqRes && reqRes.ok) {
         const reqJson = await reqRes.json().catch(() => ({ data: [] }));
         setDeletionRequests(reqJson.data || []);
       }
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : 'Failed to load customers');
+      if (!current.signal.aborted) setError(err instanceof Error ? err.message : 'Failed to load customers');
     } finally {
-      setLoading(false);
+      if (!current.signal.aborted) setLoading(false);
     }
   }, [token, branchFilter, sourceFilter, isAdminTier]);
 
@@ -497,18 +501,20 @@ export default function Customers() {
     [token, fetchCustomers],
   );
 
-  const columns = useMemo<ColumnDef<CustomerRow, unknown>[]>(
+  const columns = useMemo<Column<CustomerRow>[]>(
     () => [
       {
-        accessorKey: 'fullName',
+        id: 'name',
         header: 'Customer',
-        cell: ({ row }) => (
+        type: 'text',
+        value: (c) => c.fullName,
+        cell: (row) => (
           <div>
-            <p className="font-bold text-heading">{row.original.fullName}</p>
+            <p className="font-bold text-heading">{row.fullName}</p>
             <div className="flex items-center gap-1.5 text-xs text-ink-300 font-mono mt-0.5">
               <Phone className="w-3 h-3 text-gold-400" />
-              <span>{formatIndianPhone(row.original.phone)}</span>
-              {row.original.isPhoneVerified ? (
+              <span className="whitespace-nowrap">{formatIndianPhone(row.phone)}</span>
+              {row.isPhoneVerified ? (
                 <span className="inline-flex items-center gap-0.5 text-success-400 text-[11px]">
                   <CheckCircle2 className="w-3 h-3" /> Verified
                 </span>
@@ -518,16 +524,14 @@ export default function Customers() {
                 </span>
               )}
             </div>
-            {(row.original.panNumber || row.original.gstNumber) && (
+            {(row.panNumber || row.gstNumber) && (
               <div className="flex flex-wrap gap-1 mt-1">
-                {row.original.panNumber && (
-                  <span className="px-1.5 py-0.5 rounded bg-fg/5 border border-fg/10 text-[10px] font-mono text-ink-300">
-                    PAN: {row.original.panNumber}
-                  </span>
+                {row.panNumber && (
+                  <span className="px-1.5 py-0.5 rounded bg-fg/5 border border-fg/10 text-[10px] font-mono text-ink-300">PAN: {row.panNumber}</span>
                 )}
-                {row.original.gstNumber && (
+                {row.gstNumber && (
                   <span className="px-1.5 py-0.5 rounded bg-success-500/10 border border-success-500/30 text-[10px] font-mono text-success-300">
-                    GSTIN: {row.original.gstNumber}
+                    GSTIN: {row.gstNumber}
                   </span>
                 )}
               </div>
@@ -535,38 +539,39 @@ export default function Customers() {
           </div>
         ),
       },
+      { id: 'phone', header: 'Phone', type: 'text', value: (c) => formatIndianPhone(c.phone), hidden: true },
+      { id: 'email', header: 'Email', type: 'text', value: (c) => c.email, hidden: true },
+      { id: 'city', header: 'City', type: 'choice', value: (c) => c.city, hidden: true },
+      { id: 'pan', header: 'PAN', type: 'text', value: (c) => c.panNumber, hidden: true },
+      { id: 'gstin', header: 'GSTIN', type: 'text', value: (c) => c.gstNumber, hidden: true },
       {
-        accessorKey: 'registrationSource',
+        id: 'source',
         header: 'Registered Via',
-        cell: ({ row }) => {
-          const meta = SOURCE_LABELS[row.original.registrationSource] || SOURCE_LABELS.SELF_APP;
+        type: 'choice',
+        value: (c) => (SOURCE_LABELS[c.registrationSource] || SOURCE_LABELS.SELF_APP).label,
+        cell: (row) => {
+          const meta = SOURCE_LABELS[row.registrationSource] || SOURCE_LABELS.SELF_APP;
           return (
             <div>
-              <span className={`inline-flex px-2.5 py-0.5 rounded-full text-xs font-medium border ${meta.cls}`}>
-                {meta.label}
-              </span>
-              {row.original.createdByEmployee && (
-                <p className="text-[11px] text-ink-400 mt-1">
-                  By: {row.original.createdByEmployee.name}
-                </p>
-              )}
+              <span className={`inline-flex px-2.5 py-0.5 rounded-full text-xs font-medium border ${meta.cls}`}>{meta.label}</span>
+              {row.createdByEmployee && <p className="text-[11px] text-ink-400 mt-1">By: {row.createdByEmployee.name}</p>}
             </div>
           );
         },
       },
+      { id: 'created', header: 'Registered On', type: 'date', value: (c) => c.createdAt },
       {
-        id: 'branchesVisited',
+        id: 'branches',
         header: 'Branches Shopped / Enrolled',
-        cell: ({ row }) => {
-          const list = row.original.stats.branchesVisited;
+        type: 'choice',
+        value: (c) => c.stats.branchesVisited.map((b) => b.code),
+        cell: (row) => {
+          const list = row.stats.branchesVisited;
           if (!list.length) return <span className="text-xs text-ink-500 italic">No branch activity yet</span>;
           return (
             <div className="flex flex-wrap gap-1.5">
               {list.map((b) => (
-                <span
-                  key={b.id}
-                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-fg/5 border border-fg/10 text-xs text-ink-200"
-                >
+                <span key={b.id} className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-fg/5 border border-fg/10 text-xs text-ink-200">
                   <MapPin className="w-3 h-3 text-gold-400" />
                   {b.code}
                 </span>
@@ -575,96 +580,82 @@ export default function Customers() {
           );
         },
       },
+      { id: 'bills', header: 'Bills', type: 'number', value: (c) => c.stats.invoicesCount, total: true, hidden: true },
       {
-        id: 'totalSpent',
-        header: 'Cross-Branch Buying',
-        cell: ({ row }) => (
+        id: 'spent',
+        header: 'Total Buying',
+        type: 'money',
+        value: (c) => c.stats.totalSpentINR,
+        total: true,
+        cell: (row) => (
           <div>
-            <p className="font-bold text-success-400">
-              ₹{row.original.stats.totalSpentINR.toLocaleString('en-IN')}
-            </p>
+            <p className="font-bold text-success-400">₹{row.stats.totalSpentINR.toLocaleString('en-IN')}</p>
             <p className="text-xs text-ink-400">
-              {row.original.stats.invoicesCount} Bill(s) • {row.original.stats.totalGoldBoughtGm} gm
+              {row.stats.invoicesCount} Bill(s) • {row.stats.totalGoldBoughtGm} gm
             </p>
           </div>
         ),
       },
+      { id: 'gold', header: 'Gold Bought', type: 'weight', value: (c) => c.stats.totalGoldBoughtGm, total: true, hidden: true },
       {
         id: 'schemes',
         header: 'Gold SIP',
-        cell: ({ row }) => (
+        type: 'number',
+        value: (c) => c.stats.schemesCount,
+        total: true,
+        cell: (row) => (
           <div>
-            <p className="text-sm font-semibold text-gold-400">
-              {row.original.stats.schemesCount} Scheme(s)
-            </p>
-            <p className="text-xs text-ink-400">
-              ₹{row.original.stats.totalSchemePaidINR.toLocaleString('en-IN')} paid
-            </p>
+            <p className="text-sm font-semibold text-gold-400">{row.stats.schemesCount} Scheme(s)</p>
+            <p className="text-xs text-ink-400">₹{row.stats.totalSchemePaidINR.toLocaleString('en-IN')} paid</p>
           </div>
         ),
       },
-      {
-        id: 'actions',
-        header: 'Actions',
-        cell: ({ row }) => (
-          <div className="flex flex-wrap items-center gap-1.5">
-            {isAdminTier && (
-              <button
-                onClick={() => loadCustomerHistory(row.original.id)}
-                className="px-2.5 py-1.5 bg-gold-500/10 hover:bg-gold-500/20 text-gold-400 text-xs font-bold rounded-lg border border-gold-500/30 transition inline-flex items-center gap-1"
-              >
-                <History className="w-3.5 h-3.5" />
-                <span>360°</span>
-              </button>
-            )}
-            {canCreateOrEdit && (
-              <button
-                onClick={() => handleOpenEditCustomer(row.original)}
-                className="px-2.5 py-1.5 bg-fg/5 hover:bg-fg/10 text-ink-200 text-xs font-semibold rounded-lg border border-fg/10 inline-flex items-center gap-1"
-              >
-                <Edit2 className="w-3.5 h-3.5" />
-                <span>Edit</span>
-              </button>
-            )}
-            {isSalesExec && hasSpecialDayBilling && (
-              <button
-                onClick={() => void handleRequestDeletion(row.original)}
-                className="px-2.5 py-1.5 bg-warning-500/15 hover:bg-warning-500/25 text-warning-300 text-xs font-semibold rounded-lg border border-warning-500/30 inline-flex items-center gap-1"
-              >
-                <Trash2 className="w-3.5 h-3.5" />
-                <span>Request Delete</span>
-              </button>
-            )}
-            {canDeleteDirectly && (
-              <button
-                disabled={!row.original.canDelete}
-                onClick={() => void handleDeleteCustomer(row.original)}
-                title={
-                  row.original.canDelete
-                    ? 'Permanently delete (0 invoices/schemes/payments)'
-                    : 'Blocked: customer has linked invoices, schemes, or payments'
-                }
-                className="px-2.5 py-1.5 bg-danger-500/15 hover:bg-danger-500/25 disabled:opacity-35 text-danger-300 text-xs font-semibold rounded-lg border border-danger-500/25 inline-flex items-center gap-1"
-              >
-                <Trash2 className="w-3.5 h-3.5" />
-                <span>Delete</span>
-              </button>
-            )}
-          </div>
-        ),
-      },
+      { id: 'scheme_paid', header: 'Gold SIP Paid', type: 'money', value: (c) => c.stats.totalSchemePaidINR, total: true, hidden: true },
     ],
-    [
-      isAdminTier,
-      canCreateOrEdit,
-      isSalesExec,
-      hasSpecialDayBilling,
-      canDeleteDirectly,
-      loadCustomerHistory,
-      handleOpenEditCustomer,
-      handleRequestDeletion,
-      handleDeleteCustomer,
-    ],
+    [],
+  );
+
+  const rowActions = (row: CustomerRow) => (
+    <div className="flex flex-wrap items-center gap-1.5">
+      {isAdminTier && (
+        <button
+          onClick={() => loadCustomerHistory(row.id)}
+          className="px-2.5 py-1.5 bg-gold-500/10 hover:bg-gold-500/20 text-gold-400 text-xs font-bold rounded-lg border border-gold-500/30 transition inline-flex items-center gap-1"
+        >
+          <History className="w-3.5 h-3.5" />
+          <span>360°</span>
+        </button>
+      )}
+      {canCreateOrEdit && (
+        <button
+          onClick={() => handleOpenEditCustomer(row)}
+          className="px-2.5 py-1.5 bg-fg/5 hover:bg-fg/10 text-ink-200 text-xs font-semibold rounded-lg border border-fg/10 inline-flex items-center gap-1"
+        >
+          <Edit2 className="w-3.5 h-3.5" />
+          <span>Edit</span>
+        </button>
+      )}
+      {isSalesExec && hasSpecialDayBilling && (
+        <button
+          onClick={() => void handleRequestDeletion(row)}
+          className="px-2.5 py-1.5 bg-warning-500/15 hover:bg-warning-500/25 text-warning-300 text-xs font-semibold rounded-lg border border-warning-500/30 inline-flex items-center gap-1"
+        >
+          <Trash2 className="w-3.5 h-3.5" />
+          <span>Request Delete</span>
+        </button>
+      )}
+      {canDeleteDirectly && (
+        <button
+          disabled={!row.canDelete}
+          onClick={() => void handleDeleteCustomer(row)}
+          title={row.canDelete ? 'Permanently delete (0 invoices/schemes/payments)' : 'Blocked: customer has linked invoices, schemes, or payments'}
+          className="px-2.5 py-1.5 bg-danger-500/15 hover:bg-danger-500/25 disabled:opacity-35 text-danger-300 text-xs font-semibold rounded-lg border border-danger-500/25 inline-flex items-center gap-1"
+        >
+          <Trash2 className="w-3.5 h-3.5" />
+          <span>Delete</span>
+        </button>
+      )}
+    </div>
   );
 
   const totalCrossBranchRevenue = customers.reduce((s, c) => s + c.stats.totalSpentINR, 0);
@@ -810,12 +801,12 @@ export default function Customers() {
         </div>
       )}
 
-      {loading ? (
+      {loading && customers.length === 0 ? (
         <div className="flex justify-center py-20">
           <Loader2 className="w-8 h-8 text-gold-500 animate-spin" />
         </div>
       ) : (
-        <DataTable data={customers} columns={columns} tableName="Customers" />
+        <DataTable name="customers" title="Customers" data={customers} columns={columns} actions={rowActions} progress={progress} canExport={isAdminTier} />
       )}
 
       {/* Register Customer Modal */}

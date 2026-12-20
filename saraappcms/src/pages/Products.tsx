@@ -12,8 +12,8 @@ import {
 } from 'lucide-react';
 import { useAuthStore } from '../store/authStore';
 import { useNavigate } from 'react-router-dom';
-import type { ColumnDef } from '@tanstack/react-table';
-import { DataTable } from '../components/DataTable/DataTable';
+import { deleteMany } from '../utils/deleteMany';
+import { DataTable, type Column } from '../components/DataTable/DataTable';
 import { SummaryCards } from '../components/DataTable/SummaryCards';
 import { apiRequest, API_BASE, BACKEND_ORIGIN } from '../utils/api';
 import { purityLabel } from '../utils/liveRates';
@@ -39,6 +39,8 @@ interface Product {
   images: { image_url: string; is_primary: boolean }[];
   category?: { name: string };
   collection?: { name: string };
+  created_at?: string;
+  facts?: { materials: string[]; purity: string | null; net_weight: number | null; gross_weight: number | null };
   jewelleryPieces?: Array<{
     id: string;
     piece_code: string;
@@ -202,18 +204,8 @@ export default function Products() {
   const handleBulkDelete = async (ids: string[]) => {
     if (!token) return alert('No auth token found.');
     setLoading(true);
-    try {
-      await Promise.all(ids.map(id =>
-        fetch(`${API_BASE}/admin/products/${id}`, {
-          method: 'DELETE',
-          headers: { 'Authorization': `Bearer ${token}` }
-        })
-      ));
-      fetchProducts();
-    } catch (err: any) {
-      alert("Failed to delete some products");
-      setLoading(false);
-    }
+    await deleteMany('/admin/products', ids, token);
+    void fetchProducts();
   };
 
   const openBulkEdit = (ids: string[]) => {
@@ -271,132 +263,120 @@ export default function Products() {
   const activeCount = filteredProducts.filter(p => p.status === 'ACTIVE').length;
   const inactiveCount = filteredProducts.filter(p => p.status !== 'ACTIVE').length;
 
-  const columns = useMemo<ColumnDef<Product, unknown>[]>(() => [
-    {
-      id: 'select',
-      header: ({ table }) => (
-        <input
-          type="checkbox"
-          className="w-4 h-4 rounded border-ink-600 text-info-600 focus:ring-info-500 bg-canvas"
-          checked={table.getIsAllPageRowsSelected()}
-          onChange={table.getToggleAllPageRowsSelectedHandler()}
-        />
-      ),
-      cell: ({ row }) => (
-        <input
-          type="checkbox"
-          className="w-4 h-4 rounded border-ink-600 text-info-600 focus:ring-info-500 bg-canvas"
-          checked={row.getIsSelected()}
-          onChange={row.getToggleSelectedHandler()}
-        />
-      ),
-      size: 40,
-    },
-    {
-      accessorKey: 'name',
-      header: 'Product',
-      cell: ({ row }) => {
-        const product = row.original;
-        const primaryImage = product.images?.find(img => img.is_primary) || product.images?.[0];
-        
-        return (
-          <div className="flex items-center space-x-4">
-            {primaryImage ? (
-              <img src={primaryImage.image_url?.startsWith('/') ? `${BACKEND_ORIGIN}${primaryImage.image_url}` : primaryImage.image_url} alt={product.name} className="w-12 h-12 rounded-lg object-cover bg-canvas" />
-            ) : (
-              <div className="w-12 h-12 rounded-lg bg-canvas border border-fg/10 flex items-center justify-center text-xs text-ink-500">No Img</div>
-            )}
-            <div>
-              <span className="text-heading font-bold block text-base">{product.name}</span>
-              {product.is_featured && <span className="inline-block mt-1 text-xs text-warning-500 font-medium bg-warning-500/10 px-2 py-0.5 rounded">Featured</span>}
+  const columns = useMemo<Column<Product>[]>(
+    () => [
+      {
+        id: 'name',
+        header: 'Product',
+        type: 'text',
+        value: (p) => p.name,
+        cell: (row) => {
+          const product = row;
+          const primaryImage = product.images?.find((img) => img.is_primary) || product.images?.[0];
+
+          return (
+            <div className="flex items-center space-x-4">
+              {primaryImage ? (
+                <img
+                  src={primaryImage.image_url?.startsWith('/') ? `${BACKEND_ORIGIN}${primaryImage.image_url}` : primaryImage.image_url}
+                  alt={product.name}
+                  className="w-12 h-12 rounded-lg object-cover bg-canvas"
+                />
+              ) : (
+                <div className="w-12 h-12 rounded-lg bg-canvas border border-fg/10 flex items-center justify-center text-xs text-ink-500">No Img</div>
+              )}
+              <div>
+                <span className="text-heading font-bold block text-base">{product.name}</span>
+                {product.is_featured && (
+                  <span className="inline-block mt-1 text-xs text-warning-500 font-medium bg-warning-500/10 px-2 py-0.5 rounded">Featured</span>
+                )}
+              </div>
             </div>
-          </div>
-        );
+          );
+        },
       },
-    },
-    {
-      accessorKey: 'sku',
-      header: 'SKU',
-      cell: ({ row }) => (
-        <div className="space-y-1">
-          <span className="text-ink-300 font-mono bg-fg/5 px-2 py-1 rounded text-sm inline-block">
-            {row.original.sku}
-          </span>
-          {row.original.jewelleryPieces && row.original.jewelleryPieces.length > 0 && (
-            <span className="block text-[11px] font-mono text-cyan-300">
-              Piece: {row.original.jewelleryPieces[0].barcode || row.original.jewelleryPieces[0].piece_code}
-            </span>
-          )}
-        </div>
-      ),
-    },
-    {
-      id: 'taxonomy',
-      header: 'Taxonomy',
-      cell: ({ row }) => (
-        <div>
-          <span className="text-ink-400 text-sm block">Cat: <span className="text-ink-300">{row.original.category?.name || '-'}</span></span>
-          <span className="text-ink-400 text-sm block">Col: <span className="text-ink-300">{row.original.collection?.name || '-'}</span></span>
-        </div>
-      ),
-    },
-    {
-      accessorKey: 'price',
-      header: 'Live Price',
-      cell: ({ row }) => {
-        const price = row.original.price ?? 0;
-        const breakup = row.original.price_breakup;
-        if (!price) {
-          return <span className="text-xs text-ink-500">—</span>;
-        }
-        return (
-          <div>
-            <span className="text-gold-400 font-bold text-sm">
-              ₹{price.toLocaleString('en-IN')}
-            </span>
-            {breakup && (
-              <span className="block text-[11px] text-ink-500">
-                Incl. {row.original.gst_rate ?? 3}% GST
+      {
+        id: 'sku',
+        header: 'SKU',
+        type: 'text',
+        value: (p) => p.sku,
+        cell: (row) => (
+          <div className="space-y-1">
+            <span className="text-ink-300 font-mono bg-fg/5 px-2 py-1 rounded text-sm inline-block whitespace-nowrap">{row.sku}</span>
+            {row.jewelleryPieces && row.jewelleryPieces.length > 0 && (
+              <span className="block text-[11px] font-mono text-cyan-300">
+                Piece: {row.jewelleryPieces[0].barcode || row.jewelleryPieces[0].piece_code}
               </span>
             )}
           </div>
-        );
+        ),
       },
-    },
-    {
-      accessorKey: 'status',
-      header: 'Status',
-      cell: ({ row }) => (
-        <span className={`inline-flex items-center px-2.5 py-1 rounded-full text-xs font-medium ${
-          row.original.status === 'ACTIVE' 
-            ? 'bg-success-500/10 text-success-400 border border-success-500/20'
-            : row.original.status === 'DRAFT'
-              ? 'bg-warning-500/10 text-warning-300 border border-warning-500/25'
-              : 'bg-danger-500/10 text-danger-400 border border-danger-500/20'
-        }`}>
-          {row.original.status === 'ACTIVE'
-            ? 'Active'
-            : row.original.status === 'DRAFT'
-              ? 'Draft • Pending'
-              : 'Inactive'}
-        </span>
-      ),
-    },
-    {
-      id: 'actions',
-      header: 'Actions',
-      cell: ({ row }) => (
-        <div className="flex items-center space-x-3">
-          <button onClick={() => navigate(`/products/edit/${row.original.id}`)} className="p-2 text-ink-400 hover:text-heading hover:bg-fg/5 rounded-lg transition">
-            <Edit2 className="w-4 h-4" />
-          </button>
-          <button onClick={() => handleDelete(row.original.id)} className="p-2 text-ink-400 hover:text-danger-400 hover:bg-danger-500/10 rounded-lg transition">
-            <Trash2 className="w-4 h-4" />
-          </button>
-        </div>
-      ),
-    },
-  ], [navigate]);
+      { id: 'category', header: 'Category', type: 'choice', value: (p) => p.category?.name },
+      { id: 'collection', header: 'Collection', type: 'choice', value: (p) => p.collection?.name },
+      { id: 'metal', header: 'Metal', type: 'choice', value: (p) => p.facts?.materials.map((m) => m.charAt(0) + m.slice(1).toLowerCase()) },
+      { id: 'purity', header: 'Purity', type: 'choice', value: (p) => p.facts?.purity },
+      { id: 'net_weight', header: 'Net Weight', type: 'weight', value: (p) => p.facts?.net_weight, total: true },
+      { id: 'gross_weight', header: 'Gross Weight', type: 'weight', value: (p) => p.facts?.gross_weight, hidden: true },
+      // 0 means "no price yet", not free
+      {
+        id: 'price',
+        header: 'Live Price',
+        type: 'money',
+        value: (p) => p.price || null,
+        cell: (row) => {
+          const price = row.price ?? 0;
+          const breakup = row.price_breakup;
+          if (!price) {
+            return <span className="text-xs text-ink-500">—</span>;
+          }
+          return (
+            <div>
+              <span className="text-gold-400 font-bold text-sm">₹{price.toLocaleString('en-IN')}</span>
+              {breakup && <span className="block text-[11px] text-ink-500">Incl. {row.gst_rate ?? 3}% GST</span>}
+            </div>
+          );
+        },
+      },
+      {
+        id: 'status',
+        header: 'Status',
+        type: 'choice',
+        value: (p) => (p.status === 'ACTIVE' ? 'Active' : p.status === 'DRAFT' ? 'Draft' : 'Inactive'),
+        cell: (row) => (
+          <span
+            className={`inline-flex items-center px-2.5 py-1 rounded-full text-xs font-medium ${
+              row.status === 'ACTIVE'
+                ? 'bg-success-500/10 text-success-400 border border-success-500/20'
+                : row.status === 'DRAFT'
+                  ? 'bg-warning-500/10 text-warning-300 border border-warning-500/25'
+                  : 'bg-danger-500/10 text-danger-400 border border-danger-500/20'
+            }`}
+          >
+            {row.status === 'ACTIVE' ? 'Active' : row.status === 'DRAFT' ? 'Draft • Pending' : 'Inactive'}
+          </span>
+        ),
+      },
+      { id: 'featured', header: 'Featured', type: 'choice', value: (p) => (p.is_featured ? 'Yes' : 'No'), hidden: true },
+      { id: 'barcode', header: 'Barcode', type: 'text', value: (p) => p.jewelleryPieces?.map((x) => x.barcode || x.piece_code), hidden: true },
+      { id: 'photos', header: 'Photos', type: 'number', value: (p) => p.images?.length ?? 0, hidden: true },
+      { id: 'created', header: 'Added on', type: 'date', value: (p) => p.created_at, hidden: true },
+    ],
+    [],
+  );
+
+  const rowActions = (row: Product) => (
+    <div className="flex items-center space-x-3">
+      <button
+        onClick={() => navigate(`/products/edit/${row.id}`)}
+        className="p-2 text-ink-400 hover:text-heading hover:bg-fg/5 rounded-lg transition"
+      >
+        <Edit2 className="w-4 h-4" />
+      </button>
+      <button onClick={() => handleDelete(row.id)} className="p-2 text-ink-400 hover:text-danger-400 hover:bg-danger-500/10 rounded-lg transition">
+        <Trash2 className="w-4 h-4" />
+      </button>
+    </div>
+  );
 
   return (
     <div className="pb-8">
@@ -488,7 +468,7 @@ export default function Products() {
         </div>
       )}
 
-      {loading ? (
+      {loading && products.length === 0 ? (
         <div className="flex justify-center py-20">
           <Loader2 className="w-8 h-8 text-info-500 animate-spin" />
         </div>
@@ -578,10 +558,12 @@ export default function Products() {
           </table>
         </div>
       ) : (
-        <DataTable 
-          data={filteredProducts} 
-          columns={columns} 
-          tableName="Products"
+        <DataTable
+          name="products"
+          title="Products"
+          data={filteredProducts}
+          columns={columns}
+          actions={rowActions}
           onDeleteSelected={handleBulkDelete}
           onBulkEditSelected={openBulkEdit}
           toolbarActions={

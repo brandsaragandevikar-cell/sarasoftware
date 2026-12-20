@@ -24,6 +24,7 @@ import { Role, Status } from '@prisma/client';
 import { CreateProductDto } from './dto/create-product.dto';
 import { UpdateProductDto } from './dto/update-product.dto';
 import { ProductQueryDto } from './dto/product-query.dto';
+import { productFacts } from '../search/product-facts.util';
 
 @ApiTags('Admin Products')
 @ApiBearerAuth()
@@ -94,8 +95,10 @@ export class ProductsController {
 
   @Get()
   @ApiOperation({ summary: 'Get all products with pagination and filters (Admin)' })
-  findAll(@Query() query: ProductQueryDto) {
-    return this.productsService.findAll(query);
+  async findAll(@Query() query: ProductQueryDto) {
+    const { data, meta } = await this.productsService.findAll(query);
+    // Metal, purity and weights as the search and the product page see them, for the columns of the CMS table
+    return { data: data.map((p) => ({ ...p, facts: productFacts(p) })), meta };
   }
 
   @Get(':id')

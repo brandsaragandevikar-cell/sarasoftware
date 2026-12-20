@@ -57,6 +57,7 @@ import {
   SendInvoiceWhatsAppDto,
   UpdatePendingInvoiceDto,
 } from './dto/create-invoice.dto';
+import { listPart } from '../common/utils/list-part.util';
 
 /** The part of a saved bill's discount that staff typed; discounts from pricing rules are not counted. */
 function typedDiscountOf(items: Array<{ discount_amount?: number | null; pricing_snapshot?: unknown }>): number {
@@ -1953,8 +1954,7 @@ export class InvoicesService {
       ];
     }
 
-    const limit = query.limit ? parseInt(query.limit, 10) : 50;
-    const offset = query.offset ? parseInt(query.offset, 10) : 0;
+    const { limit, offset } = listPart(query, { limit: 50, max: 500 });
 
     const [total, invoices] = await Promise.all([
       this.prisma.jewelleryInvoice.count({ where }),
@@ -1962,7 +1962,7 @@ export class InvoicesService {
         where,
         take: limit,
         skip: offset,
-        orderBy: { purchased_at: 'desc' },
+        orderBy: [{ purchased_at: 'desc' }, { id: 'asc' }],
         include: this.invoiceIncludeClause(),
       }),
     ]);

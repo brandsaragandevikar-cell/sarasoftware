@@ -36,6 +36,7 @@ import {
   UpdateCustomerByAdminDto,
   UpdateCustomerDetailsDto,
 } from './dto/create-customer.dto';
+import { listPart } from '../common/utils/list-part.util';
 
 @Injectable()
 export class CustomersService {
@@ -311,10 +312,7 @@ export class CustomersService {
       }
     }
 
-    const parsedLimit = Number.parseInt(query.limit ?? '', 10);
-    const limit = Number.isFinite(parsedLimit) && parsedLimit > 0 ? Math.min(parsedLimit, 500) : 100;
-    const parsedOffset = Number.parseInt(query.offset ?? '', 10);
-    const offset = Number.isFinite(parsedOffset) && parsedOffset >= 0 ? parsedOffset : 0;
+    const { limit, offset } = listPart(query, { limit: 100, max: 500 });
 
     const [total, customers] = await Promise.all([
       this.prisma.customer.count({ where }),
@@ -322,7 +320,7 @@ export class CustomersService {
         where,
         take: limit,
         skip: offset,
-        orderBy: { created_at: 'desc' },
+        orderBy: [{ created_at: 'desc' }, { id: 'asc' }],
         include: {
           preferred_branch: { select: { id: true, code: true, name: true, city: true } },
           created_by_employee: { select: { id: true, name: true, employee_code: true } },
@@ -697,13 +695,14 @@ export class CustomersService {
       ];
     }
 
-    const parsedLimit = Number.parseInt(query.limit ?? '', 10);
-    const limit = Number.isFinite(parsedLimit) && parsedLimit > 0 ? Math.min(parsedLimit, 200) : 100;
+    const { limit, offset } = listPart(query, { limit: 100, max: 500 });
 
+    const total = await this.prisma.customer.count({ where });
     const customers = await this.prisma.customer.findMany({
       where,
       take: limit,
-      orderBy: { created_at: 'desc' },
+      skip: offset,
+      orderBy: [{ created_at: 'desc' }, { id: 'asc' }],
       include: {
         preferred_branch: { select: { id: true, code: true, name: true, city: true } },
         _count: {
@@ -723,6 +722,7 @@ export class CustomersService {
 
     return {
       success: true,
+      total,
       data: customers.map((c) => {
         const linkedRecordsCount =
           c._count.invoices + c._count.schemes + c._count.invoicePayments + c._count.payments;

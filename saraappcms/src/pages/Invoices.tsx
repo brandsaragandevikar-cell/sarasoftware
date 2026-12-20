@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo, useCallback } from 'react';
+import { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import {
   Plus,
   Receipt,
@@ -13,7 +13,6 @@ import {
   RotateCcw,
   RefreshCw,
 } from 'lucide-react';
-import type { ColumnDef } from '@tanstack/react-table';
 import { useAuthStore } from '../store/authStore';
 import { useSyncedBranches } from '../store/branchStore';
 import { getRolePermissionSpec } from '../config/rolePermissions';
@@ -24,7 +23,8 @@ import {
   isValidIndianMobile,
   normalizeIndianPhone,
 } from '../utils/phone';
-import { DataTable } from '../components/DataTable/DataTable';
+import { loadAll } from '../utils/loadAll';
+import { DataTable, type Column } from '../components/DataTable/DataTable';
 import { SummaryCards } from '../components/DataTable/SummaryCards';
 import { PurityInput } from '../components/PurityInput';
 import { purityForMaterial } from '../utils/liveRates';
@@ -286,15 +286,25 @@ export default function Invoices() {
     return branches[0]?.id || '';
   }, [branches, selectedBranchId]);
 
+  const [progress, setProgress] = useState<{ loaded: number; total: number } | null>(null);
+  const latestLoad = useRef<AbortController | null>(null);
   const fetchInvoices = useCallback(async () => {
+    // A newer load replaces one that is still running
+    latestLoad.current?.abort();
+    const current = new AbortController();
+    latestLoad.current = current;
     setLoading(true);
     setError(null);
     try {
       const qs = branchFilter ? `?branchId=${encodeURIComponent(branchFilter)}` : '';
-      const [invRes, queueRes, pricingRes] = await Promise.all([
-        fetch(`${API_BASE}/invoices${qs}`, {
-          headers: { Authorization: `Bearer ${token}` },
-        }),
+      const [, queueRes, pricingRes] = await Promise.all([
+        loadAll<InvoiceRow>(`/invoices${qs}`, token!, (rows, total) => {
+          const done = rows.length >= total;
+          // While loading again, the old complete list stays until the new one is at least as long
+          setInvoices((old) => (done || rows.length >= old.length ? rows : old));
+          setProgress(done ? null : { loaded: rows.length, total });
+          setLoading(false);
+        }, current.signal),
         fetch(`${API_BASE}/invoices/billing-queue${qs}`, {
           headers: { Authorization: `Bearer ${token}` },
         }).catch(() => null),
@@ -302,12 +312,7 @@ export default function Invoices() {
           headers: { Authorization: `Bearer ${token}` },
         }).catch(() => null),
       ]);
-      if (!invRes.ok) {
-        const err = await invRes.json().catch(() => ({}));
-        throw new Error(err.message || 'Failed to load invoices');
-      }
-      const invJson = await invRes.json();
-      setInvoices(invJson.data || []);
+      if (current.signal.aborted) return;
       if (queueRes && queueRes.ok) {
         const qJson = await queueRes.json().catch(() => ({ data: [] }));
         setBillingQueue(qJson.data || []);
@@ -322,9 +327,9 @@ export default function Invoices() {
         }
       }
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : 'Failed to load invoices');
+      if (!current.signal.aborted) setError(err instanceof Error ? err.message : 'Failed to load invoices');
     } finally {
-      setLoading(false);
+      if (!current.signal.aborted) setLoading(false);
     }
   }, [token, branchFilter]);
 
@@ -918,78 +923,84 @@ export default function Invoices() {
     [token, fetchInvoices],
   );
 
-  const columns = useMemo<ColumnDef<InvoiceRow, unknown>[]>(
+  const columns = useMemo<Column<InvoiceRow>[]>(
     () => [
       {
-        accessorKey: 'invoiceNumber',
+        id: 'number',
         header: 'Invoice #',
-        cell: ({ row }) => (
-          <div>
-            <p className="font-mono font-bold text-gold-400">{row.original.invoiceNumber}</p>
-            <p className="text-xs text-ink-400">
-              {new Date(row.original.purchasedAt).toLocaleDateString('en-IN')}
-            </p>
-          </div>
-        ),
+        type: 'text',
+        value: (b) => b.invoiceNumber,
+        cell: (b) => <span className="font-mono font-bold text-gold-400">{b.invoiceNumber}</span>,
       },
+      { id: 'date', header: 'Date', type: 'date', value: (b) => b.purchasedAt },
       {
         id: 'customer',
         header: 'Customer',
-        cell: ({ row }) => (
+        type: 'text',
+        value: (b) => b.customer?.fullName,
+        cell: (row) => (
           <div>
-            <p className="font-bold text-heading">{row.original.customer?.fullName || 'Customer'}</p>
-            <p className="text-xs text-ink-400 font-mono">{formatIndianPhone(row.original.customer?.phone)}</p>
+            <p className="font-bold text-heading">{row.customer?.fullName || 'Customer'}</p>
+            <p className="text-xs text-ink-400 font-mono whitespace-nowrap">{formatIndianPhone(row.customer?.phone)}</p>
           </div>
         ),
+      },
+      // Seen in the Customer column. Only Admins take phone numbers out of the CMS
+      {
+        id: 'phone',
+        header: 'Phone',
+        type: 'text',
+        value: (b) => formatIndianPhone(b.customer?.phone),
+        hidden: true,
+        exportable: perms.canViewCustomers360,
       },
       {
         id: 'branch',
         header: 'Branch',
-        cell: ({ row }) => (
+        type: 'choice',
+        value: (b) => `${b.branch.name} (${b.branch.code})`,
+        cell: (row) => (
           <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-fg/5 border border-fg/10 text-xs text-ink-200">
             <MapPin className="w-3 h-3 text-gold-400" />
-            {row.original.branch.name} ({row.original.branch.code})
+            {row.branch.name} ({row.branch.code})
           </span>
         ),
       },
+      { id: 'items', header: 'Items', type: 'text', value: (b) => b.items.map((it) => `${it.itemName} (${it.netWeightGm}g)`).join(', ') },
+      { id: 'weight', header: 'Gold Weight', type: 'weight', value: (b) => b.totalGoldWeightGm, total: true },
       {
-        id: 'items',
-        header: 'Items',
-        cell: ({ row }) => (
-          <div className="text-xs text-ink-300">
-            {row.original.items.map((it) => `${it.itemName} (${it.netWeightGm}g)`).join(', ')}
-          </div>
-        ),
-      },
-      {
-        accessorKey: 'totalAmount',
+        id: 'total',
         header: 'Bill Total',
-        cell: ({ row }) => (
-          <div>
-            <p className="font-bold text-success-400">
-              ₹{row.original.totalAmount.toLocaleString('en-IN')}
-            </p>
-            <p className="text-xs text-ink-400">{row.original.totalGoldWeightGm} gm</p>
-          </div>
-        ),
+        type: 'money',
+        value: (b) => b.totalAmount,
+        total: true,
+        cell: (b) => <span className="font-bold text-success-400">₹{b.totalAmount.toLocaleString('en-IN')}</span>,
       },
+      { id: 'paid', header: 'Paid', type: 'money', value: (b) => b.amountPaid, total: true, hidden: true },
+      { id: 'balance', header: 'Balance Due', type: 'money', value: (b) => b.balanceDue, total: true, hidden: true },
+      { id: 'gst', header: 'GST', type: 'money', value: (b) => b.gstAmount, total: true, hidden: true },
+      { id: 'discount', header: 'Discount', type: 'money', value: (b) => b.discountAmount, total: true, hidden: true },
+      { id: 'sales_executive', header: 'Sales Executive', type: 'choice', value: (b) => b.salesExecutive?.name, hidden: true },
+      { id: 'cashier', header: 'Cashier', type: 'choice', value: (b) => b.cashier?.name, hidden: true },
       {
-        accessorKey: 'status',
-        header: 'Status & Actions',
-        cell: ({ row }) => {
-          const inv = row.original;
+        id: 'status',
+        header: 'Status',
+        type: 'choice',
+        value: (b) => b.status,
+        cell: (row) => {
+          const inv = row;
           const lastWa = inv.whatsappDeliveries?.[0];
-          const isFinalized = inv.isFinalized !== false && inv.status !== 'PENDING' && inv.status !== 'CANCELLED';
           return (
             <div className="space-y-1.5">
               <div className="flex flex-wrap items-center gap-1.5">
                 <span
-                  className={`px-2 py-0.5 rounded-full text-xs font-medium border ${inv.status === 'PENDING'
-                    ? 'bg-warning-500/15 text-warning-300 border-warning-500/30'
-                    : inv.status === 'CANCELLED'
-                      ? 'bg-danger-500/15 text-danger-300 border-danger-500/30'
-                      : 'bg-success-500/10 text-success-400 border-success-500/20'
-                    }`}
+                  className={`px-2 py-0.5 rounded-full text-xs font-medium border ${
+                    inv.status === 'PENDING'
+                      ? 'bg-warning-500/15 text-warning-300 border-warning-500/30'
+                      : inv.status === 'CANCELLED'
+                        ? 'bg-danger-500/15 text-danger-300 border-danger-500/30'
+                        : 'bg-success-500/10 text-success-400 border-success-500/20'
+                  }`}
                 >
                   {inv.status}
                 </span>
@@ -1002,105 +1013,101 @@ export default function Invoices() {
               {(inv.preparedBy || inv.discountAppliedBy || inv.cashier) && (
                 <div className="text-[10px] text-ink-400 space-x-2">
                   {inv.preparedBy && <span>Prep: {inv.preparedBy.name}</span>}
-                  {inv.discountAppliedBy && (
-                    <span className="text-warning-300">Disc: {inv.discountAppliedBy.name}</span>
-                  )}
+                  {inv.discountAppliedBy && <span className="text-warning-300">Disc: {inv.discountAppliedBy.name}</span>}
                   {inv.cashier && <span className="text-success-300">Final: {inv.cashier.name}</span>}
                 </div>
               )}
-              <div className="flex flex-wrap gap-1.5">
-                {inv.status === 'PENDING' && isCashierOrAbove && (
-                  <>
-                    <button
-                      type="button"
-                      onClick={() => openPendingInvoiceModal(inv, 'EDIT_PENDING')}
-                      className="px-2 py-1 bg-info-500/20 hover:bg-info-500/30 rounded text-[11px] text-info-300 font-semibold"
-                    >
-                      Review / Edit
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => openPendingInvoiceModal(inv, 'FINALIZE_PENDING')}
-                      className="px-2 py-1 bg-gold-500 hover:bg-gold-400 rounded text-[11px] text-on-accent font-bold"
-                    >
-                      Collect Payment & Finalize
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => void handleCancelPending(inv)}
-                      className="px-2 py-1 bg-danger-500/15 hover:bg-danger-500/25 rounded text-[11px] text-danger-300"
-                    >
-                      Cancel
-                    </button>
-                  </>
-                )}
-                {isFinalized && (
-                  <>
-                    <button
-                      type="button"
-                      onClick={() => handlePrintPdf(inv)}
-                      className="px-2 py-1 bg-fg/10 hover:bg-fg/15 rounded text-[11px] text-heading inline-flex items-center gap-1"
-                      title="Print or Reprint PDF"
-                    >
-                      <Printer className="w-3 h-3" /> {inv.printCount ? `Reprint (${inv.printCount})` : 'Print'}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setWaModalInvoice(inv);
-                        setWaPhoneInput(inv.customer?.phone || '');
-                      }}
-                      className="px-2 py-1 bg-success-600/20 hover:bg-success-600/30 rounded text-[11px] text-success-300 inline-flex items-center gap-1"
-                      title="Send Invoice on WhatsApp (SaraCRM)"
-                    >
-                      <MessageCircle className="w-3 h-3" /> WhatsApp
-                    </button>
-                    {lastWa?.status === 'FAILED' && (
-                      <button
-                        type="button"
-                        onClick={() => handleRetryWhatsApp(inv.id, lastWa.id)}
-                        className="px-2 py-1 bg-warning-500/20 hover:bg-warning-500/30 rounded text-[11px] text-warning-300 inline-flex items-center gap-1"
-                      >
-                        <RefreshCw className="w-3 h-3" /> Retry WA
-                      </button>
-                    )}
-                    {inv.balanceDue > 0 && isCashierOrAbove && inv.status === 'PARTIALLY_PAID' && (
-                      <button
-                        type="button"
-                        onClick={() => void handleRecordBalancePayment(inv)}
-                        className="px-2 py-1 bg-cyan-500/20 hover:bg-cyan-500/30 rounded text-[11px] text-cyan-300 font-semibold"
-                      >
-                        Pay Balance (₹{inv.balanceDue.toLocaleString('en-IN')})
-                      </button>
-                    )}
-                    {perms.canActAsSupervisor && inv.status !== 'REFUNDED' && (
-                      <button
-                        type="button"
-                        onClick={() => handleReverseInvoice(inv)}
-                        className="px-2 py-1 bg-rose-500/15 hover:bg-rose-500/25 rounded text-[11px] text-rose-300 inline-flex items-center gap-1"
-                      >
-                        <RotateCcw className="w-3 h-3" /> Reverse
-                      </button>
-                    )}
-                  </>
-                )}
-              </div>
             </div>
           );
         },
       },
     ],
-    [
-      perms.canActAsSupervisor,
-      isCashierOrAbove,
-      handlePrintPdf,
-      handleRetryWhatsApp,
-      handleReverseInvoice,
-      handleRecordBalancePayment,
-      openPendingInvoiceModal,
-      handleCancelPending,
-    ],
+    [perms.canViewCustomers360],
   );
+
+  const rowActions = (inv: InvoiceRow) => {
+    const lastWa = inv.whatsappDeliveries?.[0];
+    const isFinalized = inv.isFinalized !== false && inv.status !== 'PENDING' && inv.status !== 'CANCELLED';
+    return (
+      <div className="flex flex-wrap gap-1.5">
+        {inv.status === 'PENDING' && isCashierOrAbove && (
+          <>
+            <button
+              type="button"
+              onClick={() => openPendingInvoiceModal(inv, 'EDIT_PENDING')}
+              className="px-2 py-1 bg-info-500/20 hover:bg-info-500/30 rounded text-[11px] text-info-300 font-semibold"
+            >
+              Review / Edit
+            </button>
+            <button
+              type="button"
+              onClick={() => openPendingInvoiceModal(inv, 'FINALIZE_PENDING')}
+              className="px-2 py-1 bg-gold-500 hover:bg-gold-400 rounded text-[11px] text-on-accent font-bold"
+            >
+              Collect Payment & Finalize
+            </button>
+            <button
+              type="button"
+              onClick={() => void handleCancelPending(inv)}
+              className="px-2 py-1 bg-danger-500/15 hover:bg-danger-500/25 rounded text-[11px] text-danger-300"
+            >
+              Cancel
+            </button>
+          </>
+        )}
+        {isFinalized && (
+          <>
+            <button
+              type="button"
+              onClick={() => handlePrintPdf(inv)}
+              className="px-2 py-1 bg-fg/10 hover:bg-fg/15 rounded text-[11px] text-heading inline-flex items-center gap-1"
+              title="Print or Reprint PDF"
+            >
+              <Printer className="w-3 h-3" /> {inv.printCount ? `Reprint (${inv.printCount})` : 'Print'}
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setWaModalInvoice(inv);
+                setWaPhoneInput(inv.customer?.phone || '');
+              }}
+              className="px-2 py-1 bg-success-600/20 hover:bg-success-600/30 rounded text-[11px] text-success-300 inline-flex items-center gap-1"
+              title="Send Invoice on WhatsApp (SaraCRM)"
+            >
+              <MessageCircle className="w-3 h-3" /> WhatsApp
+            </button>
+            {lastWa?.status === 'FAILED' && (
+              <button
+                type="button"
+                onClick={() => handleRetryWhatsApp(inv.id, lastWa.id)}
+                className="px-2 py-1 bg-warning-500/20 hover:bg-warning-500/30 rounded text-[11px] text-warning-300 inline-flex items-center gap-1"
+              >
+                <RefreshCw className="w-3 h-3" /> Retry WA
+              </button>
+            )}
+            {inv.balanceDue > 0 && isCashierOrAbove && inv.status === 'PARTIALLY_PAID' && (
+              <button
+                type="button"
+                onClick={() => void handleRecordBalancePayment(inv)}
+                className="px-2 py-1 bg-cyan-500/20 hover:bg-cyan-500/30 rounded text-[11px] text-cyan-300 font-semibold"
+              >
+                Pay Balance (₹{inv.balanceDue.toLocaleString('en-IN')})
+              </button>
+            )}
+            {perms.canActAsSupervisor && inv.status !== 'REFUNDED' && (
+              <button
+                type="button"
+                onClick={() => handleReverseInvoice(inv)}
+                className="px-2 py-1 bg-rose-500/15 hover:bg-rose-500/25 rounded text-[11px] text-rose-300 inline-flex items-center gap-1"
+              >
+                <RotateCcw className="w-3 h-3" /> Reverse
+              </button>
+            )}
+          </>
+        )}
+      </div>
+    );
+  };
 
   const pendingInvoices = useMemo(
     () => invoices.filter((i) => i.status === 'PENDING'),
@@ -1358,7 +1365,10 @@ export default function Invoices() {
         <div className="mb-6">
           <select
             value={branchFilter}
-            onChange={(e) => setBranchFilter(e.target.value)}
+            onChange={(e) => {
+              setInvoices([]);
+              setBranchFilter(e.target.value);
+            }}
             className="bg-surface border border-fg/10 rounded-xl px-4 py-2 text-sm text-ink-200 outline-none focus:border-gold-500"
           >
             <option value="">{isGlobal ? 'All Branches' : 'All My Assigned Branches'}</option>
@@ -1378,12 +1388,12 @@ export default function Invoices() {
         </div>
       )}
 
-      {loading ? (
+      {loading && invoices.length === 0 ? (
         <div className="flex justify-center py-20">
           <Loader2 className="w-8 h-8 text-gold-500 animate-spin" />
         </div>
       ) : (
-        <DataTable data={invoices} columns={columns} tableName="Jewellery_Invoices" />
+        <DataTable name="jewellery-bills" title="Jewellery Bills" data={invoices} columns={columns} actions={rowActions} progress={progress} />
       )}
 
       {/* Create Invoice Modal */}

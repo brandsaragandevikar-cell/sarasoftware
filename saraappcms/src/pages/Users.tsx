@@ -11,7 +11,6 @@ import {
   History,
   RotateCcw,
 } from 'lucide-react';
-import type { ColumnDef } from '@tanstack/react-table';
 import { useAuthStore } from '../store/authStore';
 import { useSyncedBranches } from '../store/branchStore';
 import {
@@ -20,7 +19,7 @@ import {
   isValidIndianMobile,
   normalizeIndianPhone,
 } from '../utils/phone';
-import { DataTable } from '../components/DataTable/DataTable';
+import { DataTable, type Column } from '../components/DataTable/DataTable';
 import { SummaryCards } from '../components/DataTable/SummaryCards';
 import { API_BASE } from '../utils/api';
 import { PasswordInput } from '../components/PasswordInput';
@@ -112,6 +111,14 @@ const ROLE_BADGE_CLASSES: Record<string, string> = {
   PRICE_MANAGER: 'bg-teal-500/15 text-teal-300 border-teal-500/30',
   VIEWER: 'bg-ink-500/15 text-ink-300 border-ink-500/30',
 };
+
+/** Only Sales Executives have this permission */
+function specialDay(u: StaffUser) {
+  if (u.role !== 'SALES_EXECUTIVE') return null;
+  const perm = u.temporaryPermissions?.find((p) => p.permissionType === 'SPECIAL_DAY_BILLING');
+  const enabled = Boolean(perm?.isEnabled) && u.status === 'ACTIVE';
+  return { perm, enabled, label: enabled ? 'On' : 'Off' };
+}
 
 export default function Users() {
   const { token, user: currentUser } = useAuthStore();
@@ -507,39 +514,40 @@ export default function Users() {
     return rowRole !== 'SUPER_ADMIN' && rowRole !== 'ADMIN';
   }, [isSuperAdmin]);
 
-  const columns = useMemo<ColumnDef<StaffUser, unknown>[]>(
+  const columns = useMemo<Column<StaffUser>[]>(
     () => [
       {
-        accessorKey: 'name',
+        id: 'name',
         header: 'Person',
-        cell: ({ row }) => (
+        type: 'text',
+        value: (u) => u.name,
+        cell: (row) => (
           <div>
-            <p className="font-bold text-heading">{row.original.name}</p>
-            {row.original.email && <p className="text-xs text-ink-400">{row.original.email}</p>}
-            <p className="text-xs text-gold-400 font-mono mt-0.5">
-              {row.original.employeeCode || 'STAFF'}
-            </p>
+            <p className="font-bold text-heading">{row.name}</p>
+            {row.email && <p className="text-xs text-ink-400">{row.email}</p>}
+            <p className="text-xs text-gold-400 font-mono mt-0.5">{row.employeeCode || 'STAFF'}</p>
           </div>
         ),
       },
+      { id: 'employee_code', header: 'Employee code', type: 'text', value: (u) => u.employeeCode, hidden: true },
+      { id: 'email', header: 'Email', type: 'text', value: (u) => u.email, hidden: true },
       {
-        accessorKey: 'mobile',
+        id: 'mobile',
         header: 'Mobile',
-        cell: ({ row }) => (
-          <span className="text-ink-300 font-mono text-sm">
-            {formatIndianPhone(row.original.mobile)}
-          </span>
-        ),
+        type: 'text',
+        value: (u) => formatIndianPhone(u.mobile),
+        cell: (row) => <span className="text-ink-300 font-mono text-sm">{formatIndianPhone(row.mobile)}</span>,
       },
       {
-        accessorKey: 'role',
+        id: 'role',
         header: 'Role',
-        cell: ({ row }) => {
-          const badgeClass =
-            ROLE_BADGE_CLASSES[row.original.role] || 'bg-fg/10 text-ink-300 border-fg/20';
+        type: 'choice',
+        value: (u) => ROLE_LABELS[u.role] || u.role,
+        cell: (row) => {
+          const badgeClass = ROLE_BADGE_CLASSES[row.role] || 'bg-fg/10 text-ink-300 border-fg/20';
           return (
             <span className={`inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold border ${badgeClass}`}>
-              {ROLE_LABELS[row.original.role] || row.original.role}
+              {ROLE_LABELS[row.role] || row.role}
             </span>
           );
         },
@@ -547,10 +555,12 @@ export default function Users() {
       {
         id: 'branches',
         header: 'Assigned Branch(es)',
-        cell: ({ row }) => {
-          const list = row.original.assignedBranches;
-          const prevList = row.original.previousBranches;
-          if ((!list || list.length === 0) && row.original.status !== 'ACTIVE' && prevList && prevList.length > 0) {
+        type: 'choice',
+        value: (u) => u.assignedBranches?.map((b) => b.code),
+        cell: (row) => {
+          const list = row.assignedBranches;
+          const prevList = row.previousBranches;
+          if ((!list || list.length === 0) && row.status !== 'ACTIVE' && prevList && prevList.length > 0) {
             return (
               <div className="flex flex-wrap gap-1.5">
                 {prevList.map((b) => (
@@ -569,9 +579,7 @@ export default function Users() {
           if (!list || list.length === 0) {
             return (
               <span className="text-xs text-ink-500 italic">
-                {row.original.role === 'SUPER_ADMIN' || row.original.role === 'ADMIN'
-                  ? 'All Network Branches'
-                  : 'Unassigned'}
+                {row.role === 'SUPER_ADMIN' || row.role === 'ADMIN' ? 'All Network Branches' : 'Unassigned'}
               </span>
             );
           }
@@ -592,30 +600,32 @@ export default function Users() {
         },
       },
       {
-        accessorKey: 'status',
+        id: 'status',
         header: 'Status',
-        cell: ({ row }) => (
+        type: 'choice',
+        value: (u) => (u.status === 'ACTIVE' ? 'Active' : 'Stopped / Left'),
+        cell: (row) => (
           <span
-            className={`inline-flex items-center px-2.5 py-1 rounded-full text-xs font-medium border ${row.original.status === 'ACTIVE'
+            className={`inline-flex items-center px-2.5 py-1 rounded-full text-xs font-medium border ${
+              row.status === 'ACTIVE'
                 ? 'bg-success-500/10 text-success-400 border-success-500/20'
                 : 'bg-danger-500/10 text-danger-400 border-danger-500/20'
-              }`}
+            }`}
           >
-            {row.original.status === 'ACTIVE' ? 'ACTIVE' : 'STOPPED / LEFT'}
+            {row.status === 'ACTIVE' ? 'ACTIVE' : 'STOPPED / LEFT'}
           </span>
         ),
       },
       {
-        id: 'specialDayBilling',
+        id: 'special_day_billing',
         header: 'Special-Day Billing',
-        cell: ({ row }) => {
-          if (row.original.role !== 'SALES_EXECUTIVE') {
+        type: 'choice',
+        value: (u) => specialDay(u)?.label,
+        cell: (row) => {
+          if (row.role !== 'SALES_EXECUTIVE') {
             return <span className="text-xs text-ink-600">—</span>;
           }
-          const perm = row.original.temporaryPermissions?.find(
-            (p) => p.permissionType === 'SPECIAL_DAY_BILLING',
-          );
-          const enabled = Boolean(perm?.isEnabled) && row.original.status === 'ACTIVE';
+          const { perm, enabled } = specialDay(row)!;
           const actorInfo = enabled ? perm?.enabledBy?.name : perm?.disabledBy?.name;
           const timeInfo = enabled ? perm?.enabledAt : perm?.disabledAt;
           return (
@@ -623,21 +633,17 @@ export default function Users() {
               <div className="flex items-center gap-2">
                 <span
                   className={`px-2 py-0.5 rounded-full text-[11px] font-bold border ${
-                    enabled
-                      ? 'bg-success-500/15 text-success-300 border-success-500/30'
-                      : 'bg-fg/5 text-ink-400 border-fg/10'
+                    enabled ? 'bg-success-500/15 text-success-300 border-success-500/30' : 'bg-fg/5 text-ink-400 border-fg/10'
                   }`}
                 >
                   {enabled ? 'ON' : 'OFF'}
                 </span>
-                {isSuperAdmin && row.original.status === 'ACTIVE' && (
+                {isSuperAdmin && row.status === 'ACTIVE' && (
                   <button
                     type="button"
-                    onClick={() => void handleToggleSpecialDay(row.original, !enabled)}
+                    onClick={() => void handleToggleSpecialDay(row, !enabled)}
                     className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition ${
-                      enabled
-                        ? 'bg-danger-500/15 hover:bg-danger-500/25 text-danger-300'
-                        : 'bg-gold-500 hover:bg-gold-400 text-on-accent'
+                      enabled ? 'bg-danger-500/15 hover:bg-danger-500/25 text-danger-300' : 'bg-gold-500 hover:bg-gold-400 text-on-accent'
                     }`}
                   >
                     Turn {enabled ? 'OFF' : 'ON'}
@@ -653,74 +659,59 @@ export default function Users() {
           );
         },
       },
-      {
-        id: 'actions',
-        header: 'Actions',
-        cell: ({ row }) => {
-          const editable = canManageRow(row.original.role);
-          const isSelf = row.original.id === currentUser?.id;
-          const isActive = row.original.status === 'ACTIVE';
-          return (
-            <div className="flex items-center gap-1.5">
-              {editable ? (
-                <button
-                  onClick={() => openEditModal(row.original)}
-                  className="p-2 text-ink-400 hover:text-heading hover:bg-fg/5 rounded-lg transition"
-                  title="Edit User & Branch"
-                >
-                  <Edit2 className="w-4 h-4" />
-                </button>
-              ) : (
-                <span className="text-xs text-ink-500 flex items-center gap-1 mr-1">
-                  <ShieldCheck className="w-3.5 h-3.5 text-warning-400" /> Super Admin
-                </span>
-              )}
-
-              {isSuperAdmin && !isSelf && (
-                <button
-                  type="button"
-                  onClick={() => openStatusModal(row.original)}
-                  className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold border transition ${
-                    isActive
-                      ? 'bg-danger-500/10 text-danger-400 border-danger-500/25 hover:bg-danger-500/20'
-                      : 'bg-success-500/15 text-success-300 border-success-500/30 hover:bg-success-500/25'
-                  }`}
-                  title={
-                    isActive
-                      ? 'Super Admin Only: Stop Leaving Employee & Revoke Rights'
-                      : 'Super Admin Only: Re-Activate Returning Employee'
-                  }
-                >
-                  {isActive ? <Power className="w-3.5 h-3.5" /> : <RotateCcw className="w-3.5 h-3.5" />}
-                  <span>{isActive ? 'Stop' : 'Rejoin'}</span>
-                </button>
-              )}
-
-              {isSuperAdmin && (
-                <button
-                  type="button"
-                  onClick={() => void openHistoryModal(row.original)}
-                  className="p-2 text-ink-400 hover:text-gold-400 hover:bg-fg/5 rounded-lg transition"
-                  title="View Employment & Leave/Rejoin History"
-                >
-                  <History className="w-4 h-4" />
-                </button>
-              )}
-            </div>
-          );
-        },
-      },
     ],
-    [
-      canManageRow,
-      openEditModal,
-      openStatusModal,
-      openHistoryModal,
-      isSuperAdmin,
-      handleToggleSpecialDay,
-      currentUser?.id,
-    ],
+    [isSuperAdmin, handleToggleSpecialDay],
   );
+
+  const rowActions = (row: StaffUser) => {
+    const editable = canManageRow(row.role);
+    const isSelf = row.id === currentUser?.id;
+    const isActive = row.status === 'ACTIVE';
+    return (
+      <div className="flex items-center gap-1.5">
+        {editable ? (
+          <button
+            onClick={() => openEditModal(row)}
+            className="p-2 text-ink-400 hover:text-heading hover:bg-fg/5 rounded-lg transition"
+            title="Edit User & Branch"
+          >
+            <Edit2 className="w-4 h-4" />
+          </button>
+        ) : (
+          <span className="text-xs text-ink-500 flex items-center gap-1 mr-1">
+            <ShieldCheck className="w-3.5 h-3.5 text-warning-400" /> Super Admin
+          </span>
+        )}
+
+        {isSuperAdmin && !isSelf && (
+          <button
+            type="button"
+            onClick={() => openStatusModal(row)}
+            className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold border transition ${
+              isActive
+                ? 'bg-danger-500/10 text-danger-400 border-danger-500/25 hover:bg-danger-500/20'
+                : 'bg-success-500/15 text-success-300 border-success-500/30 hover:bg-success-500/25'
+            }`}
+            title={isActive ? 'Super Admin Only: Stop Leaving Employee & Revoke Rights' : 'Super Admin Only: Re-Activate Returning Employee'}
+          >
+            {isActive ? <Power className="w-3.5 h-3.5" /> : <RotateCcw className="w-3.5 h-3.5" />}
+            <span>{isActive ? 'Stop' : 'Rejoin'}</span>
+          </button>
+        )}
+
+        {isSuperAdmin && (
+          <button
+            type="button"
+            onClick={() => void openHistoryModal(row)}
+            className="p-2 text-ink-400 hover:text-gold-400 hover:bg-fg/5 rounded-lg transition"
+            title="View Employment & Leave/Rejoin History"
+          >
+            <History className="w-4 h-4" />
+          </button>
+        )}
+      </div>
+    );
+  };
 
   const isStaffCreation = formState.role !== 'CUSTOMER';
   const isManagerRole = formState.role === 'MANAGER';
@@ -823,12 +814,12 @@ export default function Users() {
         </div>
       )}
 
-      {loading ? (
+      {loading && users.length === 0 ? (
         <div className="flex justify-center py-20">
           <Loader2 className="w-8 h-8 text-gold-500 animate-spin" />
         </div>
       ) : (
-        <DataTable data={users} columns={columns} tableName="Staff_Users" />
+        <DataTable name="staff" title="Users & Staff" data={users} columns={columns} actions={rowActions} />
       )}
 
       {/* Create / Edit Modal */}

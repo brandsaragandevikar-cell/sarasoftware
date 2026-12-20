@@ -1,8 +1,8 @@
 import { useState, useEffect, useMemo } from 'react';
 import { Plus, Edit2, Trash2, Loader2, AlertCircle } from 'lucide-react';
 import { useAuthStore } from '../store/authStore';
-import type { ColumnDef } from '@tanstack/react-table';
-import { DataTable } from '../components/DataTable/DataTable';
+import { deleteMany } from '../utils/deleteMany';
+import { DataTable, type Column } from '../components/DataTable/DataTable';
 import { SummaryCards } from '../components/DataTable/SummaryCards';
 import { API_BASE } from '../utils/api';
 import { ImageField } from './website/ImageField';
@@ -25,6 +25,16 @@ interface Category {
     products?: number;
   };
 }
+
+const photo = (row: Category) => (
+        row.image_url ? (
+          <img src={previewUrl(row.image_url)} alt={row.name} className="w-10 h-10 rounded-lg object-cover bg-canvas" />
+        ) : (
+          <div className="w-10 h-10 rounded-lg bg-canvas flex items-center justify-center text-xs text-ink-500 font-medium border border-fg/5">
+            N/A
+          </div>
+        )
+      );
 
 export default function Categories() {
   const { token } = useAuthStore();
@@ -157,104 +167,44 @@ export default function Categories() {
   };
 
   const handleBulkDelete = async (ids: string[]) => {
-    if (!token) return alert('Please enter your Admin Token.');
+    if (!token) return alert('No auth token found.');
     setLoading(true);
-    try {
-      await Promise.all(ids.map(async (id) => {
-        const res = await fetch(`${API_BASE}/admin/categories/${id}`, {
-          method: 'DELETE',
-          headers: { 'Authorization': `Bearer ${token}` }
-        });
-        if (!res.ok) {
-          const errData = await res.json();
-          throw new Error(errData.message || 'Failed to delete');
-        }
-      }));
-      fetchCategories();
-    } catch (err: any) {
-      alert(err.message);
-    } finally {
-      setLoading(false);
-    }
+    await deleteMany('/admin/categories', ids, token);
+    void fetchCategories();
   };
 
-  const columns = useMemo<ColumnDef<Category, unknown>[]>(() => [
-    {
-      id: 'select',
-      header: ({ table }) => (
-        <input
-          type="checkbox"
-          className="w-4 h-4 rounded border-ink-600 text-info-600 focus:ring-info-500 bg-canvas"
-          checked={table.getIsAllPageRowsSelected()}
-          onChange={table.getToggleAllPageRowsSelectedHandler()}
-        />
-      ),
-      cell: ({ row }) => (
-        <input
-          type="checkbox"
-          className="w-4 h-4 rounded border-ink-600 text-info-600 focus:ring-info-500 bg-canvas"
-          checked={row.getIsSelected()}
-          onChange={row.getToggleSelectedHandler()}
-        />
-      ),
-      size: 40,
-    },
-    {
-      accessorKey: 'image_url',
-      header: 'Image',
-      cell: ({ row }) => (
-        row.original.image_url ? (
-          <img src={previewUrl(row.original.image_url)} alt={row.original.name} className="w-10 h-10 rounded-lg object-cover bg-canvas" />
-        ) : (
-          <div className="w-10 h-10 rounded-lg bg-canvas flex items-center justify-center text-xs text-ink-500 font-medium border border-fg/5">
-            N/A
+  const columns = useMemo<Column<Category>[]>(
+    () => [
+      {
+        id: 'name',
+        header: 'Name',
+        type: 'text',
+        value: (c) => c.name,
+        cell: (row) => (
+          <div className="flex items-center gap-3">
+            {photo(row)}
+            <span className="font-bold text-heading">{row.name}</span>
           </div>
-        )
-      ),
-    },
-    {
-      id: 'products',
-      header: 'Products',
-      accessorFn: (row) => row._count?.products ?? 0,
-      cell: ({ getValue }) => (
-        <span className="font-medium text-ink-300">
-          {getValue() as number}
-        </span>
-      ),
-    },
-    {
-      accessorKey: 'name',
-      header: 'Name',
-      cell: ({ row }) => {
-        const parent = row.original.parent_id ? categories.find(c => c.id === row.original.parent_id) : undefined;
-        return (
-          <div>
-            <span className="font-bold text-heading">{row.original.name}</span>
-            {parent && <p className="text-xs text-ink-500">Under {parent.name}</p>}
-          </div>
-        );
+        ),
       },
-    },
-    {
-      accessorKey: 'description',
-      header: 'Description',
-      cell: ({ row }) => <span className="text-ink-400">{row.original.description || '-'}</span>,
-    },
-    {
-      id: 'actions',
-      header: 'Actions',
-      cell: ({ row }) => (
-        <div className="flex items-center space-x-3">
-          <button onClick={() => handleOpenModal(row.original)} className="p-2 text-ink-400 hover:text-heading hover:bg-fg/5 rounded-lg transition">
-            <Edit2 className="w-4 h-4" />
-          </button>
-          <button onClick={() => handleDelete(row.original.id)} className="p-2 text-ink-400 hover:text-danger-400 hover:bg-danger-500/10 rounded-lg transition">
-            <Trash2 className="w-4 h-4" />
-          </button>
-        </div>
-      ),
-    },
-  ], [categories]);
+      { id: 'parent', header: 'Under', type: 'choice', value: (c) => categories.find((p) => p.id === c.parent_id)?.name },
+      { id: 'products', header: 'Products', type: 'number', value: (c) => c._count?.products ?? 0, total: true },
+      { id: 'description', header: 'Description', type: 'text', value: (c) => c.description },
+      { id: 'photo', header: 'Photo', type: 'choice', value: (c) => (c.image_url ? 'Yes' : 'No'), hidden: true },
+    ],
+    [categories],
+  );
+
+  const rowActions = (row: Category) => (
+    <div className="flex items-center space-x-3">
+      <button onClick={() => handleOpenModal(row)} className="p-2 text-ink-400 hover:text-heading hover:bg-fg/5 rounded-lg transition">
+        <Edit2 className="w-4 h-4" />
+      </button>
+      <button onClick={() => handleDelete(row.id)} className="p-2 text-ink-400 hover:text-danger-400 hover:bg-danger-500/10 rounded-lg transition">
+        <Trash2 className="w-4 h-4" />
+      </button>
+    </div>
+  );
 
   return (
     <div className="pb-8">
@@ -285,17 +235,12 @@ export default function Categories() {
         </div>
       )}
 
-      {loading ? (
+      {loading && categories.length === 0 ? (
         <div className="flex justify-center py-20">
           <Loader2 className="w-8 h-8 text-info-500 animate-spin" />
         </div>
       ) : (
-        <DataTable 
-          data={categories} 
-          columns={columns} 
-          tableName="Categories"
-          onDeleteSelected={handleBulkDelete}
-        />
+        <DataTable name="categories" title="Categories" data={categories} columns={columns} actions={rowActions} onDeleteSelected={handleBulkDelete} />
       )}
 
       {/* Modal for Add/Edit Category */}

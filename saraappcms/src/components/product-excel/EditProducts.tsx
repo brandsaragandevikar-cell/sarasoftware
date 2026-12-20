@@ -95,6 +95,14 @@ export function EditProducts({ onSaved }: { onSaved: () => void }) {
       preview!.rows.filter((r) => r.errors.length + r.warnings.length > 0).map((r) => [r.row, r.sku, r.name, ACTION[r.action], r.errors.join('; '), r.warnings.join('; ')]),
     );
 
+  const downloadDifferences = () =>
+    exportToExcel(
+      'product-differences.xlsx',
+      'Differences',
+      ['Excel row', 'SKU', 'Name', 'Detail', 'CMS now', 'Your Excel'],
+      updates.flatMap((r) => r.changes.map((c) => [r.row, r.sku, r.name, c.label, c.from, c.to])),
+    );
+
   return (
     <div className="space-y-6">
       <ol className="space-y-4 text-sm text-ink-300">
@@ -149,6 +157,7 @@ export function EditProducts({ onSaved }: { onSaved: () => void }) {
             rows={updates}
             actions={
               <>
+                <button type="button" className={linkButton} onClick={downloadDifferences}><Download className="w-4 h-4" /> Download differences</button>
                 <button type="button" className={linkButton} onClick={() => setReplace(new Set(updates.map((r) => r.row)))}>Replace all</button>
                 <button type="button" className={linkButton} onClick={() => setReplace(new Set())}>Keep all existing</button>
               </>

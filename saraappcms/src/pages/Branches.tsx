@@ -20,8 +20,7 @@ import {
   isValidIndianMobile,
   normalizeIndianPhone,
 } from '../utils/phone';
-import type { ColumnDef } from '@tanstack/react-table';
-import { DataTable } from '../components/DataTable/DataTable';
+import { DataTable, type Column } from '../components/DataTable/DataTable';
 import { SummaryCards } from '../components/DataTable/SummaryCards';
 import { API_BASE } from '../utils/api';
 import { PasswordInput } from '../components/PasswordInput';
@@ -449,41 +448,45 @@ export default function Branches() {
     }
   };
 
-  const columns = useMemo<ColumnDef<Branch, unknown>[]>(
+  const columns = useMemo<Column<Branch>[]>(
     () => [
       {
-        accessorKey: 'code',
+        id: 'code',
         header: 'Code',
-        cell: ({ row }) => (
+        type: 'text',
+        value: (b) => b.code,
+        cell: (row) => (
           <span className="font-mono text-gold-400 font-extrabold text-sm px-2.5 py-1 bg-gold-500/10 rounded-md border border-gold-500/20">
-            {row.original.code}
+            {row.code}
           </span>
         ),
         size: 90,
       },
       {
-        accessorKey: 'name',
-        header: 'Location & Branch',
-        cell: ({ row }) => (
+        id: 'name',
+        header: 'Branch',
+        type: 'text',
+        value: (b) => b.name,
+        cell: (row) => (
           <div>
-            <p className="font-bold text-heading text-base">{row.original.name}</p>
+            <p className="font-bold text-heading text-base">{row.name}</p>
             <div className="flex items-center text-ink-400 text-sm mt-1">
               <MapPin className="w-3.5 h-3.5 mr-1" />
-              {row.original.city}
+              {row.city}
             </div>
           </div>
         ),
       },
+      { id: 'city', header: 'City', type: 'choice', value: (b) => b.city, hidden: true },
+      { id: 'phone', header: 'Contact', type: 'text', value: (b) => b.phone },
       {
-        accessorKey: 'phone',
-        header: 'Contact',
-        cell: ({ row }) => <span className="text-ink-300">{row.original.phone || '-'}</span>,
-      },
-      {
-        id: 'staffCounts',
-        header: 'Staff Roster',
-        cell: ({ row }) => {
-          const c = row.original.counts;
+        id: 'staff',
+        header: 'Staff',
+        type: 'number',
+        value: (b) => b.counts?.totalStaff ?? 0,
+        total: true,
+        cell: (row) => {
+          const c = row.counts;
           const activeBadges = BRANCH_STAFF_ROLES.map((meta) => ({
             ...meta,
             count: Number(c?.[meta.key as BranchRoleKey] || 0),
@@ -500,10 +503,7 @@ export default function Branches() {
           return (
             <div className="flex flex-wrap items-center gap-1.5 max-w-md">
               {activeBadges.map((item) => (
-                <span
-                  key={item.role}
-                  className={`px-2 py-0.5 rounded text-xs font-medium border ${item.badgeClass}`}
-                >
+                <span key={item.role} className={`px-2 py-0.5 rounded text-xs font-medium border ${item.badgeClass}`}>
                   {item.count} {item.shortLabel}
                 </span>
               ))}
@@ -512,48 +512,43 @@ export default function Branches() {
         },
       },
       {
-        accessorKey: 'status',
+        id: 'status',
         header: 'Status',
-        cell: ({ row }) => (
+        type: 'choice',
+        value: (b) => (b.status === 'ACTIVE' ? 'Active' : 'Inactive'),
+        cell: (row) => (
           <span
-            className={`inline-flex items-center px-2.5 py-1 rounded-full text-xs font-medium ${row.original.status === 'ACTIVE'
-              ? 'bg-success-500/10 text-success-400 border border-success-500/20'
-              : 'bg-danger-500/10 text-danger-400 border border-danger-500/20'
-              }`}
+            className={`inline-flex items-center px-2.5 py-1 rounded-full text-xs font-medium ${
+              row.status === 'ACTIVE'
+                ? 'bg-success-500/10 text-success-400 border border-success-500/20'
+                : 'bg-danger-500/10 text-danger-400 border border-danger-500/20'
+            }`}
           >
-            {row.original.status === 'ACTIVE' ? 'Active' : 'Inactive'}
+            {row.status === 'ACTIVE' ? 'Active' : 'Inactive'}
           </span>
         ),
       },
-      {
-        id: 'actions',
-        header: 'Actions',
-        cell: ({ row }) => (
-          <div className="flex items-center space-x-2">
-            <button
-              onClick={() => handleOpenStaffRoster(row.original)}
-              className="px-3 py-1.5 bg-gold-500/10 hover:bg-gold-500/20 text-gold-400 text-xs font-bold rounded-lg border border-gold-500/30 transition flex items-center gap-1.5"
-            >
-              <Users className="w-3.5 h-3.5" />
-              <span>Staff Roster ({row.original.counts?.totalStaff || 0})</span>
-            </button>
-            <button
-              onClick={() => handleOpenModal(row.original)}
-              className="p-2 text-ink-400 hover:text-heading hover:bg-fg/5 rounded-lg transition"
-            >
-              <Edit2 className="w-4 h-4" />
-            </button>
-            <button
-              onClick={() => handleDelete(row.original.id)}
-              className="p-2 text-ink-400 hover:text-danger-400 hover:bg-danger-500/10 rounded-lg transition"
-            >
-              <Trash2 className="w-4 h-4" />
-            </button>
-          </div>
-        ),
-      },
+      { id: 'address', header: 'Address', type: 'text', value: (b) => b.address, hidden: true },
     ],
-    [branches]
+    [],
+  );
+
+  const rowActions = (row: Branch) => (
+    <div className="flex items-center space-x-2">
+      <button
+        onClick={() => handleOpenStaffRoster(row)}
+        className="px-3 py-1.5 bg-gold-500/10 hover:bg-gold-500/20 text-gold-400 text-xs font-bold rounded-lg border border-gold-500/30 transition flex items-center gap-1.5"
+      >
+        <Users className="w-3.5 h-3.5" />
+        <span>Staff Roster ({row.counts?.totalStaff || 0})</span>
+      </button>
+      <button onClick={() => handleOpenModal(row)} className="p-2 text-ink-400 hover:text-heading hover:bg-fg/5 rounded-lg transition">
+        <Edit2 className="w-4 h-4" />
+      </button>
+      <button onClick={() => handleDelete(row.id)} className="p-2 text-ink-400 hover:text-danger-400 hover:bg-danger-500/10 rounded-lg transition">
+        <Trash2 className="w-4 h-4" />
+      </button>
+    </div>
   );
 
   return (
@@ -607,12 +602,12 @@ export default function Branches() {
         </div>
       )}
 
-      {loading ? (
+      {loading && branches.length === 0 ? (
         <div className="flex justify-center py-20">
           <Loader2 className="w-8 h-8 text-gold-500 animate-spin" />
         </div>
       ) : (
-        <DataTable data={branches} columns={columns} tableName="Branches" />
+        <DataTable name="branches" title="Branches" data={branches} columns={columns} actions={rowActions} />
       )}
 
       {/* MODAL 1: Add/Edit Branch */}

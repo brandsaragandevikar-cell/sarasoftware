@@ -2,8 +2,7 @@ import { useState, useEffect, useMemo, useCallback } from 'react';
 import { RefreshCw, Save, AlertCircle, Loader2 } from 'lucide-react';
 import { useAuthStore } from '../store/authStore';
 import { getRolePermissionSpec } from '../config/rolePermissions';
-import type { ColumnDef } from '@tanstack/react-table';
-import { DataTable } from '../components/DataTable/DataTable';
+import { DataTable, type Column } from '../components/DataTable/DataTable';
 import { SummaryCards } from '../components/DataTable/SummaryCards';
 import { RateRequests } from '../components/RateRequests';
 import { API_BASE, apiRequest } from '../utils/api';
@@ -39,13 +38,6 @@ interface RateReview {
   examples: { sku: string; name: string; old_price: number; new_price: number }[];
   ids: string[];
   request: { rate_id: string; rate: number }[];
-}
-
-interface LiveRatesTableMeta {
-  edits: Record<string, { rate: string | number }>;
-  setEdits: React.Dispatch<React.SetStateAction<Record<string, { rate: string | number }>>>;
-  handleUpdate: (id: string) => Promise<void>;
-  handleRateChange: (rate: MetalRate, value: string) => void;
 }
 
 /** Live Rates units: Gold & Platinum per 10 gm, Silver per 1 kg, Diamond per carat. */
@@ -289,107 +281,85 @@ export default function LiveRates() {
     await openReview(ids);
   };
 
-  const columns = useMemo<ColumnDef<MetalRate, unknown>[]>(() => {
-    const baseColumns: ColumnDef<MetalRate, unknown>[] = [
-      {
-        accessorKey: 'material',
-        header: 'Material / Purity',
-        cell: ({ row }) => (
-          <div>
-            <p className="font-bold text-heading text-[14px] tracking-wide">
-              {row.original.material}
-            </p>
-            <div className="inline-flex items-center px-2 py-0.5 mt-1 rounded text-xs font-medium bg-fg/10 text-ink-300">
-              {purityLabel(row.original.purity, row.original.material)}
-            </div>
-            {row.original.material.toUpperCase() === 'DIAMOND' && row.original.purity.toUpperCase() === 'STANDARD' && (
-              <p className="text-ink-400 text-xs mt-1">Used for diamonds saved without a quality. Not shown to customers.</p>
-            )}
-            {Number(row.original.rate) === 0 && (
-              <p className="text-ink-400 text-xs mt-1">Not in use: hidden on website and app</p>
-            )}
+  const columns: Column<MetalRate>[] = [
+    {
+      id: 'material',
+      header: 'Material',
+      type: 'choice',
+      value: (r) => r.material,
+      cell: (row) => (
+        <div>
+          <p className="font-bold text-heading text-[14px] tracking-wide">{row.material}</p>
+          <div className="inline-flex items-center px-2 py-0.5 mt-1 rounded text-xs font-medium bg-fg/10 text-ink-300">
+            {purityLabel(row.purity, row.material)}
           </div>
-        ),
-      },
-      {
-        accessorKey: 'rate',
-        header: 'Rate / Unit (excl. GST)',
-        cell: ({ row, table }) => {
-          const id = row.original.id;
-          const unitLabel = formatRateUnit(row.original.unit, row.original.material, Number(row.original.rate));
-          if (!canEditRates) {
-            return (
-              <div className="flex items-center space-x-2">
-                <span className="font-semibold text-heading text-[14px]">
-                  ₹{Number(row.original.rate).toLocaleString('en-IN')}
-                </span>
-                <span className="text-ink-400 text-[14px]">/ {unitLabel}</span>
-              </div>
-            );
-          }
-
-          const meta = table.options.meta as LiveRatesTableMeta | undefined;
-          const currentEdit = meta?.edits[id]?.rate;
-          const displayVal = currentEdit !== undefined ? currentEdit : row.original.rate;
-
+          {row.material.toUpperCase() === 'DIAMOND' && row.purity.toUpperCase() === 'STANDARD' && (
+            <p className="text-ink-400 text-xs mt-1">Used for diamonds saved without a quality. Not shown to customers.</p>
+          )}
+          {Number(row.rate) === 0 && <p className="text-ink-400 text-xs mt-1">Not in use: hidden on website and app</p>}
+        </div>
+      ),
+    },
+    { id: 'purity', header: 'Purity', type: 'choice', value: (r) => purityLabel(r.purity, r.material), hidden: true },
+    {
+      id: 'rate',
+      header: 'Rate (excl. GST)',
+      type: 'money',
+      value: (r) => Number(r.rate),
+      cell: (row) => {
+        const id = row.id;
+        const unitLabel = formatRateUnit(row.unit, row.material, Number(row.rate));
+        if (!canEditRates) {
           return (
-            <div className="flex items-center space-x-3">
-              <div className="relative">
-                <span className="absolute left-3 top-1/2 -translate-y-1/2 text-ink-400 text-[14px]">
-                  ₹
-                </span>
-                <input
-                  type="number"
-                  aria-label={`${row.original.material} ${purityLabel(row.original.purity, row.original.material)} rate`}
-                  value={displayVal}
-                  onChange={(e) => meta?.handleRateChange(row.original, e.target.value)}
-                  className="w-32 bg-canvas border border-fg/10 rounded-lg pl-8 pr-3 py-2 text-[14px] text-heading focus:border-info-500 focus:ring-1 focus:ring-info-500 outline-none transition"
-                />
-              </div>
+            <div className="flex items-center space-x-2">
+              <span className="font-semibold text-heading text-[14px]">₹{Number(row.rate).toLocaleString('en-IN')}</span>
               <span className="text-ink-400 text-[14px]">/ {unitLabel}</span>
             </div>
           );
-        },
-      },
-      {
-        accessorKey: 'effective_from',
-        header: 'Last Updated',
-        cell: ({ row }) => (
-          <span className="text-ink-400 text-[14px]">
-            {new Date(row.original.effective_from).toLocaleString()}
-          </span>
-        ),
-      },
-    ];
+        }
 
-    if (canEditRates) {
-      baseColumns.push({
-        id: 'actions',
-        header: 'Actions',
-        cell: ({ row, table }) => {
-          const id = row.original.id;
-          const meta = table.options.meta as LiveRatesTableMeta | undefined;
-          const hasEdit = Boolean(meta?.edits[id]);
-          return (
-            <button
-              type="button"
-              onClick={() => void meta?.handleUpdate(id)}
-              disabled={!hasEdit}
-              className={`px-4 py-2 rounded-lg text-[14px] font-medium transition ${
-                hasEdit
-                  ? 'bg-success-500/20 text-success-400 border border-success-500/30 hover:bg-success-500/30'
-                  : 'bg-fg/5 text-ink-500 cursor-not-allowed'
-              }`}
-            >
-              Update Rate
-            </button>
-          );
-        },
-      });
-    }
+        const currentEdit = edits[id]?.rate;
+        const displayVal = currentEdit !== undefined ? currentEdit : row.rate;
 
-    return baseColumns;
-  }, [canEditRates]);
+        return (
+          <div className="flex items-center space-x-3">
+            <div className="relative">
+              <span className="absolute left-3 top-1/2 -translate-y-1/2 text-ink-400 text-[14px]">₹</span>
+              <input
+                type="number"
+                aria-label={`${row.material} ${purityLabel(row.purity, row.material)} rate`}
+                value={displayVal}
+                onChange={(e) => handleRateChange(row, e.target.value)}
+                className="w-32 bg-canvas border border-fg/10 rounded-lg pl-8 pr-3 py-2 text-[14px] text-heading focus:border-info-500 focus:ring-1 focus:ring-info-500 outline-none transition"
+              />
+            </div>
+            <span className="text-ink-400 text-[14px]">/ {unitLabel}</span>
+          </div>
+        );
+      },
+    },
+    { id: 'unit', header: 'Unit', type: 'choice', value: (r) => formatRateUnit(r.unit, r.material, Number(r.rate)), hidden: true },
+    { id: 'effective_from', header: 'Last Updated', type: 'datetime', value: (r) => r.effective_from },
+  ];
+
+  const rowActions = (row: MetalRate) => {
+    const id = row.id;
+    const hasEdit = Boolean(edits[id]);
+    return (
+      <button
+        type="button"
+        onClick={() => void handleUpdate(id)}
+        disabled={!hasEdit}
+        className={`px-4 py-2 rounded-lg text-[14px] font-medium transition ${
+          hasEdit
+            ? 'bg-success-500/20 text-success-400 border border-success-500/30 hover:bg-success-500/30'
+            : 'bg-fg/5 text-ink-500 cursor-not-allowed'
+        }`}
+      >
+        Update Rate
+      </button>
+    );
+  };
 
   return (
     <div className="pb-8">
@@ -488,17 +458,12 @@ export default function LiveRates() {
         </div>
       )}
 
-      {loading ? (
+      {loading && rates.length === 0 ? (
         <div className="flex justify-center py-20">
           <Loader2 className="w-8 h-8 text-info-500 animate-spin" />
         </div>
       ) : (
-        <DataTable
-          data={rates}
-          columns={columns}
-          tableName="LiveRates"
-          meta={{ edits, setEdits, handleUpdate, handleRateChange }}
-        />
+        <DataTable name="live-rates" title="Live Rates" data={rates} columns={columns} actions={canEditRates ? rowActions : undefined} />
       )}
 
       {review && (
