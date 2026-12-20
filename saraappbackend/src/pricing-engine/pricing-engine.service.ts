@@ -1,12 +1,16 @@
 import { BadRequestException, Injectable, Logger, NotFoundException } from '@nestjs/common';
-import { Role, RoundingMode, Status } from '@prisma/client';
+import { Prisma, Role, RoundingMode, Status } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { applyInvoiceRounding } from '../common/utils/document-series.util';
 import { normalizeRatePerBaseUnit } from '../common/utils/metal-rate.util';
 import { setPriceFirstMessage } from '../common/utils/rate-rules.util';
+import { applyPriceHold, type SavedBillItem } from './price-hold.util';
+import { ENGINE_VERSION, calculatePrice, type MakingCharge } from './price-kernel';
+import { discountFromRule, makingFromRule, matchingRules, type ActivePricingRule } from './pricing-rules.util';
 import type {
   ActiveRateRecord,
   BatchLinePricingResult,
+  ChargeSource,
   EffectiveBillingConfig,
   LinePricingComputed,
   LinePricingInput,
@@ -18,7 +22,8 @@ import type {
 } from './pricing-engine.types';
 
 const CACHE_TTL_MS = 60_000;
-const FALLBACK_GOLD_22K_RATE = 7100;
+/** Rate used for diamonds saved without a quality */
+export const STANDARD_DIAMOND = 'STANDARD';
 const STANDARD_24K_FINENESS = 99.9;
 
 const DEFAULT_BILLING_CONFIG: EffectiveBillingConfig = {
@@ -34,6 +39,7 @@ const DEFAULT_BILLING_CONFIG: EffectiveBillingConfig = {
   whatsapp_enabled: true,
 };
 
+/** Only these roles may type a rate or charge that differs from the calculated one. */
 const RATE_OVERRIDE_PRIVILEGED_ROLES = new Set<string>([
   Role.SUPER_ADMIN,
   Role.ADMIN,
@@ -45,6 +51,7 @@ const RATE_OVERRIDE_PRIVILEGED_ROLES = new Set<string>([
 export class PricingEngineService {
   private readonly logger = new Logger(PricingEngineService.name);
   private ratesSnapshotCache: RatesSnapshot | null = null;
+  private cacheVersion = 0;
   private billingConfigCache = new Map<string, { config: EffectiveBillingConfig; fetchedAt: number }>();
   private productPriceCache = new Map<string, ProductPriceBreakup>();
 
@@ -54,6 +61,7 @@ export class PricingEngineService {
    * Clears cached rates, billing config, and computed product prices after any master/rate update.
    */
   invalidateCache(): void {
+    this.cacheVersion++;
     this.ratesSnapshotCache = null;
     this.billingConfigCache.clear();
     this.productPriceCache.clear();
@@ -112,9 +120,10 @@ export class PricingEngineService {
     const globalCfg =
       specific ?? (await billingConfigDelegate.findFirst({ where: { branch_id: null } }));
 
+    // branch_id stays the branch that was asked for, so branch rules work without branch billing settings
     const resolved: EffectiveBillingConfig = globalCfg
       ? {
-          branch_id: globalCfg.branch_id ?? null,
+          branch_id: branchId ?? null,
           default_gst_rate: globalCfg.default_gst_rate ?? DEFAULT_BILLING_CONFIG.default_gst_rate,
           rounding_mode: globalCfg.rounding_mode ?? DEFAULT_BILLING_CONFIG.rounding_mode,
           default_making_charge_pct:
@@ -133,7 +142,7 @@ export class PricingEngineService {
             globalCfg.reversal_window_days ?? DEFAULT_BILLING_CONFIG.reversal_window_days,
           whatsapp_enabled: globalCfg.whatsapp_enabled ?? DEFAULT_BILLING_CONFIG.whatsapp_enabled,
         }
-      : { ...DEFAULT_BILLING_CONFIG };
+      : { ...DEFAULT_BILLING_CONFIG, branch_id: branchId ?? null };
 
     this.billingConfigCache.set(cacheKey, { config: resolved, fetchedAt: Date.now() });
     return resolved;
@@ -150,8 +159,18 @@ export class PricingEngineService {
     ) {
       return this.ratesSnapshotCache;
     }
+    const startedAt = this.cacheVersion;
+    const snapshot = await this.loadRatesSnapshot();
+    // A rate saved while this was loading must not be hidden behind the older values
+    if (startedAt === this.cacheVersion && typeof this.prisma.metalRate?.findMany === 'function') {
+      this.ratesSnapshotCache = snapshot;
+    }
+    return snapshot;
+  }
 
-    const metalRateDelegate = (this.prisma as unknown as {
+  /** Reads rates and rules from the database, or from inside a transaction before it is committed. */
+  async loadRatesSnapshot(db: Prisma.TransactionClient = this.prisma): Promise<RatesSnapshot> {
+    const metalRateDelegate = (db as unknown as {
       metalRate?: {
         findMany?: (args: unknown) => Promise<
           Array<{
@@ -167,7 +186,7 @@ export class PricingEngineService {
       };
     }).metalRate;
 
-    const purityMasterDelegate = (this.prisma as unknown as {
+    const purityMasterDelegate = (db as unknown as {
       purityMaster?: {
         findMany?: (args: unknown) => Promise<
           Array<{ material: string; purity: string; fineness_pct: number }>
@@ -175,7 +194,8 @@ export class PricingEngineService {
       };
     }).purityMaster;
 
-    const [rawRates, rawPurities] = await Promise.all([
+    const now = new Date();
+    const [rawRates, rawPurities, rawRules, categories] = await Promise.all([
       metalRateDelegate && typeof metalRateDelegate.findMany === 'function'
         ? metalRateDelegate.findMany({
             where: { is_active: true },
@@ -187,6 +207,11 @@ export class PricingEngineService {
             where: { status: Status.ACTIVE },
           })
         : Promise.resolve([]),
+      // Scheduled rules are loaded too: each price calculation checks the start and end time itself
+      db.pricingRule?.findMany({
+        where: { status: 'APPROVED', OR: [{ ends_at: null }, { ends_at: { gt: now } }] },
+      }) ?? [],
+      db.category?.findMany?.({ select: { id: true, parent_id: true } }) ?? [],
     ]);
 
     const rates: ActiveRateRecord[] = rawRates.map((r) => {
@@ -215,12 +240,10 @@ export class PricingEngineService {
     const snapshot: RatesSnapshot = {
       rates,
       finenessByKey,
+      rules: (rawRules ?? []).map((r) => ({ ...r, value: Number(r.value) })),
+      categoryParents: new Map((categories ?? []).map((c) => [c.id, c.parent_id])),
       fetchedAt: Date.now(),
     };
-
-    if (metalRateDelegate && typeof metalRateDelegate.findMany === 'function') {
-      this.ratesSnapshotCache = snapshot;
-    }
 
     return snapshot;
   }
@@ -248,13 +271,12 @@ export class PricingEngineService {
 
   /**
    * Resolves a normalized per-unit rate from an in-memory snapshot, with optional PurityMaster fineness
-   * derivation from 24K gold and optional legacy seed fallback for billing flows.
+   * derivation from 24K gold. Returns null when there is no rate: a price is never guessed.
    */
   resolveRateFromSnapshot(
     snapshot: RatesSnapshot,
     material: string,
     purity?: string | null,
-    options?: { allowSeedFallback?: boolean },
   ): ActiveRateRecord | null {
     const mat = material.trim().toUpperCase();
     const pur = (purity || '').trim().toUpperCase();
@@ -265,8 +287,10 @@ export class PricingEngineService {
     }
 
     if (mat === 'DIAMOND') {
-      const anyDiamond = snapshot.rates.find((r) => r.material === 'DIAMOND');
-      if (anyDiamond) return anyDiamond;
+      // A quality without its own rate has no price; only diamonds saved without a quality use the standard rate
+      if (pur) return null;
+      const diamonds = snapshot.rates.filter((r) => r.material === 'DIAMOND');
+      return diamonds.find((r) => r.purity === STANDARD_DIAMOND) ?? (diamonds.length === 1 ? diamonds[0] : null);
     }
 
     if (mat === 'GOLD' && pur) {
@@ -287,28 +311,14 @@ export class PricingEngineService {
       }
     }
 
-    if (options?.allowSeedFallback && mat === 'GOLD' && pur === '22K') {
-      return {
-        id: 'fallback-gold-22k',
-        material: 'GOLD',
-        purity: '22K',
-        rate: FALLBACK_GOLD_22K_RATE,
-        unit: 'GM',
-        ratePerBaseUnit: FALLBACK_GOLD_22K_RATE,
-        baseUnit: 'GM',
-        currency: 'INR',
-        effective_from: new Date(),
-      };
-    }
-
     return null;
   }
 
   /** "Set the price first" text when this metal's Live Rate is 0 (not in use), else null. */
-  private rateMissingMessage(snapshot: RatesSnapshot, material: string, purity: string): string | null {
-    if (!material || !purity || material === 'DIAMOND') return null;
+  private rateMissingMessage(snapshot: RatesSnapshot, material: string, purity?: string | null): string | null {
+    if (!material || (!purity && material !== 'DIAMOND')) return null;
     const rate = this.resolveRateFromSnapshot(snapshot, material, purity);
-    return rate && rate.ratePerBaseUnit <= 0 ? setPriceFirstMessage(material, purity) : null;
+    return rate && rate.ratePerBaseUnit <= 0 ? setPriceFirstMessage(material, purity || STANDARD_DIAMOND) : null;
   }
 
   /** Stops the work in hand when any of these metals has a Live Rate of 0. */
@@ -330,7 +340,6 @@ export class PricingEngineService {
   async lookupRatePerGram(
     material: string,
     purity: string,
-    options?: { allowSeedFallback?: boolean },
   ): Promise<number> {
     const mat = (material || 'GOLD').trim().toUpperCase();
     const pur = (purity || '22K').trim().toUpperCase();
@@ -344,7 +353,7 @@ export class PricingEngineService {
 
     if (metalRateDelegate && typeof metalRateDelegate.findMany === 'function') {
       const snapshot = await this.getRatesSnapshot();
-      const matched = this.resolveRateFromSnapshot(snapshot, mat, pur, options);
+      const matched = this.resolveRateFromSnapshot(snapshot, mat, pur);
       if (matched) return matched.ratePerBaseUnit;
     }
 
@@ -366,9 +375,6 @@ export class PricingEngineService {
       }
     }
 
-    if (options?.allowSeedFallback && mat === 'GOLD' && pur === '22K') {
-      return FALLBACK_GOLD_22K_RATE;
-    }
     return 0;
   }
 
@@ -394,7 +400,8 @@ export class PricingEngineService {
       };
     }).metalRate;
 
-    if (!metalRateDelegate || typeof metalRateDelegate.findFirst !== 'function') {
+    const hasSnapshot = typeof (this.prisma.metalRate as { findMany?: unknown })?.findMany === 'function';
+    if (hasSnapshot || !metalRateDelegate || typeof metalRateDelegate.findFirst !== 'function') {
       return null;
     }
 
@@ -434,117 +441,111 @@ export class PricingEngineService {
     snapshot: RatesSnapshot,
     billingConfig: EffectiveBillingConfig,
   ): Promise<ProductPriceBreakup> {
-    let metalValue = 0;
-    let diamondValue = 0;
-    let makingCharge = 0;
-    let stoneCharge = 0;
-    let otherCharge = 0;
-    let rateMissing: string | null = null;
-
     const components = product.components ?? [];
+    const metals: Array<{ weight: number; rate: number }> = [];
+    const diamonds: Array<{ carats: number; rate: number }> = [];
+    let stone = 0;
+    let other = 0;
+    let productMaking: MakingCharge | null = null;
+    let mainMetal: { material: string; purity: string } | null = null;
+    let missing: string | null = null;
 
-    // Pass 1: Material values (metal, diamond, stone, other)
     for (const comp of components) {
       const compType = (comp.component_type || '').trim().toUpperCase();
-      switch (compType) {
-        case 'METAL': {
-          const parsed = this.parseMaterialAndPurity(comp.material, comp.purity, comp.rate_source);
-          if (!parsed.material || !parsed.purity || !comp.weight) break;
-          rateMissing ??= this.rateMissingMessage(snapshot, parsed.material, parsed.purity);
-          const rate = await this.resolveComponentRate(snapshot, parsed.material, parsed.purity);
-          if (rate) {
-            const normalizedWeight = this.normalizeWeightToBaseUnit(
-              comp.weight,
-              comp.weight_unit,
-              rate.baseUnit,
-            );
-            metalValue += normalizedWeight * rate.ratePerBaseUnit;
-          }
-          break;
+      if (compType === 'METAL' || compType === 'DIAMOND') {
+        const isDiamond = compType === 'DIAMOND';
+        const parsed = this.parseMaterialAndPurity(comp.material || (isDiamond ? 'DIAMOND' : null), comp.purity, comp.rate_source);
+        if (!isDiamond) mainMetal ??= parsed;
+        if (!comp.weight) {
+          if (!isDiamond) missing ??= 'The net weight is not set, so there is no price.';
+          continue;
         }
-        case 'DIAMOND': {
-          if (!comp.weight) break;
-          const parsed = this.parseMaterialAndPurity(
-            comp.material || 'DIAMOND',
-            comp.purity,
-            comp.rate_source,
-          );
-          const rate = await this.resolveComponentRate(
-            snapshot,
-            'DIAMOND',
-            parsed.purity || undefined,
-          );
-          if (rate) {
-            const normalizedWeight = this.normalizeWeightToBaseUnit(
-              comp.weight,
-              comp.weight_unit,
-              rate.baseUnit,
-            );
-            diamondValue += normalizedWeight * rate.ratePerBaseUnit;
-          }
-          break;
+        if (!isDiamond && (!parsed.material || !parsed.purity)) {
+          missing ??= 'The metal or purity is not set, so there is no price.';
+          continue;
         }
-        case 'STONE': {
-          if (comp.fixed_charge) stoneCharge += comp.fixed_charge;
-          break;
+        const material = isDiamond ? 'DIAMOND' : parsed.material;
+        const rate = await this.resolveComponentRate(snapshot, material, parsed.purity || undefined);
+        if (!rate || rate.ratePerBaseUnit <= 0) {
+          missing ??= setPriceFirstMessage(material, parsed.purity || STANDARD_DIAMOND);
+          continue;
         }
-        case 'OTHER': {
-          if (comp.fixed_charge) otherCharge += comp.fixed_charge;
-          break;
-        }
+        const weight = this.normalizeWeightToBaseUnit(comp.weight, comp.weight_unit, rate.baseUnit);
+        if (isDiamond) diamonds.push({ carats: weight, rate: rate.ratePerBaseUnit });
+        else metals.push({ weight, rate: rate.ratePerBaseUnit });
+      } else if (compType === 'STONE') {
+        stone += comp.fixed_charge || 0;
+      } else if (compType === 'OTHER') {
+        other += comp.fixed_charge || 0;
+      } else if (compType === 'MAKING' || compType === 'MAKING_CHARGE') {
+        productMaking = addMaking(productMaking, comp);
       }
     }
 
-    // Charges alone would be a wrong, very low price: show no price until the rate is set
-    if (rateMissing) {
-      metalValue = 0;
-      diamondValue = 0;
-      stoneCharge = 0;
-      otherCharge = 0;
-    }
+    const scope = { product_id: product.id, category_id: product.category_id, ...mainMetal, branch_id: billingConfig.branch_id };
+    const making = productMaking
+      ? { charge: productMaking, source: 'PRODUCT' as ChargeSource, rule_id: null }
+      : metals.length > 0
+        ? this.makingFor(snapshot, scope, billingConfig)
+        : { charge: {}, source: 'NONE' as ChargeSource, rule_id: null };
+    const gst = this.gstFor(snapshot, scope, billingConfig);
 
-    // Pass 2: Making charges (percentage applies on metal value only per Indian jewellery convention)
-    for (const comp of rateMissing ? [] : components) {
-      const compType = (comp.component_type || '').trim().toUpperCase();
-      if (compType === 'MAKING' || compType === 'MAKING_CHARGE') {
-        if (comp.fixed_charge) {
-          makingCharge += comp.fixed_charge;
-        }
-        if (comp.percentage_charge) {
-          makingCharge += (metalValue * comp.percentage_charge) / 100;
-        }
-      }
-    }
-
-    const subtotal = metalValue + diamondValue + makingCharge + stoneCharge + otherCharge;
-    const gstRate = billingConfig.default_gst_rate ?? 3;
-    const rawGst = (subtotal * gstRate) / 100;
-    const rawTotal = subtotal + rawGst;
-    const { roundedTotal, roundingAmount } = applyInvoiceRounding(
-      rawTotal,
-      billingConfig.rounding_mode,
+    // Charges alone would be a wrong, very low price: no price at all until every part can be priced
+    const price = calculatePrice(
+      missing
+        ? { metals: [], gst_rate: gst.rate }
+        : {
+            metals,
+            diamonds,
+            making: making.charge,
+            stone,
+            other,
+            discounts: matchingRules(snapshot.rules, 'DISCOUNT', scope, snapshot.categoryParents).map(discountFromRule),
+            gst_rate: gst.rate,
+          },
     );
+    const { roundedTotal, roundingAmount } = applyInvoiceRounding(price.total, billingConfig.rounding_mode);
 
     return {
       sku: product.sku,
       price: roundedTotal,
-      gst_rate: gstRate,
+      gst_rate: gst.rate,
       rounding_mode: billingConfig.rounding_mode,
       rounding_amount: roundingAmount,
       price_breakup: {
-        gold: Math.round(metalValue),
-        diamond: Math.round(diamondValue),
-        making: Math.round(makingCharge),
-        stone: Math.round(stoneCharge),
-        other: Math.round(otherCharge),
-        subtotal: Math.round(subtotal),
-        gst_rate: gstRate,
-        gst: Math.round(rawGst),
+        gold: price.metal,
+        diamond: price.diamond,
+        making: price.making,
+        stone: price.stone,
+        other: price.other,
+        subtotal: price.subtotal,
+        discount: price.discount,
+        gst_rate: gst.rate,
+        gst: price.gst,
         rounding: roundingAmount,
         total: roundedTotal,
       },
-      ...(rateMissing ? { rate_missing: rateMissing } : {}),
+      metal_rate: metals[0]?.rate ?? null,
+      ...(missing
+        ? { rate_missing: missing }
+        : { making_source: making.source, making_rule_id: making.rule_id, discount_rule_id: price.discount_rule_id }),
     };
+  }
+
+  /** Making charge for an item without its own: the most specific rule, else the default in Billing Settings. */
+  private makingFor(
+    snapshot: RatesSnapshot,
+    scope: Parameters<typeof matchingRules>[2],
+    config: EffectiveBillingConfig,
+  ): { charge: MakingCharge; source: ChargeSource; rule_id: string | null } {
+    const rule: ActivePricingRule | undefined = matchingRules(snapshot.rules, 'MAKING', scope, snapshot.categoryParents)[0];
+    if (rule) return { charge: makingFromRule(rule), source: 'RULE', rule_id: rule.id };
+    return { charge: { percent: config.default_making_charge_pct || 0 }, source: 'DEFAULT', rule_id: null };
+  }
+
+  private gstFor(snapshot: RatesSnapshot, scope: Parameters<typeof matchingRules>[2], config: EffectiveBillingConfig) {
+    const rule: ActivePricingRule | undefined = matchingRules(snapshot.rules, 'GST', scope, snapshot.categoryParents)[0];
+    return { rate: rule ? rule.value : (config.default_gst_rate ?? 3), rule_id: rule?.id ?? null };
   }
 
   /**
@@ -579,6 +580,8 @@ export class PricingEngineService {
    */
   async previewProductComponents(input: {
     sku?: string;
+    product_id?: string;
+    category_id?: string;
     branch_id?: string;
     components: ProductComponentLike[];
   }): Promise<ProductPriceBreakup> {
@@ -589,8 +592,9 @@ export class PricingEngineService {
 
     return this.computeProductBreakupFromData(
       {
-        id: 'preview',
+        id: input.product_id || 'preview',
         sku: input.sku || 'PREVIEW',
+        category_id: input.category_id,
         components: input.components,
       },
       snapshot,
@@ -624,6 +628,9 @@ export class PricingEngineService {
         rounding_amount: breakup.rounding_amount,
         price_breakup: breakup.price_breakup,
         ...(breakup.rate_missing ? { rate_missing: breakup.rate_missing } : {}),
+        making_source: breakup.making_source,
+        making_rule_id: breakup.making_rule_id,
+        discount_rule_id: breakup.discount_rule_id,
       });
     }
 
@@ -631,7 +638,10 @@ export class PricingEngineService {
   }
 
   /**
-   * Unified line-item pricing kernel shared across POS invoices, pending invoices, quotations, and previews.
+   * Unified line-item pricing shared across POS invoices, pending invoices, quotations, and previews.
+   *
+   * With enforceManualOverridePolicy, a typed rate or charge counts only for a manager and above; anyone else gets
+   * the calculated price. GST always comes from the rules. requireReason also asks the manager why.
    */
   async computeLineItemsPricing(
     items: LinePricingInput[],
@@ -641,23 +651,21 @@ export class PricingEngineService {
       overallDiscountPercent?: number;
       actorRole?: string;
       enforceManualOverridePolicy?: boolean;
+      requireReason?: boolean;
+      /** Quotations: staff may type making and stone charges for a custom order, but not the rate */
+      allowTypedCharges?: boolean;
     },
   ): Promise<BatchLinePricingResult> {
     const billingConfig =
       options?.billingConfig ?? (await this.getBranchBillingConfig(options?.branchId));
     const snapshot = await this.getRatesSnapshot();
-
-    const canOverrideRate =
-      billingConfig.allow_manual_rate_override !== false ||
-      (options?.actorRole ? RATE_OVERRIDE_PRIVILEGED_ROLES.has(options.actorRole) : true);
+    const enforce = Boolean(options?.enforceManualOverridePolicy);
+    const privileged = !options?.actorRole || RATE_OVERRIDE_PRIVILEGED_ROLES.has(options.actorRole);
+    const mayTypeRate = !enforce || privileged;
+    const mayTypeCharges = mayTypeRate || Boolean(options?.allowTypedCharges);
 
     const computedItems: LinePricingComputed[] = [];
-    let subtotal = 0;
-    let makingChargesTotal = 0;
-    let stoneChargesTotal = 0;
-    let discountTotal = 0;
-    let gstTotal = 0;
-    let totalGoldWeightGm = 0;
+    const totals = { subtotal: 0, making: 0, stone: 0, discount: 0, typedDiscount: 0, gst: 0, gold: 0 };
 
     for (const item of items) {
       const qty = Math.max(1, Math.round(item.quantity || 1));
@@ -666,94 +674,127 @@ export class PricingEngineService {
       const netWt = item.net_weight_gm ?? item.gross_weight_gm ?? 0;
       const grossWt = item.gross_weight_gm ?? netWt;
       const diamondWt = item.diamond_weight_ct ?? 0;
+      const held = item.held;
+      const scope = {
+        product_id: item.product_id,
+        category_id: item.category_id,
+        material,
+        purity,
+        branch_id: options?.branchId ?? billingConfig.branch_id,
+      };
 
+      // --- Rate ---
+      const live = held ? null : await this.resolveComponentRate(snapshot, material, purity);
+      const autoRate = held?.rate_per_gm ?? live?.ratePerBaseUnit ?? 0;
+      const typedRate = mayTypeRate && item.rate_per_gm !== undefined && item.rate_per_gm > 0 ? item.rate_per_gm : undefined;
       // A bill or quotation never goes out for a purity whose price is not set, even with a typed rate
-      if (options?.enforceManualOverridePolicy && netWt > 0) {
-        const missing = this.rateMissingMessage(snapshot, material, purity);
-        if (missing) throw new BadRequestException(missing);
+      if (enforce && netWt > 0 && autoRate <= 0 && (live || typedRate === undefined)) {
+        throw new BadRequestException(setPriceFirstMessage(material, purity));
       }
+      const rate = typedRate ?? autoRate;
 
-      const requestedManualRate =
-        item.rate_per_gm !== undefined && item.rate_per_gm > 0 ? item.rate_per_gm : undefined;
+      // --- Making charge ---
+      const making = held
+        ? { charge: {}, source: 'HELD' as ChargeSource, rule_id: null }
+        : item.auto?.making
+          ? { charge: item.auto.making, source: 'PRODUCT' as ChargeSource, rule_id: null }
+          : item.applyDefaultMakingCharge
+            ? this.makingFor(snapshot, scope, billingConfig)
+            : { charge: {}, source: 'NONE' as ChargeSource, rule_id: null };
+      const autoMaking = held ? { fixed_making_amount: held.making_charge } : { making: making.charge };
+      const typedMaking = !mayTypeCharges
+        ? null
+        : item.making_charge !== undefined
+          ? { fixed_making_amount: item.making_charge }
+          : item.making_charge_percent !== undefined || (item.making_charge_fixed ?? 0) > 0
+            ? { making: { percent: item.making_charge_percent, fixed: item.making_charge_fixed } }
+            : null;
 
-      let ratePerGm = 0;
-      let rateSource: LinePricingComputed['rate_source'] = 'LIVE_RATE';
-
-      if (requestedManualRate !== undefined && (!options?.enforceManualOverridePolicy || canOverrideRate)) {
-        ratePerGm = requestedManualRate;
-        rateSource = 'MANUAL_OVERRIDE';
-      } else {
-        const snapshotRate = this.resolveRateFromSnapshot(snapshot, material, purity);
-        if (snapshotRate) {
-          ratePerGm = snapshotRate.ratePerBaseUnit;
-          rateSource = 'LIVE_RATE';
-        } else {
-          const lookedUp = await this.lookupRatePerGram(material, purity, {
-            allowSeedFallback: true,
-          });
-          if (lookedUp > 0) {
-            ratePerGm = lookedUp;
-            rateSource = lookedUp === FALLBACK_GOLD_22K_RATE ? 'FALLBACK_DEFAULT' : 'LIVE_RATE';
-          } else if (requestedManualRate !== undefined) {
-            ratePerGm = requestedManualRate;
-            rateSource = 'MANUAL_OVERRIDE';
-          }
+      // --- Stones and diamonds (one amount on a bill) ---
+      const typedStone = mayTypeCharges ? item.stone_charge : undefined;
+      let autoStone = held?.stone_charge ?? item.auto?.stone_charge;
+      let stoneMissing = held ? null : (item.auto?.rate_missing ?? null);
+      if (autoStone === undefined) {
+        const needsDiamonds = diamondWt > 0 && material !== 'DIAMOND';
+        const diamondRate = needsDiamonds ? this.resolveRateFromSnapshot(snapshot, 'DIAMOND', null) : null;
+        if (needsDiamonds && !(diamondRate && diamondRate.ratePerBaseUnit > 0)) {
+          stoneMissing = setPriceFirstMessage('DIAMOND', STANDARD_DIAMOND);
         }
+        autoStone = calculatePrice({
+          metals: [],
+          diamonds: diamondRate ? [{ carats: diamondWt, rate: diamondRate.ratePerBaseUnit }] : [],
+          quantity: qty,
+          gst_rate: 0,
+        }).diamond;
       }
+      if (enforce && stoneMissing && typedStone === undefined) throw new BadRequestException(stoneMissing);
+      const stone = typedStone === undefined ? autoStone : typedStone + (item.auto_price_diamond ? autoStone : 0);
 
-      const metalVal = Math.round(netWt * ratePerGm * qty);
-      let makingVal = 0;
-      let effectiveMakingPct = 0;
+      // --- GST and discount ---
+      const gst = held
+        ? { rate: held.gst_rate, rule_id: null }
+        : this.gstFor(snapshot, scope, billingConfig);
+      const gstRate = enforce ? gst.rate : (item.gst_rate ?? gst.rate);
+      const discounts = held
+        ? held.rule_discount
+          ? [{ rule_id: held.rule_discount.rule_id, on: 'TOTAL' as const, method: 'FIXED' as const, value: held.rule_discount.amount / qty }]
+          : []
+        : matchingRules(snapshot.rules, 'DISCOUNT', scope, snapshot.categoryParents).map(discountFromRule);
 
-      if (item.making_charge !== undefined) {
-        makingVal = Math.round(item.making_charge);
-        effectiveMakingPct = metalVal > 0 ? Number(((makingVal / metalVal) * 100).toFixed(2)) : 0;
-      } else if (item.making_charge_percent !== undefined) {
-        effectiveMakingPct = item.making_charge_percent;
-        makingVal = Math.round(
-          (metalVal * effectiveMakingPct) / 100 + (item.making_charge_fixed || 0) * qty,
+      const base = { quantity: qty, discounts, gst_rate: gstRate };
+      const calculated = calculatePrice({
+        ...base,
+        ...autoMaking,
+        metals: [{ weight: netWt, rate: autoRate }],
+        fixed_stone_amount: autoStone,
+        gst_rate: gst.rate,
+      });
+      const metals = [{ weight: netWt, rate }];
+      const final = calculatePrice({
+        ...base,
+        ...(typedMaking ?? autoMaking),
+        metals,
+        fixed_stone_amount: stone,
+        typed_discount:
+          options?.overallDiscountPercent !== undefined
+            ? { percent: options.overallDiscountPercent }
+            : item.discount_percent !== undefined
+              ? { percent: item.discount_percent }
+              : { amount: item.discount_amount },
+      });
+
+      const typedChanges = [...new Set([...(held?.typed_changes ?? []), ...(item.changed_facts ?? [])])];
+      const changed = (what: string) => typedChanges.includes(what) || typedChanges.push(what);
+      if (rate !== autoRate) changed('rate');
+      if (typedMaking && final.making !== calculatePrice({ ...base, ...autoMaking, metals }).making) changed('making charge');
+      if (final.stone !== calculated.stone) changed('stone charge');
+      const reason = item.override_reason?.trim() || (held?.override_reason ?? null);
+      if (enforce && options?.requireReason && typedChanges.length > 0 && (reason?.length ?? 0) < 3) {
+        throw new BadRequestException(
+          `${item.item_name || 'Item'}: the ${typedChanges.join(' and ')} was changed by hand. Please write the reason.`,
         );
-      } else if (item.making_charge_fixed !== undefined && item.making_charge_fixed > 0) {
-        makingVal = Math.round(item.making_charge_fixed * qty);
-        effectiveMakingPct = metalVal > 0 ? Number(((makingVal / metalVal) * 100).toFixed(2)) : 0;
-      } else if (item.applyDefaultMakingCharge) {
-        effectiveMakingPct = billingConfig.default_making_charge_pct || 0;
-        makingVal = Math.round((metalVal * effectiveMakingPct) / 100);
       }
 
-      let stoneVal = Math.round(item.stone_charge || 0);
-      if (
-        (item.auto_price_diamond || item.stone_charge === undefined) &&
-        diamondWt > 0 &&
-        material !== 'DIAMOND'
-      ) {
-        const diamondRate = this.resolveRateFromSnapshot(snapshot, 'DIAMOND', null);
-        if (diamondRate) {
-          stoneVal += Math.round(diamondWt * diamondRate.ratePerBaseUnit * qty);
-        }
-      }
-      const lineBase = metalVal + makingVal + stoneVal;
+      const calculatedTotal = held?.calculated_total ?? calculated.total;
+      const typedDiscount = final.discount_rule_id ? 0 : final.discount;
+      const rateSource: LinePricingComputed['rate_source'] =
+        rate !== autoRate ? 'MANUAL_OVERRIDE' : held ? 'HELD' : rate > 0 ? 'LIVE_RATE' : 'NOT_SET';
+      const makingPct =
+        !held && !typedMaking && making.charge.percent && !making.charge.fixed && !making.charge.per_gram
+          ? making.charge.percent
+          : typedMaking && 'making' in typedMaking && !typedMaking.making?.fixed
+            ? (typedMaking.making?.percent ?? 0)
+            : final.metal > 0
+              ? Number(((final.making / final.metal) * 100).toFixed(2))
+              : 0;
 
-      const discVal =
-        options?.overallDiscountPercent !== undefined
-          ? Math.round((lineBase * options.overallDiscountPercent) / 100)
-          : item.discount_percent !== undefined
-            ? Math.round((lineBase * item.discount_percent) / 100)
-            : Math.round(item.discount_amount || 0);
-
-      const taxable = Math.max(0, lineBase - discVal);
-      const gstRate = item.gst_rate ?? billingConfig.default_gst_rate ?? 3;
-      const gstVal = Math.round((taxable * gstRate) / 100);
-      const lineTotal = taxable + gstVal;
-
-      subtotal += metalVal;
-      makingChargesTotal += makingVal;
-      stoneChargesTotal += stoneVal;
-      discountTotal += discVal;
-      gstTotal += gstVal;
-      if (material === 'GOLD' || material === 'DIAMOND') {
-        totalGoldWeightGm += netWt * qty;
-      }
+      totals.subtotal += final.metal;
+      totals.making += final.making;
+      totals.stone += final.stone;
+      totals.discount += final.discount;
+      totals.typedDiscount += typedDiscount;
+      totals.gst += final.gst;
+      if (material === 'GOLD' || material === 'DIAMOND') totals.gold += netWt * qty;
 
       computedItems.push({
         material,
@@ -762,22 +803,53 @@ export class PricingEngineService {
         net_weight_gm: netWt,
         gross_weight_gm: grossWt,
         diamond_weight_ct: diamondWt,
-        rate_per_gm: ratePerGm,
+        rate_per_gm: rate,
         rate_source: rateSource,
-        metal_value: metalVal,
-        making_charge: makingVal,
-        making_charge_percent: effectiveMakingPct,
-        stone_charge: stoneVal,
-        discount_amount: discVal,
-        taxable_amount: taxable,
+        metal_value: final.metal,
+        making_charge: final.making,
+        making_charge_percent: makingPct,
+        stone_charge: final.stone,
+        discount_amount: final.discount,
+        taxable_amount: final.taxable,
         gst_rate: gstRate,
-        gst_amount: gstVal,
-        line_total: lineTotal,
+        gst_amount: final.gst,
+        line_total: final.total,
+        typed_discount: typedDiscount,
+        typed_changes: typedChanges,
+        calculated_total: calculatedTotal,
+        snapshot: {
+          engine: ENGINE_VERSION,
+          priced_at: held?.priced_at ?? new Date().toISOString(),
+          quantity: qty,
+          net_weight_gm: netWt,
+          gross_weight_gm: grossWt,
+          diamond_weight_ct: diamondWt,
+          rate_per_gm: rate,
+          rate_source: rateSource,
+          live_rate_id: live?.id ?? null,
+          making: {
+            source: typedChanges.includes('making charge') ? 'TYPED' : making.source,
+            rule_id: making.rule_id,
+            ...making.charge,
+            amount: final.making,
+          },
+          metal_value: final.metal,
+          stone_charge: final.stone,
+          discount: final.discount,
+          discount_rule_id: final.discount_rule_id,
+          typed_discount: typedDiscount,
+          gst_rate: gstRate,
+          gst_rule_id: gst.rule_id,
+          gst_amount: final.gst,
+          line_total: final.total,
+          calculated_total: calculatedTotal,
+          typed_changes: typedChanges,
+          reason: typedChanges.length > 0 ? reason : null,
+        },
       });
     }
 
-    const preDiscountTotal = subtotal + makingChargesTotal + stoneChargesTotal;
-    const taxableTotal = Math.max(0, preDiscountTotal - discountTotal);
+    const preDiscountTotal = totals.subtotal + totals.making + totals.stone;
     const rawBillTotal = computedItems.reduce((sum, item) => sum + item.line_total, 0);
     const { roundedTotal: grossBillTotal, roundingAmount } = applyInvoiceRounding(
       rawBillTotal,
@@ -786,17 +858,18 @@ export class PricingEngineService {
 
     return {
       items: computedItems,
-      subtotal,
-      makingChargesTotal,
-      stoneChargesTotal,
+      subtotal: totals.subtotal,
+      makingChargesTotal: totals.making,
+      stoneChargesTotal: totals.stone,
       preDiscountTotal,
-      discountTotal,
-      taxableTotal,
-      gstTotal,
+      discountTotal: totals.discount,
+      typedDiscountTotal: totals.typedDiscount,
+      taxableTotal: Math.max(0, preDiscountTotal - totals.discount),
+      gstTotal: totals.gst,
       rawBillTotal,
       roundingAmount,
       grossBillTotal,
-      totalGoldWeightGm,
+      totalGoldWeightGm: totals.gold,
       billingConfig,
     };
   }
@@ -820,160 +893,163 @@ export class PricingEngineService {
     }
 
     const components = piece.product?.components ?? [];
-    let makingPercent = piece.making_charge_pct ?? undefined;
-    let makingFixed = piece.making_charge_fixed ?? undefined;
+    let making: MakingCharge | null =
+      piece.making_charge_pct != null || piece.making_charge_fixed != null
+        ? { percent: piece.making_charge_pct, fixed: piece.making_charge_fixed }
+        : null;
     let stoneFixed = piece.stone_charge ?? 0;
-    let diamondCt = piece.diamond_weight_ct ?? 0;
+    let diamonds: Array<{ carats: number; purity: string | null }> = [];
 
-    if (components.length > 0) {
-      let compMakingPct = 0;
-      let compMakingFixed = 0;
-      let hasMakingComp = false;
-      let compStoneFixed = 0;
-      let hasStoneComp = false;
-      let compDiamondCt = 0;
-
-      for (const comp of components) {
-        const compType = (comp.component_type || '').trim().toUpperCase();
-        if (compType === 'MAKING' || compType === 'MAKING_CHARGE') {
-          hasMakingComp = true;
-          if (comp.percentage_charge) compMakingPct += comp.percentage_charge;
-          if (comp.fixed_charge) compMakingFixed += comp.fixed_charge;
-        } else if (compType === 'STONE' || compType === 'OTHER') {
-          if (comp.fixed_charge) {
-            hasStoneComp = true;
-            compStoneFixed += comp.fixed_charge;
-          }
-        } else if (compType === 'DIAMOND' && comp.weight) {
-          compDiamondCt += this.normalizeWeightToBaseUnit(comp.weight, comp.weight_unit, 'CT');
-        }
-      }
-
-      if (hasMakingComp) {
-        makingPercent = compMakingPct;
-        makingFixed = compMakingFixed;
-      }
-      if (hasStoneComp) {
-        stoneFixed = compStoneFixed;
-      }
-      if (compDiamondCt > 0) {
-        diamondCt = compDiamondCt;
+    let productMaking: MakingCharge | null = null;
+    let productStone = 0;
+    for (const comp of components) {
+      const compType = (comp.component_type || '').trim().toUpperCase();
+      if (compType === 'MAKING' || compType === 'MAKING_CHARGE') productMaking = addMaking(productMaking, comp);
+      else if (compType === 'STONE' || compType === 'OTHER') productStone += comp.fixed_charge || 0;
+      else if (compType === 'DIAMOND' && comp.weight) {
+        diamonds.push({ carats: this.normalizeWeightToBaseUnit(comp.weight, comp.weight_unit, 'CT'), purity: comp.purity ?? null });
       }
     }
+    making = productMaking ?? making;
+    if (productStone > 0) stoneFixed = productStone;
+    if (diamonds.length === 0 && (piece.diamond_weight_ct ?? 0) > 0) diamonds = [{ carats: piece.diamond_weight_ct!, purity: null }];
 
+    let rateMissing: string | null = null;
     let diamondValue = 0;
-    const mat = (piece.material || 'GOLD').trim().toUpperCase();
-    if (diamondCt > 0 && mat !== 'DIAMOND') {
+    if (diamonds.length > 0 && (piece.material || 'GOLD').trim().toUpperCase() !== 'DIAMOND') {
       const snapshot = existingSnapshot ?? (await this.getRatesSnapshot());
-      const diamondRate = this.resolveRateFromSnapshot(snapshot, 'DIAMOND', null);
-      if (diamondRate) {
-        diamondValue = Math.round(diamondCt * diamondRate.ratePerBaseUnit);
-      }
+      const priced = diamonds.map((d) => {
+        const rate = this.resolveRateFromSnapshot(snapshot, 'DIAMOND', d.purity);
+        if (!rate || rate.ratePerBaseUnit <= 0) rateMissing ??= setPriceFirstMessage('DIAMOND', d.purity || STANDARD_DIAMOND);
+        return { carats: d.carats, rate: rate?.ratePerBaseUnit ?? 0 };
+      });
+      diamondValue = calculatePrice({ metals: [], diamonds: priced, gst_rate: 0 }).diamond;
     }
 
     return {
-      making_charge_percent: makingPercent,
-      making_charge_fixed: makingFixed,
-      stone_charge: Math.round(stoneFixed + diamondValue),
-      diamond_weight_ct: diamondCt,
+      making_charge_percent: making?.percent ?? undefined,
+      making_charge_fixed: making?.fixed ?? undefined,
+      making_charge_per_gram: making?.per_gram ?? undefined,
+      stone_charge: Math.round(stoneFixed) + diamondValue,
+      diamond_weight_ct: diamonds.reduce((sum, d) => sum + d.carats, 0),
+      rate_missing: rateMissing,
+    };
+  }
+
+  /** The charges of a piece in the form computeLineItemsPricing compares typed values with. */
+  autoCharges(defaults: PieceChargeDefaults): NonNullable<LinePricingInput['auto']> {
+    const making = {
+      percent: defaults.making_charge_percent,
+      fixed: defaults.making_charge_fixed,
+      per_gram: defaults.making_charge_per_gram,
+    };
+    return {
+      ...(Object.values(making).some((v) => v !== undefined) ? { making } : {}),
+      stone_charge: defaults.stone_charge,
+      rate_missing: defaults.rate_missing,
     };
   }
 
   /**
-   * Resolves piece metadata when preview items reference piece_id, then runs unified line pricing.
+   * Prices the items of the billing screen. The result is what the bill will charge for this user: typed rates and
+   * charges count only for a manager, and the items of a pending bill keep their price for 24 hours.
    */
   async previewLineItemsWithPieces(
-    items: Array<LinePricingInput & { piece_id?: string }>,
+    items: Array<LinePricingInput & { piece_id?: string; product_id?: string }>,
     options?: {
       branchId?: string | null;
       overallDiscountPercent?: number;
       actorRole?: string;
+      pendingInvoiceId?: string;
     },
   ): Promise<BatchLinePricingResult> {
-    const pieceIds = items
-      .map((i) => i.piece_id)
-      .filter((id): id is string => Boolean(id));
+    const ids = (key: 'piece_id' | 'product_id') => [...new Set(items.map((i) => i[key]).filter((id): id is string => Boolean(id)))];
+    const pieceIds = ids('piece_id');
+    const productIds = ids('product_id');
+    const [pieces, products, saved] = await Promise.all([
+      pieceIds.length > 0
+        ? (this.prisma.jewelleryPiece?.findMany?.({
+            where: { id: { in: pieceIds } },
+            include: { product: { include: { components: true } } },
+          }) ?? [])
+        : [],
+      productIds.length > 0
+        ? (this.prisma.product?.findMany?.({ where: { id: { in: productIds } }, include: { components: true } }) ?? [])
+        : [],
+      options?.pendingInvoiceId
+        ? (this.prisma.jewelleryInvoiceItem?.findMany?.({
+            where: { invoice_id: options.pendingInvoiceId, invoice: { is_finalized: false } },
+          }) ?? [])
+        : [],
+    ]);
 
-    type PiecePreviewRow = {
-      id: string;
-      item_name: string;
-      material: string;
-      purity: string;
-      gross_weight_gm: number;
-      net_gold_weight_gm: number;
-      stone_weight_gm: number;
-      diamond_weight_ct: number;
-      actual_gross_weight_gm: number | null;
-      actual_net_weight_gm: number | null;
-      making_charge_pct?: number | null;
-      making_charge_fixed?: number | null;
-      stone_charge?: number | null;
-      product?: { components?: ProductComponentLike[] } | null;
-    };
-
-    const piecesById = new Map<string, PiecePreviewRow>();
-
-    const pieceDelegate = (this.prisma as unknown as {
-      jewelleryPiece?: {
-        findMany?: (args: unknown) => Promise<PiecePreviewRow[]>;
-      };
-    }).jewelleryPiece;
-
-    if (pieceIds.length > 0 && pieceDelegate && typeof pieceDelegate.findMany === 'function') {
-      const pieces = await pieceDelegate.findMany({
-        where: { id: { in: pieceIds } },
-        select: {
-          id: true,
-          item_name: true,
-          material: true,
-          purity: true,
-          gross_weight_gm: true,
-          net_gold_weight_gm: true,
-          stone_weight_gm: true,
-          diamond_weight_ct: true,
-          actual_gross_weight_gm: true,
-          actual_net_weight_gm: true,
-          making_charge_pct: true,
-          making_charge_fixed: true,
-          stone_charge: true,
-          product: { select: { components: true } },
-        },
-      });
-      for (const piece of pieces) {
-        piecesById.set(piece.id, piece);
-      }
-    }
-
-    const snapshot = await this.getRatesSnapshot();
-    const enrichedInputs: LinePricingInput[] = [];
+    const inputs: LinePricingInput[] = [];
     for (const item of items) {
-      const piece = item.piece_id ? piecesById.get(item.piece_id) : undefined;
-      const defaults = await this.resolvePiecePricingDefaults(piece, snapshot);
-      enrichedInputs.push({
-        ...item,
-        item_name: item.item_name || piece?.item_name,
-        material: item.material || piece?.material,
-        purity: item.purity || piece?.purity,
-        net_weight_gm:
-          item.net_weight_gm ?? piece?.actual_net_weight_gm ?? piece?.net_gold_weight_gm,
-        gross_weight_gm:
-          item.gross_weight_gm ?? piece?.actual_gross_weight_gm ?? piece?.gross_weight_gm,
-        stone_weight_gm: item.stone_weight_gm ?? piece?.stone_weight_gm,
-        diamond_weight_ct: item.diamond_weight_ct ?? defaults.diamond_weight_ct,
-        making_charge_percent: item.making_charge_percent ?? defaults.making_charge_percent,
-        making_charge_fixed: item.making_charge_fixed ?? defaults.making_charge_fixed,
-        stone_charge: item.stone_charge ?? defaults.stone_charge,
-        applyDefaultMakingCharge:
-          item.applyDefaultMakingCharge ?? Boolean(item.piece_id || piece),
-      });
+      const piece = pieces.find((p) => p.id === item.piece_id);
+      const product = piece?.product ?? products.find((p) => p.id === item.product_id) ?? null;
+      inputs.push(await this.billLine(item, piece, product, { saved, actorRole: options?.actorRole }));
     }
-
-    return this.computeLineItemsPricing(enrichedInputs, {
+    return this.computeLineItemsPricing(inputs, {
       branchId: options?.branchId,
       overallDiscountPercent: options?.overallDiscountPercent,
       actorRole: options?.actorRole,
       enforceManualOverridePolicy: true,
     });
+  }
+
+  /**
+   * One line of a bill or bill preview: the facts come from the tagged piece, the charges from the piece or its
+   * product, and typed values are kept apart so they can be checked. A cashier cannot change the facts of a piece.
+   */
+  async billLine(
+    item: LinePricingInput,
+    piece: (Parameters<PricingEngineService['resolvePiecePricingDefaults']>[0] & PieceFacts) | null | undefined,
+    product: { id: string; category_id?: string | null; components?: ProductComponentLike[] } | null | undefined,
+    options: { saved?: SavedBillItem[]; actorRole?: string },
+  ): Promise<LinePricingInput> {
+    const defaults =
+      piece || product?.components?.length
+        ? await this.resolvePiecePricingDefaults(piece ?? { material: item.material, diamond_weight_ct: item.diamond_weight_ct, product })
+        : null;
+    const privileged = !options.actorRole || RATE_OVERRIDE_PRIVILEGED_ROLES.has(options.actorRole);
+    const changed: string[] = [];
+    /** The piece's own value, unless a manager typed another one. */
+    const fact = <T>(label: string, own: T | null | undefined, typed: T | undefined): T | undefined => {
+      if (own === null || own === undefined) return typed;
+      if (typed === undefined || typed === own || !privileged) return own;
+      changed.push(label);
+      return typed;
+    };
+    const upper = (v?: string | null) => v?.trim().toUpperCase() || undefined;
+
+    const netOwn = piece ? (piece.actual_net_weight_gm ?? piece.net_gold_weight_gm) : undefined;
+    const facts = {
+      material: fact('metal', upper(piece?.material), upper(item.material)) ?? 'GOLD',
+      purity: fact('purity', upper(piece?.purity), upper(item.purity)) ?? '22K',
+      quantity: piece ? 1 : Math.max(1, Math.round(item.quantity || 1)),
+      net_weight_gm: fact('net weight', netOwn, item.net_weight_gm) ?? item.gross_weight_gm ?? 0,
+      gross_weight_gm: item.gross_weight_gm ?? piece?.actual_gross_weight_gm ?? piece?.gross_weight_gm,
+      diamond_weight_ct: defaults ? defaults.diamond_weight_ct : (item.diamond_weight_ct ?? 0),
+    };
+    const name = item.item_name?.trim() || piece?.item_name;
+    const hold = applyPriceHold(options.saved ?? [], {
+      ...item,
+      ...facts,
+      piece_id: piece?.id,
+      item_name: name,
+    });
+    return {
+      ...item,
+      ...facts,
+      ...hold.typed,
+      item_name: name,
+      held: hold.held,
+      product_id: product?.id ?? item.product_id,
+      category_id: product?.category_id,
+      auto: defaults ? this.autoCharges(defaults) : undefined,
+      changed_facts: changed,
+      applyDefaultMakingCharge: true,
+    };
   }
 
   /**
@@ -1000,10 +1076,11 @@ export class PricingEngineService {
         actual_net_weight_gm: true,
         current_branch_id: true,
         product_id: true,
+        category_id: true,
         making_charge_pct: true,
         making_charge_fixed: true,
         stone_charge: true,
-        product: { select: { components: true } },
+        product: { select: { components: true, category_id: true } },
       },
     });
 
@@ -1027,9 +1104,9 @@ export class PricingEngineService {
           gross_weight_gm: grossWeightGm,
           stone_weight_gm: piece.stone_weight_gm,
           diamond_weight_ct: defaults.diamond_weight_ct,
-          making_charge_percent: defaults.making_charge_percent,
-          making_charge_fixed: defaults.making_charge_fixed,
-          stone_charge: defaults.stone_charge,
+          product_id: piece.product_id,
+          category_id: piece.product?.category_id ?? piece.category_id,
+          auto: this.autoCharges(defaults),
           applyDefaultMakingCharge: true,
         },
       ],
@@ -1127,4 +1204,24 @@ export class PricingEngineService {
 
     return { updated_count: uniqueProductIds.length };
   }
+}
+
+/** What a tagged piece itself says; nobody below a manager can bill it differently. */
+interface PieceFacts {
+  id: string;
+  item_name?: string;
+  purity?: string | null;
+  gross_weight_gm?: number;
+  net_gold_weight_gm?: number;
+  actual_gross_weight_gm?: number | null;
+  actual_net_weight_gm?: number | null;
+}
+
+/** Adds up the making components of a product. A component with all values 0 still means "no making charge". */
+function addMaking(total: MakingCharge | null, comp: ProductComponentLike): MakingCharge {
+  return {
+    percent: (total?.percent ?? 0) + (comp.percentage_charge || 0),
+    per_gram: (total?.per_gram ?? 0) + (comp.per_gram_charge || 0),
+    fixed: (total?.fixed ?? 0) + (comp.fixed_charge || 0),
+  };
 }

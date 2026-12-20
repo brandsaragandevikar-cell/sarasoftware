@@ -276,6 +276,12 @@ model User {
   invoicesPrepared        JewelleryInvoice[]              @relation("InvoicePreparedBy")
   invoicesDiscountApplied JewelleryInvoice[]              @relation("InvoiceDiscountAppliedBy")
   invoicesCancelled       JewelleryInvoice[]              @relation("InvoiceCancelledBy")
+  rateVersionsRequested RateVersion[] @relation("RateVersionRequestedBy")
+  rateVersionsDecided   RateVersion[] @relation("RateVersionDecidedBy")
+  pricingRulesRequested PricingRule[] @relation("PricingRuleRequestedBy")
+  pricingRulesDecided   PricingRule[] @relation("PricingRuleDecidedBy")
+  pricingRulesStopRequested PricingRule[] @relation("PricingRuleStopRequestedBy")
+
 }
 
 model Category {
@@ -300,6 +306,8 @@ model Category {
   attribute_schema Json?
   parent      Category?  @relation("CategoryTree", fields: [parent_id], references: [id], onDelete: SetNull)
   children    Category[] @relation("CategoryTree")
+
+  pricingRules PricingRule[]
 
   @@index([parent_id])
 }
@@ -352,6 +360,9 @@ model Product {
   jewelleryPieces     JewelleryPiece[]
   recommendations     ProductRecommendation[] @relation("ProductRecommendationsFrom")
   recommendedBy       ProductRecommendation[] @relation("ProductRecommendationsTo")
+  pricingRules PricingRule[]
+  priceHistory ProductPriceHistory[]
+
 }
 
 model ProductRecommendation {
@@ -380,6 +391,8 @@ model ProductComponent {
   rate_source       String? // GOLD_22K, DIAMOND
   fixed_charge      Float?        @default(0)
   percentage_charge Float?        @default(0)
+  /// Making charge in Rs per gram of net weight (MAKING components only)
+  per_gram_charge   Float?
   metadata          Json?
   created_at        DateTime      @default(now())
   updated_at        DateTime      @updatedAt
@@ -400,8 +413,115 @@ model MetalRate {
   created_by     String
   created_at     DateTime  @default(now())
 
-  creator User           @relation("RatesCreatedBy", fields: [created_by], references: [id])
-  history PriceHistory[]
+  creator  User           @relation("RatesCreatedBy", fields: [created_by], references: [id])
+  history  PriceHistory[]
+  versions RateVersion[]
+}
+
+/// A requested new Live Rate: waiting for approval, waiting for its start time, or already applied.
+/// MetalRate always holds the rate in force now. Rates saved together share batch_id and are decided together.
+model RateVersion {
+  id              String         @id @default(uuid())
+  batch_id        String
+  rate_id         String
+  old_rate        Decimal        @db.Decimal(14, 2)
+  new_rate        Decimal        @db.Decimal(14, 2)
+  effective_from  DateTime
+  status          ApprovalStatus @default(PENDING)
+  needs_approval  Boolean        @default(false)
+  reason          String?
+  requested_by_id String
+  decided_by_id   String?
+  decided_at      DateTime?
+  decision_note   String?
+  applied_at      DateTime?
+  created_at      DateTime       @default(now())
+
+  rate         MetalRate @relation(fields: [rate_id], references: [id])
+  requested_by User      @relation("RateVersionRequestedBy", fields: [requested_by_id], references: [id])
+  decided_by   User?     @relation("RateVersionDecidedBy", fields: [decided_by_id], references: [id])
+
+  @@index([status, effective_from])
+  @@index([batch_id])
+  @@index([rate_id, created_at])
+}
+
+enum ApprovalStatus {
+  PENDING
+  APPROVED
+  APPLIED
+  REJECTED
+}
+
+enum PricingRuleType {
+  MAKING
+  DISCOUNT
+  GST
+}
+
+enum PricingRuleMethod {
+  PERCENT
+  PER_GRAM
+  FIXED
+}
+
+enum DiscountBase {
+  MAKING
+  TOTAL
+}
+
+/// Making charge, discount and GST rules. Empty scope fields mean "all".
+/// Rules are never edited: a change is a new rule that takes over from the old one when it is approved.
+model PricingRule {
+  id              String            @id @default(uuid())
+  type            PricingRuleType
+  method          PricingRuleMethod
+  value           Decimal           @db.Decimal(14, 4)
+  discount_on     DiscountBase?
+  product_id      String?
+  category_id     String?
+  material        String?
+  purity          String?
+  branch_id       String?
+  starts_at       DateTime          @default(now())
+  ends_at         DateTime?
+  status          ApprovalStatus    @default(PENDING)
+  reason          String?
+  requested_by_id String
+  decided_by_id   String?
+  decided_at      DateTime?
+  decision_note   String?
+  /// Set while someone's request to stop this rule waits for approval
+  stop_requested_by_id String?
+  stop_reason     String?
+  created_at      DateTime          @default(now())
+  updated_at      DateTime          @updatedAt
+
+  product        Product?  @relation(fields: [product_id], references: [id], onDelete: Cascade)
+  category       Category? @relation(fields: [category_id], references: [id], onDelete: Cascade)
+  branch         Branch?   @relation(fields: [branch_id], references: [id], onDelete: Cascade)
+  requested_by   User      @relation("PricingRuleRequestedBy", fields: [requested_by_id], references: [id])
+  decided_by     User?     @relation("PricingRuleDecidedBy", fields: [decided_by_id], references: [id])
+  stop_requested_by User?  @relation("PricingRuleStopRequestedBy", fields: [stop_requested_by_id], references: [id])
+
+  @@index([status, type])
+  @@index([product_id])
+  @@index([category_id])
+  @@index([branch_id])
+}
+
+/// One row each time the calculated price of a product on sale changes. price null = price on request.
+model ProductPriceHistory {
+  id         BigInt   @id @default(autoincrement())
+  product_id String
+  price      Decimal? @db.Decimal(14, 2)
+  breakup    Json?
+  metal_rate Decimal? @db.Decimal(14, 2)
+  created_at DateTime @default(now())
+
+  product Product @relation(fields: [product_id], references: [id], onDelete: Cascade)
+
+  @@index([product_id, created_at(sort: Desc)])
 }
 
 model PriceHistory {
@@ -477,6 +597,8 @@ model Branch {
   stockLedgerFrom         StockLedgerEntry[]              @relation("StockLedgerFromBranch")
   stockLedgerTo           StockLedgerEntry[]              @relation("StockLedgerToBranch")
   invoiceReversals        InvoiceReversal[]
+  pricingRules PricingRule[]
+
 }
 
 model ProductBranch {
@@ -865,6 +987,8 @@ model JewelleryInvoiceItem {
   gst_rate                   Float            @default(3)
   gst_amount                 Float            @default(0)
   line_total                 Float
+  /// How the price was worked out: weights, rate, rules used, typed changes. Locked by a database trigger once the bill is finished.
+  pricing_snapshot           Json?
   created_at                 DateTime         @default(now())
 
   @@index([invoice_id])

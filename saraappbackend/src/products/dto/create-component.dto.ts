@@ -45,6 +45,12 @@ export class CreateProductComponentDto {
   @Min(0)
   percentage_charge?: number;
 
+  @ApiPropertyOptional({ example: 850, description: 'Making charge in Rs per gram' })
+  @IsOptional()
+  @IsNumber()
+  @Min(0)
+  per_gram_charge?: number;
+
   @ApiPropertyOptional({ example: {} })
   @IsOptional()
   metadata?: Record<string, unknown>;

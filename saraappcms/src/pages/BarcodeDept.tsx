@@ -61,20 +61,6 @@ interface PieceRow {
   } | null;
 }
 
-interface PricingRateOption {
-  material: string;
-  purity: string;
-  ratePerBaseUnit: number;
-}
-
-interface PricingConfigSummary {
-  rates: PricingRateOption[];
-  billingConfig: {
-    default_gst_rate: number;
-    default_making_charge_pct: number;
-  };
-}
-
 interface PurchaseInwardSummary {
   id: string;
   voucherNumber: string;
@@ -122,17 +108,14 @@ export default function BarcodeDept() {
   const [outwards, setOutwards] = useState<OutwardRow[]>([]);
 
   const [tagTarget, setTagTarget] = useState<PieceRow | null>(null);
-  const [pricingConfig, setPricingConfig] = useState<PricingConfigSummary>({
-    rates: [],
-    billingConfig: { default_gst_rate: 3, default_making_charge_pct: 12 },
-  });
   const [tagForm, setTagForm] = useState({
     actual_gross_weight_gm: 0,
     actual_net_weight_gm: 0,
     actual_stone_weight_gm: 0,
     actual_diamond_weight_ct: 0,
-    making_charge_pct: 12,
-    making_charge_fixed: 0,
+    /** Empty: the pricing rules decide */
+    making_charge_pct: null as number | null,
+    making_charge_fixed: null as number | null,
     stone_charge: 0,
     huid: '',
     mismatch_reason: '',
@@ -145,7 +128,7 @@ export default function BarcodeDept() {
   const loadAll = useCallback(async () => {
     setLoading(true);
     try {
-      const [pRes, bpRes, ctrRes, outRes, pricingRes] = await Promise.all([
+      const [pRes, bpRes, ctrRes, outRes] = await Promise.all([
         apiRequest<{ data: PurchaseInwardSummary[] }>('/purchase-inwards?status=POSTED', token).catch(() => ({
           data: [],
         })),
@@ -154,18 +137,12 @@ export default function BarcodeDept() {
           data: [],
         })),
         apiRequest<{ data: OutwardRow[] }>('/barcode-dept/outwards', token).catch(() => ({ data: [] })),
-        apiRequest<{ data?: PricingConfigSummary } & PricingConfigSummary>('/pricing/config', token).catch(() => null),
       ]);
 
       const purchaseList = (pRes.data || []).filter((p) => p.remainingInPurchaseCount > 0);
       setPurchases(purchaseList);
       if (purchaseList.length > 0 && !selectedPurchaseId) {
         setSelectedPurchaseId(purchaseList[0].id);
-      }
-
-      const resolvedPricing = pricingRes?.data ?? pricingRes;
-      if (resolvedPricing?.rates) {
-        setPricingConfig(resolvedPricing);
       }
 
       setBarcodePieces(bpRes.data || []);
@@ -235,36 +212,67 @@ export default function BarcodeDept() {
     [barcodePieces],
   );
 
-  const modalEstimatedPrice = useMemo(() => {
-    if (!tagTarget) return null;
-    const mat = (tagTarget.material || 'GOLD').toUpperCase();
-    const pur = (tagTarget.purity || '22K').toUpperCase();
-    const matchedRate =
-      pricingConfig.rates.find((r) => r.material === mat && r.purity === pur)?.ratePerBaseUnit ??
-      (mat === 'GOLD' && pur === '22K' ? 7100 : 0);
-    const diamondRate =
-      pricingConfig.rates.find((r) => r.material === 'DIAMOND')?.ratePerBaseUnit ?? 0;
+  // Priced by the server with the same formula and rules as the bill
+  const [modalEstimatedPrice, setModalEstimatedPrice] = useState<{
+    matchedRate: number;
+    metalValue: number;
+    makingCharge: number;
+    stoneAndDiamond: number;
+    gstRate: number;
+    total: number;
+    message: string;
+  } | null>(null);
 
-    const metalValue = Math.round(tagForm.actual_net_weight_gm * matchedRate);
-    const makingCharge = Math.round(
-      (metalValue * tagForm.making_charge_pct) / 100 + tagForm.making_charge_fixed,
-    );
-    const diamondValue =
-      mat !== 'DIAMOND' ? Math.round(tagForm.actual_diamond_weight_ct * diamondRate) : 0;
-    const stoneAndDiamond = Math.round(tagForm.stone_charge + diamondValue);
-    const subtotal = metalValue + makingCharge + stoneAndDiamond;
-    const gstRate = pricingConfig.billingConfig.default_gst_rate ?? 3;
-    const gst = Math.round((subtotal * gstRate) / 100);
-    return {
-      matchedRate,
-      metalValue,
-      makingCharge,
-      stoneAndDiamond,
-      gstRate,
-      gst,
-      total: subtotal + gst,
+  useEffect(() => {
+    if (!tagTarget) return;
+    let cancelled = false;
+    const timer = setTimeout(async () => {
+      const metal = { material: tagTarget.material || 'GOLD', purity: tagTarget.purity || '22K' };
+      const hasMaking = tagForm.making_charge_pct !== null || tagForm.making_charge_fixed !== null;
+      try {
+        const res = await apiRequest<any>('/pricing/product-preview', token, {
+          method: 'POST',
+          body: JSON.stringify({
+            category_id: tagTarget.product?.category?.id,
+            components: [
+              { component_type: 'METAL', ...metal, weight: tagForm.actual_net_weight_gm, weight_unit: 'GM' },
+              ...(tagForm.actual_diamond_weight_ct > 0
+                ? [{ component_type: 'DIAMOND', weight: tagForm.actual_diamond_weight_ct, weight_unit: 'CT' }]
+                : []),
+              { component_type: 'STONE', fixed_charge: tagForm.stone_charge },
+              ...(hasMaking
+                ? [
+                    {
+                      component_type: 'MAKING',
+                      percentage_charge: tagForm.making_charge_pct ?? 0,
+                      fixed_charge: tagForm.making_charge_fixed ?? 0,
+                    },
+                  ]
+                : []),
+            ],
+          }),
+        });
+        const data = res.data ?? res;
+        const b = data.price_breakup;
+        if (cancelled) return;
+        setModalEstimatedPrice({
+          matchedRate: data.metal_rate ?? 0,
+          metalValue: b.gold,
+          makingCharge: b.making,
+          stoneAndDiamond: b.stone + b.diamond,
+          gstRate: data.gst_rate,
+          total: data.price,
+          message: data.rate_missing ?? '',
+        });
+      } catch {
+        if (!cancelled) setModalEstimatedPrice(null);
+      }
+    }, 250);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
     };
-  }, [tagTarget, tagForm, pricingConfig]);
+  }, [tagTarget, tagForm, token]);
 
   const handlePostBarcodeInward = async () => {
     if (!selectedPurchaseId || selectedInwardPieceIds.length === 0) {
@@ -309,8 +317,8 @@ export default function BarcodeDept() {
           actual_net_weight_gm: tagForm.actual_net_weight_gm,
           actual_stone_weight_gm: tagForm.actual_stone_weight_gm,
           actual_diamond_weight_ct: tagForm.actual_diamond_weight_ct,
-          making_charge_pct: tagForm.making_charge_pct,
-          making_charge_fixed: tagForm.making_charge_fixed,
+          making_charge_pct: tagForm.making_charge_pct ?? undefined,
+          making_charge_fixed: tagForm.making_charge_fixed ?? undefined,
           stone_charge: tagForm.stone_charge,
           huid: tagForm.huid || undefined,
           mismatch_reason: tagForm.mismatch_reason || undefined,
@@ -589,9 +597,8 @@ export default function BarcodeDept() {
                             actual_net_weight_gm: p.actualNetWeightGm ?? p.netGoldWeightGm,
                             actual_stone_weight_gm: p.actualStoneWeightGm ?? p.stoneWeightGm,
                             actual_diamond_weight_ct: p.diamondWeightCt ?? 0,
-                            making_charge_pct:
-                              p.makingChargePct ?? pricingConfig.billingConfig.default_making_charge_pct ?? 12,
-                            making_charge_fixed: p.makingChargeFixed ?? 0,
+                            making_charge_pct: p.makingChargePct ?? null,
+                            making_charge_fixed: p.makingChargeFixed ?? null,
                             stone_charge: p.stoneCharge ?? 0,
                             huid: '',
                             mismatch_reason: '',
@@ -836,10 +843,12 @@ export default function BarcodeDept() {
                   type="number"
                   step="0.1"
                   min="0"
-                  value={tagForm.making_charge_pct}
-                  onChange={(e) =>
-                    setTagForm({ ...tagForm, making_charge_pct: parseFloat(e.target.value) || 0 })
-                  }
+                  value={tagForm.making_charge_pct ?? ''}
+                  placeholder="Empty = pricing rule"
+                  onChange={(e) => {
+                    const typed = parseFloat(e.target.value);
+                    setTagForm({ ...tagForm, making_charge_pct: Number.isNaN(typed) ? null : typed });
+                  }}
                   className="w-full bg-canvas border border-fg/10 rounded-lg px-3 py-2 text-sm text-heading"
                 />
               </div>
@@ -864,10 +873,8 @@ export default function BarcodeDept() {
                   <span>Live Pricing Engine Preview</span>
                   <span>Rate ₹{modalEstimatedPrice.matchedRate.toLocaleString('en-IN')}/g</span>
                 </div>
-                {modalEstimatedPrice.matchedRate === 0 && (
-                  <p role="alert" className="text-sm text-warning-300">
-                    {tagTarget?.material} {tagTarget?.purity} price is not set. Please set the price first in CMS &gt; Live Rates.
-                  </p>
+                {modalEstimatedPrice.message && (
+                  <p role="alert" className="text-sm text-warning-300">{modalEstimatedPrice.message}</p>
                 )}
                 <div className="grid grid-cols-4 gap-2">
                   <div>

@@ -12,6 +12,7 @@ import type {
   SearchResult,
 } from '@/types';
 import type { ListingQuery } from '@/lib/catalog/listing-query';
+import { site } from '@/config/site';
 import { mergeCategoryFacet } from '@/lib/catalog/facets';
 import { absoluteMediaUrl, apiGet, apiGetWithStatus, asList, unwrapData } from './client';
 import { canonicalCategory, findMergedCategory, mergeCategories } from '@/lib/catalog/merged-categories';
@@ -275,7 +276,7 @@ export async function searchProducts(query: ListingQuery, scope: { categoryIds?:
     page: num(raw.page) ?? query.page,
     totalPages: num(raw.totalPages) ?? 1,
     facets: mergeCategoryFacet(Array.isArray(raw.facets) ? (raw.facets as Facet[]) : []),
-    price: min !== undefined && max !== undefined ? { min, max } : null,
+    price: site.showPriceFilter && min !== undefined && max !== undefined ? { min, max } : null,
   };
 }
 

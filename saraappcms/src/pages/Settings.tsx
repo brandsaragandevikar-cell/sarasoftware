@@ -135,6 +135,9 @@ export default function Settings() {
         body: JSON.stringify({
           branch_id: selectedBranchId || null,
           ...form,
+          // Changed only through Pricing Rules
+          default_gst_rate: undefined,
+          default_making_charge_pct: undefined,
         }),
       });
       alert('Billing configuration saved');
@@ -260,9 +263,8 @@ export default function Settings() {
             <input
               type="number"
               step="0.1"
-              disabled={!perms.canEditBillingConfig}
+              disabled
               value={form.default_gst_rate}
-              onChange={(e) => setForm({ ...form, default_gst_rate: parseFloat(e.target.value) || 0 })}
               className="w-full bg-canvas border border-fg/10 rounded-lg px-3 py-2 text-heading text-sm"
             />
           </div>
@@ -271,11 +273,8 @@ export default function Settings() {
             <input
               type="number"
               step="0.5"
-              disabled={!perms.canEditBillingConfig}
+              disabled
               value={form.default_making_charge_pct}
-              onChange={(e) =>
-                setForm({ ...form, default_making_charge_pct: parseFloat(e.target.value) || 0 })
-              }
               className="w-full bg-canvas border border-fg/10 rounded-lg px-3 py-2 text-heading text-sm"
             />
           </div>
@@ -324,6 +323,11 @@ export default function Settings() {
           </div>
         </div>
 
+        <p className="text-[13px] text-ink-400">
+          GST and making charge are changed in Pricing Rules, where a second person approves them. The values here are used
+          when no rule applies. Only a manager and above can change a price on a bill, with a reason.
+        </p>
+
         <div className="flex flex-wrap gap-6 text-sm text-ink-200 pt-2">
           <label className="flex items-center gap-2">
             <input
@@ -344,16 +348,6 @@ export default function Settings() {
               className="accent-gold-500"
             />
             <span>Require Supervisor Approval for Reversals</span>
-          </label>
-          <label className="flex items-center gap-2">
-            <input
-              type="checkbox"
-              disabled={!perms.canEditBillingConfig}
-              checked={form.allow_manual_rate_override}
-              onChange={(e) => setForm({ ...form, allow_manual_rate_override: e.target.checked })}
-              className="accent-gold-500"
-            />
-            <span>Allow Manual Metal Rate Override in Billing</span>
           </label>
         </div>
 

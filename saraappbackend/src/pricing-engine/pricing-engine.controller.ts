@@ -79,12 +79,13 @@ export class PricingEngineController {
       branchId: dto.branch_id,
       overallDiscountPercent: dto.discount_percent,
       actorRole: req.user?.role,
+      pendingInvoiceId: dto.pending_invoice_id,
     });
   }
 
   @Post('product-preview')
   @HttpCode(HttpStatus.OK)
-  @Roles(Role.SUPER_ADMIN, Role.ADMIN, Role.PRODUCT_MANAGER, Role.PRICE_MANAGER, Role.MANAGER)
+  @Roles(Role.SUPER_ADMIN, Role.ADMIN, Role.PRODUCT_MANAGER, Role.PRICE_MANAGER, Role.MANAGER, Role.SUPERVISOR, Role.BARCODE_OPERATOR)
   @ApiOperation({ summary: 'Preview catalog product component pricing before saving' })
   async previewProductComponents(@Body() dto: PreviewProductPricingDto) {
     return this.pricingEngine.previewProductComponents(dto);

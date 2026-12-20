@@ -48,9 +48,12 @@ function price(value: string | string[] | undefined): number | undefined {
   return Number.isFinite(n) && n >= 0 && n <= 1_000_000_000 ? Math.round(n) : undefined;
 }
 
-/** Reads the address. Unknown or malformed values are ignored, so an old or mistyped link still shows products. */
-export function parseListingQuery(raw: Raw): ListingQuery {
-  let [minPrice, maxPrice] = [price(raw.minPrice), price(raw.maxPrice)];
+/**
+ * Reads the address. Unknown or malformed values are ignored, so an old or mistyped link still shows products.
+ * With `prices` false, price limits and price sorting are ignored too: they would reveal prices the site does not publish.
+ */
+export function parseListingQuery(raw: Raw, prices = true): ListingQuery {
+  let [minPrice, maxPrice] = prices ? [price(raw.minPrice), price(raw.maxPrice)] : [];
   if (minPrice !== undefined && maxPrice !== undefined && minPrice > maxPrice) [minPrice, maxPrice] = [maxPrice, minPrice];
   const sort = all(raw.sort)[0];
   return {
@@ -63,7 +66,7 @@ export function parseListingQuery(raw: Raw): ListingQuery {
     attributes: unique(all(raw.attributes).filter((a) => ATTRIBUTE.test(a))),
     minPrice,
     maxPrice,
-    sort: SORTS.find((s) => s.value === sort)?.value,
+    sort: SORTS.find((s) => s.value === sort && (prices || !s.value.startsWith('price')))?.value,
     page: Math.max(1, Math.min(500, parseInt(all(raw.page)[0] ?? '1', 10) || 1)),
   };
 }

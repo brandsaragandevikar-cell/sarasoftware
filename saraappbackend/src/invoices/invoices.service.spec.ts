@@ -21,7 +21,7 @@ describe('InvoicesService', () => {
       employeeBranch: { findMany: vi.fn() },
       branch: { findUnique: vi.fn() },
       customer: { findFirst: vi.fn(), findUnique: vi.fn(), create: vi.fn() },
-      metalRate: { findFirst: vi.fn() },
+      metalRate: { findFirst: vi.fn().mockResolvedValue({ rate: 7100, unit: 'GM' }) },
       jewelleryInvoice: {
         count: vi.fn().mockResolvedValue(0),
         findMany: vi.fn(),

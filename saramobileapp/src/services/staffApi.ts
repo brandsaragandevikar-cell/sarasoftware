@@ -141,8 +141,10 @@ export interface CreateInvoiceItemInput {
   quantity?: number;
   gross_weight_gm?: number;
   net_weight_gm: number;
-  rate_per_gm: number;
+  /** Only when a manager changes it; empty = today's rate */
+  rate_per_gm?: number;
   making_charge_percent?: number;
+  override_reason?: string;
   discount_amount?: number;
 }
 
@@ -303,50 +305,9 @@ export const staffApi = {
   },
 
   createQuotation: async (dto: QuotationRequest): Promise<QuotationResult> => {
-    try {
-      const res = await api.post('/staff/quotations', dto);
-      return res.data?.data?.data ?? res.data?.data ?? res.data;
-    } catch {
-      const ratePerGram = dto.rate_per_gram ?? 7100;
-      const makingValue = dto.making_charge_value ?? 12;
-      const makingType = dto.making_charge_type ?? 'PERCENT';
-      const goldVal = Math.round(dto.weight_gm * ratePerGram);
-      const making =
-        makingType === 'PERCENT'
-          ? Math.round((goldVal * makingValue) / 100)
-          : Math.round(makingValue);
-      const stone = dto.diamond_or_stone_val || 0;
-      const disc = dto.discount_amount || 0;
-      const sub = Math.max(0, goldVal + making + stone - disc);
-      const gst = Math.round((sub * 3) / 100);
-      return {
-        quotationId: `QTE-${Date.now().toString().slice(-6)}`,
-        createdAt: new Date().toISOString(),
-        staffName: 'Floor Sales Executive',
-        customerName: dto.customer_name,
-        customerPhone: dto.customer_phone,
-        product: {
-          name: dto.product_name,
-          material: dto.material,
-          purity: dto.purity,
-          weightGm: dto.weight_gm,
-          ratePerGram,
-        },
-        breakup: {
-          goldValue: goldVal,
-          makingCharge: making,
-          makingChargeRate: makingValue,
-          makingChargeType: makingType,
-          stoneValue: stone,
-          discount: disc,
-          taxableSubtotal: sub,
-          gstRate: '3%',
-          gstAmount: gst,
-          finalPayableTotal: sub + gst,
-        },
-        validTill: new Date(Date.now() + 86400000).toISOString(),
-      };
-    }
+    // No offline estimate: a quotation must use today's rate
+    const res = await api.post('/staff/quotations', dto);
+    return res.data?.data?.data ?? res.data?.data ?? res.data;
   },
 
   recordReceipt: async (dto: ReceiptRequest): Promise<ReceiptResult> => {

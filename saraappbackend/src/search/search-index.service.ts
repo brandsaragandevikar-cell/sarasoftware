@@ -1,6 +1,7 @@
 import { Injectable, Logger, OnApplicationBootstrap, OnApplicationShutdown, Optional } from '@nestjs/common';
 import { Prisma, Status } from '@prisma/client';
 import { PricingEngineService } from '../pricing-engine/pricing-engine.service';
+import { ProductPriceHistoryService } from '../pricing-engine/product-price-history.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { WebsiteRevalidator } from '../website/website-revalidator.service';
 import { MeilisearchEngine } from './meilisearch.engine';
@@ -60,6 +61,7 @@ export class SearchIndexService implements OnApplicationBootstrap, OnApplication
     private readonly prisma: PrismaService,
     private readonly pricing: PricingEngineService,
     @Optional() private readonly website?: WebsiteRevalidator,
+    @Optional() private readonly productPrices?: ProductPriceHistoryService,
   ) {}
 
   private createEngine(): MeilisearchEngine | null {
@@ -129,6 +131,12 @@ export class SearchIndexService implements OnApplicationBootstrap, OnApplication
     if (entries.length === 0) return 0;
     const ids = entries.map((e) => e.id);
     this.cache = null;
+    // Saves price history for changes made outside the rates and rules screens (products, imports, billing settings)
+    const changed = entries.map((e) => e.product_id);
+    const all = changed.includes(null);
+    await this.productPrices
+      ?.record(all ? undefined : [...new Set(changed as string[])])
+      .catch((err: unknown) => this.logger.warn(`Price history was not saved: ${err instanceof Error ? err.message : String(err)}`));
 
     if (this.engine) {
       try {

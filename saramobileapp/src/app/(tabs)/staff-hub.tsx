@@ -42,11 +42,18 @@ import { purityLabel } from '../../utils/purityLabel';
 
 const makeIdempotencyKey = (prefix: string): string => `${prefix}-${Date.now()}`;
 
+/** A typed number, or undefined when the field is empty. */
+const typedNumber = (value: string): number | undefined => {
+  const n = parseFloat(value);
+  return Number.isFinite(n) && n >= 0 ? n : undefined;
+};
+
 export default function StaffHubScreen() {
   const router = useRouter();
   const { user, logout, refreshStaffProfile } = useAuthStore();
   const role = user?.role || 'SALES_EXECUTIVE';
   const isSalesExec = role === 'SALES_EXECUTIVE';
+  const canChangePrice = ['SUPER_ADMIN', 'ADMIN', 'SUPERVISOR', 'MANAGER'].includes(role);
   const hasSpecialDayBilling =
     isSalesExec && Boolean(user?.specialPermissions?.includes('SPECIAL_DAY_BILLING'));
 
@@ -101,8 +108,10 @@ export default function StaffHubScreen() {
   const [billItemName, setBillItemName] = useState('22K Gold Jewellery');
   const [billPurity, setBillPurity] = useState('22K');
   const [billWeightGm, setBillWeightGm] = useState('10');
-  const [billRatePerGm, setBillRatePerGm] = useState('7100');
-  const [billMakingPct, setBillMakingPct] = useState('12');
+  const [billRatePerGm, setBillRatePerGm] = useState('');
+  // Empty = the server uses today's rate and the pricing rules
+  const [billMakingPct, setBillMakingPct] = useState('');
+  const [billChangeReason, setBillChangeReason] = useState('');
   const [billPayMode, setBillPayMode] = useState<'UPI' | 'CASH' | 'CARD' | 'BANK_TRANSFER'>('UPI');
   const [billSplitEnabled, setBillSplitEnabled] = useState(false);
   const [billCashAmount, setBillCashAmount] = useState('');
@@ -115,8 +124,8 @@ export default function StaffHubScreen() {
   const [custPhone, setCustPhone] = useState('+91 98980 45120');
   const [productName, setProductName] = useState('Royal Antique 22K Gold Necklace');
   const [weightGm, setWeightGm] = useState('14.85');
-  const [goldRate, setGoldRate] = useState('7100');
-  const [makingPct, setMakingPct] = useState('12');
+  const [goldRate, setGoldRate] = useState('');
+  const [makingPct, setMakingPct] = useState('');
   const [discount, setDiscount] = useState('500');
   const [quotationModal, setQuotationModal] = useState<QuotationResult | null>(null);
   const [quoteLoading, setQuoteLoading] = useState(false);
@@ -255,23 +264,7 @@ export default function StaffHubScreen() {
       .getPricingConfig(salesBranchId || undefined)
       .then((cfg) => {
         if (!active || !cfg) return;
-        const rates = Array.isArray(cfg.rates) ? cfg.rates : [];
-        const gold22k = rates.find(
-          (r: any) =>
-            String(r.material).toUpperCase() === 'GOLD' &&
-            String(r.purity).toUpperCase() === '22K',
-        );
-        if (gold22k?.ratePerBaseUnit) {
-          const live22k = String(gold22k.ratePerBaseUnit);
-          setBillRatePerGm(live22k);
-          setGoldRate(live22k);
-        }
         if (cfg.billingConfig) {
-          if (cfg.billingConfig.default_making_charge_pct !== undefined) {
-            const defaultMaking = String(cfg.billingConfig.default_making_charge_pct);
-            setBillMakingPct(defaultMaking);
-            setMakingPct(defaultMaking);
-          }
           if (cfg.billingConfig.cashier_max_discount_pct !== undefined) {
             setCashierMaxDiscountPct(cfg.billingConfig.cashier_max_discount_pct);
           }
@@ -460,8 +453,6 @@ export default function StaffHubScreen() {
         Alert.alert('Invalid Number', INDIAN_MOBILE_ERROR);
         return;
       }
-      const rate = parseFloat(billRatePerGm) || 7100;
-      const makingPct = parseFloat(billMakingPct) || 12;
 
       setBillCreating(true);
       try {
@@ -480,8 +471,6 @@ export default function StaffHubScreen() {
             quantity: 1,
             gross_weight_gm: oi.piece.gross_weight_gm,
             net_weight_gm: oi.piece.actual_net_weight_gm ?? oi.piece.net_gold_weight_gm,
-            rate_per_gm: rate,
-            making_charge_percent: makingPct,
           })),
         });
         Alert.alert(
@@ -509,9 +498,8 @@ export default function StaffHubScreen() {
       return;
     }
     const wt = parseFloat(billWeightGm) || 0;
-    const rate = parseFloat(billRatePerGm) || 0;
-    if (wt <= 0 || rate <= 0) {
-      Alert.alert('Validation Error', 'Enter valid net weight and per-gram rate.');
+    if (wt <= 0) {
+      Alert.alert('Validation Error', 'Enter a valid net weight.');
       return;
     }
 
@@ -546,8 +534,9 @@ export default function StaffHubScreen() {
             purity: billPurity.trim() || '22K',
             quantity: 1,
             net_weight_gm: wt,
-            rate_per_gm: rate,
-            making_charge_percent: parseFloat(billMakingPct) || 0,
+            rate_per_gm: typedNumber(billRatePerGm),
+            making_charge_percent: typedNumber(billMakingPct),
+            override_reason: billChangeReason.trim() || undefined,
           },
         ],
       });
@@ -842,9 +831,8 @@ export default function StaffHubScreen() {
 
   const handleGenerateQuote = async () => {
     const wt = parseFloat(weightGm);
-    const rate = parseFloat(goldRate);
-    if (!wt || !rate) {
-      Alert.alert('Validation Error', 'Please enter valid weight and gold rate');
+    if (!wt) {
+      Alert.alert('Validation Error', 'Please enter a valid weight');
       return;
     }
     if (!isValidIndianMobile(custPhone)) {
@@ -852,7 +840,8 @@ export default function StaffHubScreen() {
       return;
     }
     setQuoteLoading(true);
-    const result = await staffApi.createQuotation({
+    try {
+      const result = await staffApi.createQuotation({
       branch_id: salesBranchId || undefined,
       customer_name: custName,
       customer_phone: normalizeIndianPhone(custPhone),
@@ -860,13 +849,17 @@ export default function StaffHubScreen() {
       material: 'GOLD',
       purity: '22K',
       weight_gm: wt,
-      rate_per_gram: rate,
+      rate_per_gram: typedNumber(goldRate),
       making_charge_type: 'PERCENT',
-      making_charge_value: parseFloat(makingPct) || 12,
+      making_charge_value: typedNumber(makingPct),
       discount_amount: parseFloat(discount) || 0,
-    });
-    setQuoteLoading(false);
-    setQuotationModal(result);
+      });
+      setQuotationModal(result);
+    } catch (err: any) {
+      Alert.alert('Quotation Error', err?.response?.data?.message || 'The quotation could not be made. Please check the connection.');
+    } finally {
+      setQuoteLoading(false);
+    }
   };
 
   const handleLogout = () => {
@@ -1436,26 +1429,37 @@ export default function StaffHubScreen() {
                       </>
                     )}
 
-                    <View style={styles.inputRow}>
-                      <View style={{ flex: 1, marginRight: 8 }}>
-                        <Text style={styles.fieldLabel}>Rate (₹/gm)</Text>
-                        <TextInput
-                          style={styles.textInput}
-                          value={billRatePerGm}
-                          onChangeText={setBillRatePerGm}
-                          keyboardType="numeric"
-                        />
-                      </View>
-                      <View style={{ flex: 1 }}>
-                        <Text style={styles.fieldLabel}>Making %</Text>
-                        <TextInput
-                          style={styles.textInput}
-                          value={billMakingPct}
-                          onChangeText={setBillMakingPct}
-                          keyboardType="numeric"
-                        />
-                      </View>
-                    </View>
+                    {/* Only a manager may change a price; everyone else bills at today's rate and rules */}
+                    {canChangePrice && (
+                      <>
+                        <View style={styles.inputRow}>
+                          <View style={{ flex: 1, marginRight: 8 }}>
+                            <Text style={styles.fieldLabel}>Rate ₹/gm (empty = today)</Text>
+                            <TextInput
+                              style={styles.textInput}
+                              value={billRatePerGm}
+                              onChangeText={setBillRatePerGm}
+                              keyboardType="numeric"
+                            />
+                          </View>
+                          <View style={{ flex: 1 }}>
+                            <Text style={styles.fieldLabel}>Making % (empty = rule)</Text>
+                            <TextInput
+                              style={styles.textInput}
+                              value={billMakingPct}
+                              onChangeText={setBillMakingPct}
+                              keyboardType="numeric"
+                            />
+                          </View>
+                        </View>
+                        {(billRatePerGm.trim() !== '' || billMakingPct.trim() !== '') && (
+                          <>
+                            <Text style={styles.fieldLabel}>Reason for the changed price *</Text>
+                            <TextInput style={styles.textInput} value={billChangeReason} onChangeText={setBillChangeReason} maxLength={300} />
+                          </>
+                        )}
+                      </>
+                    )}
 
                     {!isSalesExec && (
                       <>
@@ -1571,13 +1575,13 @@ export default function StaffHubScreen() {
                     <TextInput style={styles.textInput} value={weightGm} onChangeText={setWeightGm} keyboardType="numeric" />
                   </View>
                   <View style={{ flex: 1 }}>
-                    <Text style={styles.fieldLabel}>22K Rate (₹/g)</Text>
+                    <Text style={styles.fieldLabel}>22K Rate (empty = today)</Text>
                     <TextInput style={styles.textInput} value={goldRate} onChangeText={setGoldRate} keyboardType="numeric" />
                   </View>
                 </View>
                 <View style={styles.inputRow}>
                   <View style={{ flex: 1, marginRight: 8 }}>
-                    <Text style={styles.fieldLabel}>Making %</Text>
+                    <Text style={styles.fieldLabel}>Making % (empty = rule)</Text>
                     <TextInput style={styles.textInput} value={makingPct} onChangeText={setMakingPct} keyboardType="numeric" />
                   </View>
                   <View style={{ flex: 1 }}>

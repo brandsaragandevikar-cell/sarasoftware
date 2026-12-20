@@ -766,7 +766,7 @@ export class SchemesService {
       where: { material: 'GOLD', purity: '22K', is_active: true },
       orderBy: { effective_from: 'desc' },
     });
-    const currentGoldRatePer10Gm = latest22kRate ? goldRatePer10Gm(latest22kRate.rate, latest22kRate.unit) : 71000;
+    const currentGoldRatePer10Gm = latest22kRate ? goldRatePer10Gm(latest22kRate.rate, latest22kRate.unit) : 0;
     const currentGoldRatePerGm = Number((currentGoldRatePer10Gm / 10).toFixed(2));
 
     const isCancelled = scheme.status === SchemeStatus.CANCELLED || scheme.status === SchemeStatus.CANCELLATION_REQUESTED;

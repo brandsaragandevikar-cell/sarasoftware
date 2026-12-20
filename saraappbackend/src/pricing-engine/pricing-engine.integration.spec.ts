@@ -15,7 +15,7 @@ import { AppModule } from '../app.module';
 import { PrismaService } from '../prisma/prisma.service';
 import { PricingEngineController } from './pricing-engine.controller';
 import { PublicProductsController } from '../products/public-products.controller';
-import { RatesController } from '../rates/rates.controller';
+import { PricingEngineService } from './pricing-engine.service';
 import { MastersController } from '../masters/masters.controller';
 import { StaffController } from '../staff/staff.controller';
 import { InvoicesController } from '../invoices/invoices.controller';
@@ -26,7 +26,6 @@ describe('Unified Pricing Engine Integration (AppModule)', () => {
   let moduleRef: TestingModule;
   let pricingController: PricingEngineController;
   let publicProductsController: PublicProductsController;
-  let ratesController: RatesController;
   let mastersController: MastersController;
   let staffController: StaffController;
   let invoicesController: InvoicesController;
@@ -146,6 +145,7 @@ describe('Unified Pricing Engine Integration (AppModule)', () => {
             weight: 5,
             weight_unit: 'GM',
           },
+          { component_type: 'MAKING', percentage_charge: 0, fixed_charge: 0 },
         ],
         images: [],
         category: { id: 'cat-2', name: 'Coins' },
@@ -347,7 +347,6 @@ describe('Unified Pricing Engine Integration (AppModule)', () => {
 
     pricingController = moduleRef.get(PricingEngineController);
     publicProductsController = moduleRef.get(PublicProductsController);
-    ratesController = moduleRef.get(RatesController);
     mastersController = moduleRef.get(MastersController);
     staffController = moduleRef.get(StaffController);
     invoicesController = moduleRef.get(InvoicesController);
@@ -359,7 +358,6 @@ describe('Unified Pricing Engine Integration (AppModule)', () => {
 
   it('keeps catalog, previews, quotations, and invoices unified across live rate & BillingConfig changes', async () => {
     const adminReq = { user: { userId: 'admin-1', role: Role.ADMIN, email: 'admin@sara.com', name: 'Admin' } };
-    const priceMgrReq = { user: { userId: 'pm-1', role: Role.PRICE_MANAGER, email: 'pm@sara.com', name: 'Price Mgr' } };
     const cashierReq = { user: { userId: 'cs-1', role: Role.CASHIER, email: 'cs@sara.com', name: 'Cashier' } };
     const salesExecReq = { user: { userId: 'se-1', role: Role.SALES_EXECUTIVE, email: 'se@sara.com', name: 'Sales Exec' } };
 
@@ -384,21 +382,22 @@ describe('Unified Pricing Engine Integration (AppModule)', () => {
     expect(linePreview.grossBillTotal).toBe(83059);
 
     // 3. Price Manager updates 22K gold rate to 7500 -> cache invalidates and catalog/previews update immediately
-    await ratesController.update(
-      'rate-gold-22k',
-      { rate: 7500, reason: 'Evening market revision' },
-      priceMgrReq,
-    );
+    //    (the request, approval and saving of rates are covered by pricing-db.spec.ts)
+    ratesStore[0].rate = 7500;
+    moduleRef.get(PricingEngineService).invalidateCache();
 
     const updatedBreakup = await publicProductsController.getPriceBreakup('prod-1');
     expect(updatedBreakup.price).toBe(84975); // 75000 + 7500 = 82500 + 3% GST (2475)
 
     // 4. Admin updates BillingConfig (GST 5%, ROUND_UP, allow_manual_rate_override = false)
     await mastersController.upsertBillingConfig(adminReq, {
-      default_gst_rate: 5,
       rounding_mode: RoundingMode.ROUND_UP,
       allow_manual_rate_override: false,
     });
+    // GST changes every price, so it is not changed here but in Pricing Rules, with approval
+    await expect(mastersController.upsertBillingConfig(adminReq, { default_gst_rate: 5 })).rejects.toThrow('Pricing Rules');
+    billingConfigStore[0].default_gst_rate = 5;
+    moduleRef.get(PricingEngineService).invalidateCache();
 
     // 5. Sales Exec quotation uses live 7500 (manual override 6000 blocked) & 5% GST
     const quotation = await staffController.calculateQuotation(

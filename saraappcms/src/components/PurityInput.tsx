@@ -1,4 +1,4 @@
-import { SILVER_PURITY_OPTIONS } from '../utils/liveRates';
+import { DIAMOND_QUALITIES, SILVER_PURITY_OPTIONS } from '../utils/liveRates';
 
 interface PurityInputProps {
   material?: string | null;
@@ -9,9 +9,24 @@ interface PurityInputProps {
   required?: boolean;
 }
 
-/** Purity field: silver is picked by name (Ornaments / Bar), every other material is typed. */
+/** Purity field: silver is picked by name (Ornaments / Bar), diamonds by quality, every other material is typed. */
 export function PurityInput({ material, value, onChange, className, placeholder, required }: PurityInputProps) {
-  if ((material || '').trim().toUpperCase() !== 'SILVER') {
+  const metal = (material || '').trim().toUpperCase();
+  if (metal === 'DIAMOND') {
+    const quality = (value || '').trim().toUpperCase();
+    return (
+      <select aria-label="Diamond quality" value={quality} onChange={(e) => onChange(e.target.value)} className={className}>
+        {/* Without a quality, the Standard diamond rate is used */}
+        <option value="">Standard</option>
+        {[...new Set([...DIAMOND_QUALITIES, ...(quality && quality !== 'STANDARD' ? [quality] : [])])].map((q) => (
+          <option key={q} value={q}>
+            {q}
+          </option>
+        ))}
+      </select>
+    );
+  }
+  if (metal !== 'SILVER') {
     return (
       <input
         type="text"

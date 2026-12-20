@@ -49,6 +49,8 @@ export class StaffService {
         branchId: dto.branch_id,
         actorRole,
         enforceManualOverridePolicy: true,
+        // A quotation may be for a custom order, so staff can type its making and stone charges
+        allowTypedCharges: true,
       },
     );
 

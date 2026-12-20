@@ -52,6 +52,14 @@ function slugify(text: string): string {
     .replace(/^-+|-+$/g, '');
 }
 
+/**
+ * Details saved by hand are no longer part of a Price Setup run, so undoing that run must not remove them.
+ */
+function componentMetadata(metadata: unknown): Prisma.InputJsonValue | undefined {
+  const value = metadata as { source?: string } | null | undefined;
+  return value && value.source !== 'PRICE_SETUP' ? (value as Prisma.InputJsonValue) : undefined;
+}
+
 @Injectable()
 export class ProductsService {
   constructor(
@@ -125,7 +133,8 @@ export class ProductsService {
                 rate_source: comp.rate_source,
                 fixed_charge: comp.fixed_charge ?? 0,
                 percentage_charge: comp.percentage_charge ?? 0,
-                metadata: comp.metadata as Prisma.InputJsonValue | undefined,
+                per_gram_charge: comp.per_gram_charge ?? null,
+                metadata: componentMetadata(comp.metadata),
               })),
             }
           : undefined,
@@ -453,7 +462,8 @@ export class ProductsService {
               rate_source: comp.rate_source,
               fixed_charge: comp.fixed_charge ?? 0,
               percentage_charge: comp.percentage_charge ?? 0,
-              metadata: comp.metadata as Prisma.InputJsonValue | undefined,
+              per_gram_charge: comp.per_gram_charge ?? null,
+              metadata: componentMetadata(comp.metadata),
             })),
           },
         }),
@@ -767,7 +777,6 @@ export class ProductsService {
                           {
                             component_type: ComponentType.DIAMOND,
                             material: 'DIAMOND',
-                            purity: 'VVS',
                             weight: sib.diamond_weight_ct,
                             weight_unit: 'CT',
                             rate_source: 'DIAMOND',
@@ -788,15 +797,21 @@ export class ProductsService {
                           },
                         ]
                       : []),
-                    {
-                      component_type: ComponentType.MAKING,
-                      material: sib.material,
-                      purity: sib.purity,
-                      weight: sibMetalWeight,
-                      weight_unit: 'GM',
-                      fixed_charge: makingComp?.fixed_charge ?? 0,
-                      percentage_charge: makingComp?.percentage_charge ?? 12,
-                    },
+                    // Without its own making charge, the product follows the pricing rules
+                    ...(makingComp
+                      ? [
+                          {
+                            component_type: ComponentType.MAKING,
+                            material: sib.material,
+                            purity: sib.purity,
+                            weight: sibMetalWeight,
+                            weight_unit: 'GM',
+                            fixed_charge: makingComp.fixed_charge ?? 0,
+                            percentage_charge: makingComp.percentage_charge ?? 0,
+                            per_gram_charge: makingComp.per_gram_charge ?? null,
+                          },
+                        ]
+                      : []),
                   ],
                 },
                 ...(product.recommendations.length > 0

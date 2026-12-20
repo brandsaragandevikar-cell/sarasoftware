@@ -33,7 +33,7 @@ export default async function CategoryPage({ params, searchParams }: Props) {
   const category = await getCategory(slug);
   if (!category) notFound();
   // The page itself is the category, so a category in the address is ignored
-  const query = { ...parseListingQuery(await searchParams), category: [] };
+  const query = { ...parseListingQuery(await searchParams, site.showPriceFilter), category: [] };
   const [result, stocked] = await Promise.all([searchProducts(query, { categoryIds: category.sourceIds ?? [category.id] }), getStockedCategories()]);
 
   return (

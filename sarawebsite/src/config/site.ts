@@ -70,6 +70,8 @@ export const site = {
 
   /** Products never show prices on the website. */
   priceLabel: 'Price on Request',
+  /** false also hides the price filter and price sorting, which would give prices away. */
+  showPriceFilter: false,
 };
 
 /**

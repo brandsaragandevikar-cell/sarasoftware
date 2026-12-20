@@ -55,8 +55,8 @@ export class BarcodeDeptService {
     netWeightGm: number;
     stoneWeightGm: number;
     diamondWeightCt: number;
-    makingChargePct: number;
-    makingChargeFixed: number;
+    makingChargePct: number | null;
+    makingChargeFixed: number | null;
     stoneCharge: number;
   }): Prisma.ProductComponentCreateWithoutProductInput[] {
     const components: Prisma.ProductComponentCreateWithoutProductInput[] = [
@@ -76,7 +76,6 @@ export class BarcodeDeptService {
       components.push({
         component_type: ComponentType.DIAMOND,
         material: 'DIAMOND',
-        purity: 'VVS',
         weight: input.diamondWeightCt,
         weight_unit: 'CT',
         rate_source: 'DIAMOND',
@@ -96,15 +95,17 @@ export class BarcodeDeptService {
       });
     }
 
-    components.push({
-      component_type: ComponentType.MAKING,
-      material: input.material,
-      purity: input.purity,
-      weight: input.netWeightGm,
-      weight_unit: 'GM',
-      fixed_charge: input.makingChargeFixed,
-      percentage_charge: input.makingChargePct,
-    });
+    if (input.makingChargePct !== null || input.makingChargeFixed !== null) {
+      components.push({
+        component_type: ComponentType.MAKING,
+        material: input.material,
+        purity: input.purity,
+        weight: input.netWeightGm,
+        weight_unit: 'GM',
+        fixed_charge: input.makingChargeFixed ?? 0,
+        percentage_charge: input.makingChargePct ?? 0,
+      });
+    }
 
     return components;
   }
@@ -129,8 +130,8 @@ export class BarcodeDeptService {
       netWeightGm: number;
       stoneWeightGm: number;
       diamondWeightCt: number;
-      makingChargePct: number;
-      makingChargeFixed: number;
+      makingChargePct: number | null;
+      makingChargeFixed: number | null;
       stoneCharge: number;
       categoryId?: string | null;
     },
@@ -560,7 +561,6 @@ export class BarcodeDeptService {
     // The label and the product made here carry a price
     await this.pricing.assertRatesSet([{ material: piece.material || 'GOLD', purity: piece.purity || '22K' }]);
 
-    const billingCfg = await this.pricing.getBranchBillingConfig(piece.current_branch_id);
     const tolerance = dto.tolerance_gm ?? 0.02;
     const netDiff = Math.abs(dto.actual_net_weight_gm - piece.net_gold_weight_gm);
     const grossDiff = Math.abs(dto.actual_gross_weight_gm - piece.gross_weight_gm);
@@ -569,9 +569,9 @@ export class BarcodeDeptService {
     const effectiveItemName = dto.item_name?.trim() || piece.item_name;
     const effectiveStoneWt = dto.actual_stone_weight_gm ?? piece.stone_weight_gm;
     const effectiveDiamondCt = dto.actual_diamond_weight_ct ?? piece.diamond_weight_ct ?? 0;
-    const effectiveMakingPct =
-      dto.making_charge_pct ?? piece.making_charge_pct ?? billingCfg.default_making_charge_pct ?? 12;
-    const effectiveMakingFixed = dto.making_charge_fixed ?? piece.making_charge_fixed ?? 0;
+    // Left empty, the piece has no making charge of its own and follows the pricing rules
+    const effectiveMakingPct = dto.making_charge_pct ?? piece.making_charge_pct ?? null;
+    const effectiveMakingFixed = dto.making_charge_fixed ?? piece.making_charge_fixed ?? null;
     const effectiveStoneCharge = dto.stone_charge ?? piece.stone_charge ?? 0;
     const effectiveCategoryId = dto.category_id ?? piece.category_id ?? null;
 
@@ -706,8 +706,10 @@ export class BarcodeDeptService {
             gross_weight_gm: dto.actual_gross_weight_gm,
             stone_weight_gm: effectiveStoneWt,
             diamond_weight_ct: effectiveDiamondCt,
-            making_charge_percent: effectiveMakingPct,
-            making_charge_fixed: effectiveMakingFixed,
+            making_charge_percent: effectiveMakingPct ?? undefined,
+            making_charge_fixed: effectiveMakingFixed ?? undefined,
+            product_id: linkedProductId,
+            category_id: effectiveCategoryId,
             stone_charge: effectiveStoneCharge,
             auto_price_diamond: true,
             applyDefaultMakingCharge: true,
@@ -886,8 +888,8 @@ export class BarcodeDeptService {
           netWeightGm: dto.corrected_net_weight_gm,
           stoneWeightGm: dto.corrected_stone_weight_gm ?? piece.stone_weight_gm,
           diamondWeightCt: piece.diamond_weight_ct ?? 0,
-          makingChargePct: piece.making_charge_pct ?? 12,
-          makingChargeFixed: piece.making_charge_fixed ?? 0,
+          makingChargePct: piece.making_charge_pct ?? null,
+          makingChargeFixed: piece.making_charge_fixed ?? null,
           stoneCharge: piece.stone_charge ?? 0,
         });
       }

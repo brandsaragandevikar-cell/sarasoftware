@@ -46,6 +46,11 @@ describe('filters in the page address', () => {
     assert.equal(listingHref('/search', clearFilters(q)), '/search?q=ring');
     assert.equal(hasFilters(clearFilters(q)), false);
   });
+  it('ignores price limits and price sorting when the site does not publish prices', () => {
+    const q = parseListingQuery({ q: 'ring', minPrice: '5', maxPrice: '9', sort: 'price_asc' }, false);
+    assert.deepEqual([q.q, q.minPrice, q.maxPrice, q.sort], ['ring', undefined, undefined, undefined]);
+  });
+
   it('turns a reversed price range around', () => {
     const q = parseListingQuery({ minPrice: '900', maxPrice: '100' });
     assert.deepEqual([q.minPrice, q.maxPrice], [100, 900]);

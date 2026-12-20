@@ -5,7 +5,8 @@ import { getRolePermissionSpec } from '../config/rolePermissions';
 import type { ColumnDef } from '@tanstack/react-table';
 import { DataTable } from '../components/DataTable/DataTable';
 import { SummaryCards } from '../components/DataTable/SummaryCards';
-import { API_BASE } from '../utils/api';
+import { RateRequests } from '../components/RateRequests';
+import { API_BASE, apiRequest } from '../utils/api';
 import {
   DEFAULT_GST_RATE,
   GOLD_DERIVED_DEFAULTS,
@@ -30,6 +31,16 @@ interface MetalRate {
   unit: string;
 }
 
+interface RateReview {
+  needs_approval: boolean;
+  changes: { rate_id: string; label: string; old_rate: number; new_rate: number; percent: number | null; needs_approval: boolean }[];
+  products_on_sale: number;
+  products_changed: number;
+  examples: { sku: string; name: string; old_price: number; new_price: number }[];
+  ids: string[];
+  request: { rate_id: string; rate: number }[];
+}
+
 interface LiveRatesTableMeta {
   edits: Record<string, { rate: string | number }>;
   setEdits: React.Dispatch<React.SetStateAction<Record<string, { rate: string | number }>>>;
@@ -49,7 +60,8 @@ function formatRateUnit(unit?: string | null, material?: string, rate?: number):
 
 export default function LiveRates() {
   const { token, user } = useAuthStore();
-  const canEditRates = getRolePermissionSpec(user?.role).canEditRates;
+  const { canEditRates, canApprovePricing } = getRolePermissionSpec(user?.role);
+  const canSeeAll = canEditRates || canApprovePricing;
   const [rates, setRates] = useState<MetalRate[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -173,7 +185,10 @@ export default function LiveRates() {
     setLoading(true);
     setError(null);
     try {
-      const res = await fetch(`${API_BASE}/rates`);
+      // Staff who manage or approve rates also see the Standard diamond rate, which the public list leaves out
+      const res = canSeeAll
+        ? await fetch(`${API_BASE}/admin/rates`, { headers: { Authorization: `Bearer ${token}` } })
+        : await fetch(`${API_BASE}/rates`);
       if (!res.ok) throw new Error('Failed to fetch rates');
       const data = await res.json();
       setRates(sortRates(data.data || data));
@@ -183,7 +198,7 @@ export default function LiveRates() {
     } finally {
       setLoading(false);
     }
-  }, [fetchMissingPrices]);
+  }, [fetchMissingPrices, canSeeAll, token]);
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -192,18 +207,20 @@ export default function LiveRates() {
     return () => clearTimeout(timer);
   }, [fetchRates]);
 
-  const handleUpdate = useCallback(
-    async (id: string) => {
+  // Rates chosen for saving, with what they would do to the prices
+  const [review, setReview] = useState<RateReview | null>(null);
+  const [reason, setReason] = useState('');
+  const [startAt, setStartAt] = useState('');
+  const [requestsKey, setRequestsKey] = useState(0);
+
+  /** Checks the typed rates and shows their effect; nothing is saved yet. */
+  const openReview = useCallback(
+    async (ids: string[]) => {
       if (!canEditRates) return;
       if (!token) {
         alert('Please sign in to update rates.');
         return;
       }
-
-      // Saving 24K typed in the table also saves the gold rates recalculated from it;
-      // 24K typed in the "incl. GST" box saves on its own
-      const ids = rateIdsToSave(rates, edits, id, gold24Inclusive !== '');
-      const updates = ids.map((rateId) => ({ id: rateId, rate: parseFloat(String(edits[rateId]?.rate ?? '')) }));
       const problem = rates
         .filter((r) => ids.includes(r.id))
         .map((r) => rateError(r, edits[r.id]?.rate))
@@ -212,92 +229,64 @@ export default function LiveRates() {
         alert(problem);
         return;
       }
-
+      const changes = ids.map((id) => ({ rate_id: id, rate: parseFloat(String(edits[id].rate)) }));
       try {
-        await Promise.all(
-          updates.map(async (u) => {
-            const res = await fetch(`${API_BASE}/admin/rates/${u.id}`, {
-              method: 'PUT',
-              headers: {
-                'Content-Type': 'application/json',
-                Authorization: `Bearer ${token}`,
-              },
-              body: JSON.stringify({ rate: u.rate }),
-            });
-            if (!res.ok) {
-              const errBody = (await res.json().catch(() => null)) as { message?: string } | null;
-              throw new Error(errBody?.message || 'Failed to update rate');
-            }
-          }),
-        );
-
-        alert(ids.length > 1 ? 'All gold rates updated successfully!' : 'Rate updated successfully!');
-        setEdits((prev) => {
-          const next = { ...prev };
-          ids.forEach((rateId) => delete next[rateId]);
-          return next;
-        });
-        if (id === gold24Rate?.id) setGold24Inclusive('');
-        await fetchRates();
+        const res = await apiRequest<any>('/admin/rates/versions/preview', token, { method: 'POST', body: JSON.stringify({ changes }) });
+        setReason('');
+        setStartAt('');
+        setReview({ ...(res.data ?? res), ids, request: changes });
       } catch (err: unknown) {
-        alert(`Error updating rate: ${err instanceof Error ? err.message : 'Update failed'}`);
+        alert(`Error updating rates: ${err instanceof Error ? err.message : 'Update failed'}`);
       }
     },
-    [canEditRates, rates, edits, token, gold24Rate, gold24Inclusive, fetchRates],
+    [canEditRates, rates, edits, token],
   );
 
-  const handleUpdateAll = async () => {
-    if (!canEditRates) return;
-    const idsToUpdate = Object.keys(edits).filter(
-      (id) => edits[id] && edits[id].rate !== undefined && edits[id].rate !== '',
-    );
-    if (idsToUpdate.length === 0) {
-      alert('No rates modified to update.');
-      return;
-    }
-    if (!token) {
-      alert('Please sign in to update rates.');
-      return;
-    }
-
-    const problem = rates
-      .filter((r) => idsToUpdate.includes(r.id))
-      .map((r) => rateError(r, edits[r.id]?.rate))
-      .find(Boolean);
-    if (problem) {
-      alert(problem);
-      return;
-    }
-
+  const saveReview = async () => {
+    if (!review || !token) return;
+    setLoading(true);
     try {
-      setLoading(true);
-      await Promise.all(
-        idsToUpdate.map(async (id) => {
-          const edit = edits[id];
-          const parsedRate = parseFloat(edit.rate.toString());
-          const res = await fetch(`${API_BASE}/admin/rates/${id}`, {
-            method: 'PUT',
-            headers: {
-              'Content-Type': 'application/json',
-              Authorization: `Bearer ${token}`,
-            },
-            body: JSON.stringify({ rate: parsedRate }),
-          });
-          if (!res.ok) {
-            const errBody = (await res.json().catch(() => null)) as { message?: string } | null;
-            throw new Error(errBody?.message || `Failed to update rate for ID ${id}`);
-          }
+      const res = await apiRequest<any>('/admin/rates/versions', token, {
+        method: 'POST',
+        body: JSON.stringify({
+          changes: review.request,
+          reason: reason.trim() || undefined,
+          effective_from: startAt ? new Date(startAt).toISOString() : undefined,
         }),
-      );
-
-      alert('All rates updated successfully!');
-      setEdits({});
-      setGold24Inclusive('');
+      });
+      const status = (res.data ?? res).status as 'APPLIED' | 'SCHEDULED' | 'PENDING';
+      setEdits((prev) => Object.fromEntries(Object.entries(prev).filter(([id]) => !review.ids.includes(id))));
+      if (gold24Rate && review.ids.includes(gold24Rate.id)) setGold24Inclusive('');
+      setReview(null);
+      setRequestsKey((k) => k + 1);
       await fetchRates();
+      alert(
+        status === 'APPLIED'
+          ? 'The new rates are saved and all prices are updated.'
+          : status === 'SCHEDULED'
+            ? 'The new rates are planned. They start at the chosen time.'
+            : 'The change is above 3%, so it waits for an Admin to approve it. The old rates stay until then.',
+      );
     } catch (err: unknown) {
       alert(`Error updating rates: ${err instanceof Error ? err.message : 'Update failed'}`);
       setLoading(false);
     }
+  };
+
+  // Saving 24K typed in the table also saves the gold rates recalculated from it;
+  // 24K typed in the "incl. GST" box saves on its own
+  const handleUpdate = useCallback(
+    (id: string) => openReview(rateIdsToSave(rates, edits, id, gold24Inclusive !== '')),
+    [openReview, rates, edits, gold24Inclusive],
+  );
+
+  const handleUpdateAll = async () => {
+    const ids = Object.keys(edits).filter((id) => edits[id]?.rate !== undefined && edits[id].rate !== '');
+    if (ids.length === 0) {
+      alert('No rates modified to update.');
+      return;
+    }
+    await openReview(ids);
   };
 
   const columns = useMemo<ColumnDef<MetalRate, unknown>[]>(() => {
@@ -313,6 +302,9 @@ export default function LiveRates() {
             <div className="inline-flex items-center px-2 py-0.5 mt-1 rounded text-xs font-medium bg-fg/10 text-ink-300">
               {purityLabel(row.original.purity, row.original.material)}
             </div>
+            {row.original.material.toUpperCase() === 'DIAMOND' && row.original.purity.toUpperCase() === 'STANDARD' && (
+              <p className="text-ink-400 text-xs mt-1">Used for diamonds saved without a quality. Not shown to customers.</p>
+            )}
             {Number(row.original.rate) === 0 && (
               <p className="text-ink-400 text-xs mt-1">Not in use: hidden on website and app</p>
             )}
@@ -441,10 +433,12 @@ export default function LiveRates() {
 
       {!canEditRates && (
         <div className="bg-warning-500/10 border border-warning-500/20 p-4 rounded-xl mb-6 text-warning-300 text-[14px]">
-          Read-only view: Only Super Admin, Price Manager, or Branch Manager can modify live bullion
-          rates.
+          Read-only view: Only Super Admin, Price Manager, or Branch Manager can change rates.
+          {canApprovePricing && ' You can approve changes that wait below.'}
         </div>
       )}
+
+      {canSeeAll && <RateRequests refreshKey={requestsKey} onChanged={() => void fetchRates()} />}
 
       {canEditRates && gold24Rate && (
         <div className="bg-inset border border-warning-500/20 rounded-xl p-5 mb-6">
@@ -505,6 +499,65 @@ export default function LiveRates() {
           tableName="LiveRates"
           meta={{ edits, setEdits, handleUpdate, handleRateChange }}
         />
+      )}
+
+      {review && (
+        <div role="dialog" aria-modal="true" aria-labelledby="rate-review-title" className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
+          <div className="bg-surface border border-fg/10 rounded-2xl p-6 w-full max-w-2xl max-h-[90vh] overflow-y-auto space-y-4 text-[14px]">
+            <h3 id="rate-review-title" className="text-[18px] font-semibold text-heading">Check before saving</h3>
+            <table className="w-full text-left">
+              <thead className="text-xs uppercase text-ink-400">
+                <tr><th className="py-1">Rate</th><th className="py-1">Now</th><th className="py-1">New</th><th className="py-1">Change in 24 hours</th></tr>
+              </thead>
+              <tbody className="text-heading">
+                {review.changes.map((c) => (
+                  <tr key={c.rate_id}>
+                    <td className="py-1">{c.label}</td>
+                    <td className="py-1">₹{c.old_rate.toLocaleString('en-IN')}</td>
+                    <td className="py-1 font-semibold">₹{c.new_rate.toLocaleString('en-IN')}</td>
+                    <td className={`py-1 ${c.needs_approval ? 'text-warning-300 font-semibold' : 'text-ink-300'}`}>{c.percent === null ? 'First price' : `${c.percent > 0 ? '+' : ''}${c.percent}%`}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            {review.needs_approval && (
+              <p role="alert" className="bg-warning-500/10 border border-warning-500/20 rounded-lg p-3 text-warning-300">
+                A change above 3% waits for an Admin to approve it. The old rates stay until then.
+              </p>
+            )}
+            <div>
+              <p className="text-ink-300">
+                Prices that change: <strong className="text-heading">{review.products_changed}</strong> of {review.products_on_sale} products on sale.
+              </p>
+              {review.examples.length > 0 && (
+                <ul className="mt-2 max-h-40 overflow-y-auto divide-y divide-fg/5 text-[13px]">
+                  {review.examples.map((p) => (
+                    <li key={p.sku} className="py-1 flex justify-between gap-4">
+                      <span className="text-ink-300">{p.sku} {p.name}</span>
+                      <span className="text-heading whitespace-nowrap">₹{p.old_price.toLocaleString('en-IN')} → ₹{p.new_price.toLocaleString('en-IN')}</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label htmlFor="rate-start" className="block text-ink-400 mb-1">Start (empty = now)</label>
+                <input id="rate-start" type="datetime-local" value={startAt} onChange={(e) => setStartAt(e.target.value)} className="w-full bg-canvas border border-fg/10 rounded-lg px-3 py-2 text-heading" />
+              </div>
+              <div>
+                <label htmlFor="rate-reason" className="block text-ink-400 mb-1">Reason (optional)</label>
+                <input id="rate-reason" type="text" maxLength={300} value={reason} onChange={(e) => setReason(e.target.value)} className="w-full bg-canvas border border-fg/10 rounded-lg px-3 py-2 text-heading" />
+              </div>
+            </div>
+            <div className="flex justify-end gap-3">
+              <button type="button" onClick={() => setReview(null)} className="px-4 py-2 rounded-lg text-ink-300 hover:text-heading">Cancel</button>
+              <button type="button" disabled={loading} onClick={() => void saveReview()} className="px-5 py-2 rounded-lg bg-info-600 hover:bg-info-700 text-on-color font-semibold disabled:opacity-50">
+                {review.needs_approval ? 'Send for approval' : startAt ? 'Plan rates' : 'Save rates'}
+              </button>
+            </div>
+          </div>
+        </div>
       )}
     </div>
   );

@@ -166,7 +166,7 @@ describe('PricingEngineService', () => {
     expect(result.price).toBe(16892);
   });
 
-  it('enforces BillingConfig allow_manual_rate_override=false for Cashier while allowing Manager', async () => {
+  it('ignores a rate typed by a Cashier and accepts one typed by a Manager', async () => {
     const policyPrisma = {
       metalRate: {
         findMany: vi.fn().mockResolvedValue([
@@ -189,7 +189,7 @@ describe('PricingEngineService', () => {
           rounding_mode: 'NEAREST_RUPEE',
           default_making_charge_pct: 12,
           cashier_max_discount_pct: 5,
-          allow_manual_rate_override: false,
+          allow_manual_rate_override: true,
         }),
       },
     };
@@ -312,8 +312,9 @@ describe('PricingEngineService', () => {
     ]);
 
     expect(batchPrisma.metalRate.findMany).toHaveBeenCalledTimes(1);
-    expect(enriched[0].price).toBe(14420);
-    expect(enriched[1].price).toBe(28840);
+    // No making charge on the product: the default 12% applies, exactly as on the bill
+    expect(enriched[0].price).toBe(16150);
+    expect(enriched[1].price).toBe(32301);
 
     const recalc = await batchService.recalculateAffectedProducts('GOLD', '22K');
     expect(recalc.updated_count).toBe(2);

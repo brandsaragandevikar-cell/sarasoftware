@@ -53,7 +53,7 @@ describe('InvoicesService (Piece Lifecycle, PDF & WhatsApp)', () => {
       employeeBranch: { findMany: vi.fn() },
       branch: { findUnique: vi.fn() },
       customer: { findFirst: vi.fn(), findUnique: vi.fn(), create: vi.fn() },
-      metalRate: { findFirst: vi.fn() },
+      metalRate: { findFirst: vi.fn().mockResolvedValue({ rate: 7100, unit: 'GM' }) },
       billingConfig: {
         findFirst: vi.fn().mockResolvedValue({
           default_gst_rate: 3,
@@ -784,6 +784,7 @@ describe('InvoicesService (Piece Lifecycle, PDF & WhatsApp)', () => {
           stone_charge: 0,
           discount_amount: 0,
           gst_rate: 3,
+          created_at: new Date(),
         },
       ],
     };

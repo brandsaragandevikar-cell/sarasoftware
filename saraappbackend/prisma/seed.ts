@@ -66,6 +66,10 @@ async function main() {
     { material: 'SILVER', purity: '92.5', rate: 90000, unit: 'KG' },
     { material: 'PLATINUM', purity: '950', rate: 32000, unit: '10GM' },
     { material: 'DIAMOND', purity: 'VVS-EF', rate: 50000, unit: 'CT' },
+    { material: 'DIAMOND', purity: 'VS-GH', rate: 0, unit: 'CT' },
+    { material: 'DIAMOND', purity: 'SI-IJ', rate: 0, unit: 'CT' },
+    // Used for diamonds saved without a quality
+    { material: 'DIAMOND', purity: 'STANDARD', rate: 50000, unit: 'CT' },
   ];
 
   for (const r of initialRates) {
@@ -285,6 +289,9 @@ async function main() {
     { material: 'SILVER', purity: '92.5', fineness_pct: 92.5, display_order: 8 },
     { material: 'PLATINUM', purity: '950', fineness_pct: 95.0, display_order: 9 },
     { material: 'DIAMOND', purity: 'VVS-EF', fineness_pct: 100, display_order: 10 },
+    { material: 'DIAMOND', purity: 'VS-GH', fineness_pct: 100, display_order: 11 },
+    { material: 'DIAMOND', purity: 'SI-IJ', fineness_pct: 100, display_order: 12 },
+    { material: 'DIAMOND', purity: 'STANDARD', fineness_pct: 100, display_order: 13 },
   ];
   for (const p of purities) {
     await prisma.purityMaster.upsert({

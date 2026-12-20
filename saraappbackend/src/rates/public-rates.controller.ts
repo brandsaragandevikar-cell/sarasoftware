@@ -11,6 +11,6 @@ export class PublicRatesController {
   @ApiOperation({ summary: 'Get current active metal and diamond rates (public)' })
   @ApiResponse({ status: 200, description: 'List of current active bullion & diamond rates' })
   findAll() {
-    return this.ratesService.findAll();
+    return this.ratesService.findPublic();
   }
 }

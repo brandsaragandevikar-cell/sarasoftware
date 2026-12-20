@@ -1,6 +1,6 @@
 /** Live bullion rate helpers: display order, labels and gold purity auto-calculation. */
 
-/** Display sequence for the Live Rates table. Anything not listed (e.g. Diamond) goes last. */
+/** Display sequence for the Live Rates table. Anything not listed goes last. */
 export const RATE_ORDER = [
   'GOLD|24K',
   'GOLD|22K',
@@ -11,7 +11,14 @@ export const RATE_ORDER = [
   'SILVER|999',
   'SILVER|92.5',
   'PLATINUM|950',
+  'DIAMOND|VVS-EF',
+  'DIAMOND|VS-GH',
+  'DIAMOND|SI-IJ',
+  'DIAMOND|STANDARD',
 ];
+
+/** Diamond qualities with their own rate. STANDARD is used for diamonds saved without a quality. */
+export const DIAMOND_QUALITIES = ['VVS-EF', 'VS-GH', 'SI-IJ'];
 
 /**
  * Stored silver purity code -> name shown to users. The codes stay in the database

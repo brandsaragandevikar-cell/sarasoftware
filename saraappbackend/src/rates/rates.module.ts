@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { PricingSchedulerService } from './pricing-scheduler.service';
 import { RatesService } from './rates.service';
 import { RatesController } from './rates.controller';
 import { PublicRatesController } from './public-rates.controller';
@@ -9,7 +10,7 @@ import { WebsiteModule } from '../website/website.module';
 @Module({
   imports: [PrismaModule, PricingEngineModule, WebsiteModule],
   controllers: [RatesController, PublicRatesController],
-  providers: [RatesService],
+  providers: [RatesService, PricingSchedulerService],
   exports: [RatesService],
 })
 export class RatesModule {}

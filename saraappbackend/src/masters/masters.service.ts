@@ -274,15 +274,24 @@ export class MastersService {
       where: { branch_id: branchId },
     });
 
+    // GST and the default making charge change every price, so they go through Pricing Rules and its approval
+    const current = existing ?? (await this.prisma.billingConfig.findFirst({ where: { branch_id: null } }));
+    const gst = current?.default_gst_rate ?? 3;
+    const making = current?.default_making_charge_pct ?? 12;
+    if (
+      (dto.default_gst_rate !== undefined && dto.default_gst_rate !== gst) ||
+      (dto.default_making_charge_pct !== undefined && dto.default_making_charge_pct !== making)
+    ) {
+      throw new BadRequestException(
+        'To change GST or the making charge, add a rule in CMS > Pricing Rules. A second person must approve it.',
+      );
+    }
+
     const saved = existing
       ? await this.prisma.billingConfig.update({
           where: { id: existing.id },
           data: {
-            ...(dto.default_gst_rate !== undefined ? { default_gst_rate: dto.default_gst_rate } : {}),
             ...(dto.rounding_mode !== undefined ? { rounding_mode: dto.rounding_mode } : {}),
-            ...(dto.default_making_charge_pct !== undefined
-              ? { default_making_charge_pct: dto.default_making_charge_pct }
-              : {}),
             ...(dto.cashier_max_discount_pct !== undefined
               ? { cashier_max_discount_pct: dto.cashier_max_discount_pct }
               : {}),
@@ -305,9 +314,9 @@ export class MastersService {
       : await this.prisma.billingConfig.create({
           data: {
             branch_id: branchId,
-            default_gst_rate: dto.default_gst_rate ?? 3,
+            default_gst_rate: gst,
             rounding_mode: dto.rounding_mode ?? 'NEAREST_RUPEE',
-            default_making_charge_pct: dto.default_making_charge_pct ?? 12,
+            default_making_charge_pct: making,
             cashier_max_discount_pct: dto.cashier_max_discount_pct ?? 5,
             allow_manual_rate_override: dto.allow_manual_rate_override ?? true,
             require_customer_phone: dto.require_customer_phone ?? true,

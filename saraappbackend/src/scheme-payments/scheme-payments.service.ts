@@ -5,6 +5,7 @@ import {
   ConflictException,
   ForbiddenException,
 } from '@nestjs/common';
+import { setPriceFirstMessage } from '../common/utils/rate-rules.util';
 import { createHmac, timingSafeEqual } from 'crypto';
 import { PrismaService } from '../prisma/prisma.service';
 import {
@@ -56,7 +57,9 @@ export class SchemePaymentsService {
       orderBy: { effective_from: 'desc' },
     });
 
-    const goldRatePer10Gm = goldRate ? goldRatePer10GmFromRate(goldRate.rate, goldRate.unit) : 71000;
+    const goldRatePer10Gm = goldRate ? goldRatePer10GmFromRate(goldRate.rate, goldRate.unit) : 0;
+    // Gold weight is never credited at a guessed rate
+    if (goldRatePer10Gm <= 0) throw new BadRequestException(setPriceFirstMessage('GOLD', '22K'));
     const goldRatePerGm = Number((goldRatePer10Gm / 10).toFixed(2));
     const creditedGoldWeight = Number((amount / goldRatePerGm).toFixed(3));
 
@@ -404,6 +407,8 @@ export class SchemePaymentsService {
       undefined,
       customerId,
     );
+    // Checked before the customer pays: without a gold rate the payment could not be credited
+    await this.calculateGoldCredit(1);
 
     const amountPaise = Math.round(scheme.monthly_installment * 100);
     const keyId = process.env.RAZORPAY_KEY_ID || '';

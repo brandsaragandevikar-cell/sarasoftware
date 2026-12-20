@@ -21,6 +21,8 @@ export interface RolePermissionSpec {
   demoSecret: string;
   canViewRates: boolean;
   canEditRates: boolean;
+  /** Approves rate changes and pricing rules asked for by someone else */
+  canApprovePricing: boolean;
   canViewCatalog: boolean;
   canViewSchemes: boolean;
   canEditSchemeConfig: boolean;
@@ -52,6 +54,7 @@ export const ROLE_PERMISSION_LIST: RolePermissionSpec[] = [
     demoSecret: 'admin123',
     canViewRates: true,
     canEditRates: true,
+    canApprovePricing: true,
     canViewCatalog: true,
     canViewSchemes: true,
     canEditSchemeConfig: true,
@@ -86,6 +89,7 @@ export const ROLE_PERMISSION_LIST: RolePermissionSpec[] = [
     demoSecret: 'admin123',
     canViewRates: true,
     canEditRates: false,
+    canApprovePricing: true,
     canViewCatalog: true,
     canViewSchemes: true,
     canEditSchemeConfig: false,
@@ -123,6 +127,7 @@ export const ROLE_PERMISSION_LIST: RolePermissionSpec[] = [
     demoSecret: 'admin123',
     canViewRates: true,
     canEditRates: false,
+    canApprovePricing: false,
     canViewCatalog: false,
     canViewSchemes: true,
     canEditSchemeConfig: false,
@@ -159,6 +164,7 @@ export const ROLE_PERMISSION_LIST: RolePermissionSpec[] = [
     demoSecret: 'admin123',
     canViewRates: true,
     canEditRates: false,
+    canApprovePricing: false,
     canViewCatalog: false,
     canViewSchemes: false,
     canEditSchemeConfig: false,
@@ -194,6 +200,7 @@ export const ROLE_PERMISSION_LIST: RolePermissionSpec[] = [
     demoSecret: 'admin123',
     canViewRates: true,
     canEditRates: false,
+    canApprovePricing: false,
     canViewCatalog: false,
     canViewSchemes: false,
     canEditSchemeConfig: false,
@@ -230,6 +237,7 @@ export const ROLE_PERMISSION_LIST: RolePermissionSpec[] = [
     demoSecret: 'admin123',
     canViewRates: true,
     canEditRates: false,
+    canApprovePricing: false,
     canViewCatalog: false,
     canViewSchemes: false,
     canEditSchemeConfig: false,
@@ -266,6 +274,7 @@ export const ROLE_PERMISSION_LIST: RolePermissionSpec[] = [
     demoSecret: 'admin123',
     canViewRates: true,
     canEditRates: false,
+    canApprovePricing: false,
     canViewCatalog: false,
     canViewSchemes: false,
     canEditSchemeConfig: false,
@@ -301,6 +310,7 @@ export const ROLE_PERMISSION_LIST: RolePermissionSpec[] = [
     demoSecret: 'admin123',
     canViewRates: true,
     canEditRates: true,
+    canApprovePricing: false,
     canViewCatalog: false,
     canViewSchemes: true,
     canEditSchemeConfig: false,
@@ -338,6 +348,7 @@ export const ROLE_PERMISSION_LIST: RolePermissionSpec[] = [
     demoSecret: 'admin123',
     canViewRates: true,
     canEditRates: false,
+    canApprovePricing: false,
     canViewCatalog: true,
     canViewSchemes: false,
     canEditSchemeConfig: false,
@@ -373,6 +384,7 @@ export const ROLE_PERMISSION_LIST: RolePermissionSpec[] = [
     demoSecret: 'admin123',
     canViewRates: true,
     canEditRates: true,
+    canApprovePricing: false,
     canViewCatalog: false,
     canViewSchemes: false,
     canEditSchemeConfig: false,
@@ -408,6 +420,7 @@ const FALLBACK_VIEWER_SPEC: RolePermissionSpec = {
   demoSecret: '',
   canViewRates: false,
   canEditRates: false,
+  canApprovePricing: false,
   canViewCatalog: false,
   canViewSchemes: false,
   canEditSchemeConfig: false,

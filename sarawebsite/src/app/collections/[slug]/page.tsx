@@ -32,7 +32,7 @@ export default async function CollectionPage({ params, searchParams }: Props) {
   const { slug } = await params;
   const collection = await getCollection(slug);
   if (!collection) notFound();
-  const query = parseListingQuery(await searchParams);
+  const query = parseListingQuery(await searchParams, site.showPriceFilter);
   const result = await searchProducts(query, { collectionId: collection.id });
 
   return (

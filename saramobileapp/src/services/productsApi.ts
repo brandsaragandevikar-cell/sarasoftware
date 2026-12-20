@@ -111,10 +111,8 @@ function mapBackendProduct(raw: any, priceBreakup: any): Product {
     grossWeight: grossWt,
     netWeight: netWt,
     diamondWeightCarat: diWt > 0 ? diWt : undefined,
-    price:
-      priceBreakup?.price && priceBreakup.price > 0
-        ? priceBreakup.price
-        : parseFloat(raw.metadata?.['To Day Tot. Sales Amt']) || 0,
+    // 0 = price on request. The imported sheet's sales amount is never shown: it does not follow the gold rate
+    price: priceBreakup?.price && priceBreakup.price > 0 ? priceBreakup.price : 0,
     images: (raw.images && raw.images.length > 0)
       ? raw.images.map((img: any) => {
           if (img.image_url?.startsWith('/')) return `${BACKEND_URL}${img.image_url}`;
@@ -266,7 +264,7 @@ export const productsApi = {
 
           return {
             id: r.id,
-            metal: r.material === 'SILVER' || r.material === 'PLATINUM' || r.material === 'DIAMOND' ?
+            metal: r.material === 'SILVER' || r.material === 'PLATINUM' ?
               (r.material.charAt(0).toUpperCase() + r.material.slice(1).toLowerCase()) :
               `${r.material.charAt(0).toUpperCase() + r.material.slice(1).toLowerCase()} ${r.purity}`,
             purity: r.purity,
@@ -283,14 +281,13 @@ export const productsApi = {
           'Gold 18K': 3,
           'Silver': 4,
           'Platinum': 5,
-          'Diamond': 6,
         };
 
         const validRates = mappedRates.filter(r => r.ratePerGram > 0);
 
         return validRates.sort((a, b) => {
-          const rankA = sortOrder[a.metal] || 99;
-          const rankB = sortOrder[b.metal] || 99;
+          const rankA = sortOrder[a.metal] || (a.metal.startsWith('Diamond') ? 100 : 99);
+          const rankB = sortOrder[b.metal] || (b.metal.startsWith('Diamond') ? 100 : 99);
           return rankA - rankB;
         });
       }

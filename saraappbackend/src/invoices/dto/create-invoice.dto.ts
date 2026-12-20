@@ -6,6 +6,7 @@ import {
   IsEnum,
   IsArray,
   IsBoolean,
+  MaxLength,
   ValidateNested,
   ArrayMinSize,
   Max,
@@ -119,11 +120,17 @@ export class InvoiceItemDto {
   @Max(100)
   discount_percent?: number;
 
-  @ApiPropertyOptional({ example: 3, default: 3 })
+  @ApiPropertyOptional({ example: 3, description: 'Ignored: GST always comes from the pricing rules' })
   @IsOptional()
   @IsNumber()
   @Min(0)
   gst_rate?: number;
+
+  @ApiPropertyOptional({ description: 'Why a manager changed the rate, a charge or a weight. Required for such a change.' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(300)
+  override_reason?: string;
 }
 
 export class InvoicePaymentInputDto {

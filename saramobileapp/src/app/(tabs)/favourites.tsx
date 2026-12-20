@@ -98,7 +98,7 @@ export default function FavouritesScreen() {
                   </Text>
 
                   <Text style={styles.priceText}>
-                    ₹{item.price.toLocaleString('en-IN')}
+                    {item.price > 0 ? `₹${item.price.toLocaleString('en-IN')}` : 'Price on Request'}
                   </Text>
 
                   <View style={styles.actionRow}>

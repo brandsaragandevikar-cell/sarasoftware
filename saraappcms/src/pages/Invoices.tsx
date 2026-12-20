@@ -130,6 +130,8 @@ interface InvoiceRow {
   items: Array<{
     id: string;
     pieceId?: string | null;
+    productId?: string | null;
+    diamondWeightCt?: number;
     barcode?: string | null;
     itemName: string;
     sku?: string | null;
@@ -160,32 +162,42 @@ interface ItemDraft {
   gross_weight_gm?: number;
   net_weight_gm: number;
   diamond_weight_ct?: number;
-  rate_per_gm: number;
-  making_charge_percent: number;
-  stone_charge: number;
+  /** Left empty, the server works out the rate and charges. Filled only when a manager types another value. */
+  rate_per_gm?: number;
+  making_charge_percent?: number;
+  override_reason?: string;
   discount_amount: number;
 }
 
-interface ActivePricingRate {
-  material: string;
-  purity: string;
-  ratePerBaseUnit: number;
+/** One item as the server priced it */
+interface PricedItem {
+  rate_per_gm: number;
+  rate_source: string;
+  making_charge: number;
+  making_charge_percent: number;
+  stone_charge: number;
+  discount_amount: number;
+  gst_rate: number;
+  line_total: number;
+  typed_changes: string[];
 }
 
+const NEW_ITEM: ItemDraft = {
+  item_name: '',
+  sku: '',
+  material: 'GOLD',
+  purity: '22K',
+  quantity: 1,
+  net_weight_gm: 5,
+  discount_amount: 0,
+};
+
 interface EffectiveBillingPolicy {
-  default_gst_rate: number;
-  rounding_mode: string;
-  default_making_charge_pct: number;
   cashier_max_discount_pct: number;
-  allow_manual_rate_override: boolean;
 }
 
 const DEFAULT_BILLING_POLICY: EffectiveBillingPolicy = {
-  default_gst_rate: 3,
-  rounding_mode: 'NEAREST_RUPEE',
-  default_making_charge_pct: 12,
   cashier_max_discount_pct: 5,
-  allow_manual_rate_override: true,
 };
 
 
@@ -206,23 +218,23 @@ export default function Invoices() {
 
   const [invoices, setInvoices] = useState<InvoiceRow[]>([]);
   const [billingQueue, setBillingQueue] = useState<BillingQueueOutward[]>([]);
-  const [liveRates, setLiveRates] = useState<ActivePricingRate[]>([]);
   const [activeBillingPolicy, setActiveBillingPolicy] =
     useState<EffectiveBillingPolicy>(DEFAULT_BILLING_POLICY);
   const [serverPreview, setServerPreview] = useState<{
     preDiscountTotal: number;
     totalDiscount: number;
     effectivePct: number;
+    /** Only what staff typed: an approved discount rule does not count against the cashier limit */
+    typedPct: number;
     gstTotal: number;
     roundingAmount: number;
     estimatedTotal: number;
     gstRate: number;
+    items: PricedItem[];
   } | null>(null);
-  // "Set the price first" text when an item's Live Rate is 0
+  // Why the bill cannot be priced, for example a rate that is not set
   const [previewMessage, setPreviewMessage] = useState('');
   const cashierMaxDiscountPct = activeBillingPolicy.cashier_max_discount_pct ?? 5;
-  const canOverrideRate =
-    activeBillingPolicy.allow_manual_rate_override || isManagerOrAbove;
   const [selectedQueueBarcodes, setSelectedQueueBarcodes] = useState<Record<string, string[]>>({});
   const [queueScanInput, setQueueScanInput] = useState<Record<string, string>>({});
   const { branches: rawBranches, refreshBranches } = useSyncedBranches();
@@ -263,20 +275,9 @@ export default function Invoices() {
   const [waModalInvoice, setWaModalInvoice] = useState<InvoiceRow | null>(null);
   const [waPhoneInput, setWaPhoneInput] = useState('');
   const [waSending, setWaSending] = useState(false);
-  const [items, setItems] = useState<ItemDraft[]>([
-    {
-      item_name: '22K Gold Jewellery',
-      sku: '',
-      material: 'GOLD',
-      purity: '22K',
-      quantity: 1,
-      net_weight_gm: 10,
-      rate_per_gm: 7100,
-      making_charge_percent: 12,
-      stone_charge: 0,
-      discount_amount: 0,
-    },
-  ]);
+  const [items, setItems] = useState<ItemDraft[]>([{ ...NEW_ITEM, item_name: '22K Gold Jewellery', net_weight_gm: 10 }]);
+  const updateItem = (index: number, change: Partial<ItemDraft>) =>
+    setItems((prev) => prev.map((it, i) => (i === index ? { ...it, ...change } : it)));
 
   const effectiveBranchId = useMemo(() => {
     if (selectedBranchId && branches.some((b) => b.id === selectedBranchId)) {
@@ -284,23 +285,6 @@ export default function Invoices() {
     }
     return branches[0]?.id || '';
   }, [branches, selectedBranchId]);
-
-  const resolveLiveRate = useCallback(
-    (material: string, purity: string, ratesSource: ActivePricingRate[] = liveRates): number => {
-      const mat = (material || 'GOLD').trim().toUpperCase();
-      const pur = (purity || '22K').trim().toUpperCase();
-      const exact = ratesSource.find(
-        (r) => r.material.toUpperCase() === mat && r.purity.toUpperCase() === pur,
-      );
-      if (exact) return exact.ratePerBaseUnit;
-      if (mat === 'DIAMOND') {
-        const anyDiamond = ratesSource.find((r) => r.material.toUpperCase() === 'DIAMOND');
-        if (anyDiamond) return anyDiamond.ratePerBaseUnit;
-      }
-      return mat === 'GOLD' && pur === '22K' ? 7100 : 0;
-    },
-    [liveRates],
-  );
 
   const fetchInvoices = useCallback(async () => {
     setLoading(true);
@@ -331,17 +315,9 @@ export default function Invoices() {
       if (pricingRes && pricingRes.ok) {
         const pJson = await pricingRes.json().catch(() => ({ data: null }));
         const payload = pJson.data || pJson;
-        if (Array.isArray(payload?.rates)) {
-          setLiveRates(payload.rates);
-        }
         if (payload?.billingConfig) {
           setActiveBillingPolicy({
-            default_gst_rate: payload.billingConfig.default_gst_rate ?? 3,
-            rounding_mode: payload.billingConfig.rounding_mode ?? 'NEAREST_RUPEE',
-            default_making_charge_pct: payload.billingConfig.default_making_charge_pct ?? 12,
             cashier_max_discount_pct: payload.billingConfig.cashier_max_discount_pct ?? 5,
-            allow_manual_rate_override:
-              payload.billingConfig.allow_manual_rate_override ?? true,
           });
         }
       }
@@ -362,15 +338,9 @@ export default function Invoices() {
       .then((json) => {
         if (!active || !json) return;
         const payload = json.data || json;
-        if (Array.isArray(payload?.rates)) setLiveRates(payload.rates);
         if (payload?.billingConfig) {
           setActiveBillingPolicy({
-            default_gst_rate: payload.billingConfig.default_gst_rate ?? 3,
-            rounding_mode: payload.billingConfig.rounding_mode ?? 'NEAREST_RUPEE',
-            default_making_charge_pct: payload.billingConfig.default_making_charge_pct ?? 12,
             cashier_max_discount_pct: payload.billingConfig.cashier_max_discount_pct ?? 5,
-            allow_manual_rate_override:
-              payload.billingConfig.allow_manual_rate_override ?? true,
           });
         }
       })
@@ -443,6 +413,8 @@ export default function Invoices() {
           },
           body: JSON.stringify({
             branch_id: effectiveBranchId || undefined,
+            // Items of a pending bill keep their price for 24 hours
+            pending_invoice_id: activePendingInvoice?.id,
             discount_percent: Number.isFinite(parsedDiscountPct) ? parsedDiscountPct : undefined,
             items: items.map((it) => ({
               piece_id: it.piece_id,
@@ -456,7 +428,6 @@ export default function Invoices() {
               diamond_weight_ct: it.diamond_weight_ct || 0,
               rate_per_gm: it.rate_per_gm,
               making_charge_percent: it.making_charge_percent,
-              stone_charge: it.stone_charge || 0,
               discount_amount: isSalesExec ? 0 : it.discount_amount || 0,
             })),
           }),
@@ -465,7 +436,10 @@ export default function Invoices() {
         if (!res.ok) {
           const errBody = (await res.json().catch(() => null)) as { message?: unknown } | null;
           const message = typeof errBody?.message === 'string' ? errBody.message : '';
-          if (!cancelled) setPreviewMessage(/set the price first/i.test(message) ? message : '');
+          if (!cancelled) {
+            setPreviewMessage(message || 'The price could not be calculated.');
+            setServerPreview(null);
+          }
           return;
         }
         setPreviewMessage('');
@@ -477,17 +451,19 @@ export default function Invoices() {
           const effectivePct =
             preDisc > 0 ? Number(((totalDisc / preDisc) * 100).toFixed(2)) : 0;
           setServerPreview({
+            typedPct: preDisc > 0 ? Number((((data.typedDiscountTotal || 0) / preDisc) * 100).toFixed(2)) : 0,
             preDiscountTotal: preDisc,
             totalDiscount: totalDisc,
             effectivePct,
             gstTotal: data.gstTotal || 0,
             roundingAmount: data.roundingAmount || 0,
             estimatedTotal: data.grossBillTotal,
-            gstRate: data.billingConfig?.default_gst_rate ?? activeBillingPolicy.default_gst_rate,
+            gstRate: data.items?.[0]?.gst_rate ?? 0,
+            items: data.items ?? [],
           });
         }
       } catch {
-        // Keep local policy estimate when preview network call fails
+        if (!cancelled) setPreviewMessage('The price could not be calculated. Please check the connection.');
       }
     }, 150);
 
@@ -502,56 +478,25 @@ export default function Invoices() {
     discountPercentInput,
     effectiveBranchId,
     isSalesExec,
-    activeBillingPolicy.default_gst_rate,
+    activePendingInvoice?.id,
   ]);
 
-  const localEstimatedSummary = useMemo(() => {
-    const pct = discountPercentInput.trim() ? parseFloat(discountPercentInput) || 0 : undefined;
-    const gstRate = activeBillingPolicy.default_gst_rate ?? 3;
-    let preDiscountTotal = 0;
-    let totalDiscount = 0;
-    let gstTotal = 0;
-    let rawTotal = 0;
-
-    for (const it of items) {
-      const metal = Math.round(it.net_weight_gm * it.rate_per_gm * (it.quantity || 1));
-      const making = Math.round((metal * (it.making_charge_percent || 0)) / 100);
-      const base = metal + making + (it.stone_charge || 0);
-      const disc = pct !== undefined ? Math.round((base * pct) / 100) : Math.round(it.discount_amount || 0);
-      const taxable = Math.max(0, base - disc);
-      const gst = Math.round((taxable * gstRate) / 100);
-      preDiscountTotal += base;
-      totalDiscount += disc;
-      gstTotal += gst;
-      rawTotal += taxable + gst;
-    }
-
-    let roundedTotal = rawTotal;
-    if (activeBillingPolicy.rounding_mode === 'ROUND_UP') roundedTotal = Math.ceil(rawTotal);
-    else if (activeBillingPolicy.rounding_mode === 'ROUND_DOWN') roundedTotal = Math.floor(rawTotal);
-    else if (activeBillingPolicy.rounding_mode === 'NONE') roundedTotal = Number(rawTotal.toFixed(2));
-    else roundedTotal = Math.round(rawTotal);
-
-    const effectivePct =
-      preDiscountTotal > 0 ? Number(((totalDiscount / preDiscountTotal) * 100).toFixed(2)) : 0;
-    return {
-      preDiscountTotal,
-      totalDiscount,
-      effectivePct,
-      gstTotal,
-      roundingAmount: Number((roundedTotal - rawTotal).toFixed(2)),
-      estimatedTotal: roundedTotal,
-      gstRate,
-    };
-  }, [items, discountPercentInput, activeBillingPolicy]);
-
+  // Only the server works out prices, so the bill can never differ from what this screen shows
   const estimatedSummary =
-    isModalOpen && items.length > 0 && serverPreview ? serverPreview : localEstimatedSummary;
+    isModalOpen && items.length > 0 && serverPreview
+      ? serverPreview
+      : { effectivePct: 0, typedPct: 0, estimatedTotal: 0, gstRate: 0, items: [] as PricedItem[] };
+  const changedByHand = estimatedSummary.items.map((it) => it.typed_changes ?? []);
+  const reasonMissing = items.some((it, i) => (changedByHand[i]?.length ?? 0) > 0 && (it.override_reason?.trim().length ?? 0) < 3);
 
   const handleCreateInvoice = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!customerId && customerPhone.trim() && !isValidIndianMobile(customerPhone)) {
       alert(INDIAN_MOBILE_ERROR);
+      return;
+    }
+    if (reasonMissing) {
+      alert('Please write the reason for each price changed by hand.');
       return;
     }
     setSaving(true);
@@ -781,56 +726,20 @@ export default function Invoices() {
     setDiscountPercentInput('');
     setSchemeIdInput('');
     setItems(
-      itemsToBill.map((oi) => {
-        const comps = oi.piece.product?.components || [];
-        const makingComp = comps.find((c) => c.component_type === 'MAKING');
-        const stoneSum = comps
-          .filter((c) => c.component_type === 'STONE' || c.component_type === 'OTHER')
-          .reduce((s, c) => s + (c.fixed_charge || 0), 0);
-        const diamondCompCt = comps
-          .filter((c) => c.component_type === 'DIAMOND')
-          .reduce((s, c) => s + (c.weight || 0), 0);
-        const diamondCt = diamondCompCt > 0 ? diamondCompCt : oi.piece.diamond_weight_ct ?? 0;
-        const diamondRate =
-          diamondCt > 0 && oi.piece.material.toUpperCase() !== 'DIAMOND'
-            ? resolveLiveRate('DIAMOND', 'VVS')
-            : 0;
-        const baseStone = stoneSum > 0 ? stoneSum : oi.piece.stone_charge ?? 0;
-        const resolvedStone = Math.round(baseStone + diamondCt * diamondRate);
-
-        const ratePerGm = resolveLiveRate(oi.piece.material, oi.piece.purity);
-        const netWt = oi.piece.actual_net_weight_gm ?? oi.piece.net_gold_weight_gm;
-        const metalVal = netWt * ratePerGm;
-        const baseMakingPct =
-          makingComp?.percentage_charge ??
-          oi.piece.making_charge_pct ??
-          activeBillingPolicy.default_making_charge_pct ??
-          12;
-        const fixedMaking = makingComp?.fixed_charge ?? oi.piece.making_charge_fixed ?? 0;
-        const effectiveMakingPct =
-          fixedMaking > 0 && metalVal > 0
-            ? Number((baseMakingPct + (fixedMaking / metalVal) * 100).toFixed(2))
-            : baseMakingPct;
-
-        return {
-          piece_id: oi.piece.id,
-          barcode: oi.piece.barcode || undefined,
-          product_id: oi.piece.product_id || oi.piece.product?.id || undefined,
-          category_name: oi.piece.product?.category?.name || undefined,
-          item_name: oi.piece.product?.name || oi.piece.item_name,
-          sku: oi.piece.product?.sku || oi.piece.barcode || '',
-          material: oi.piece.material,
-          purity: oi.piece.purity,
-          quantity: 1,
-          gross_weight_gm: oi.piece.gross_weight_gm,
-          net_weight_gm: netWt,
-          diamond_weight_ct: diamondCt,
-          rate_per_gm: ratePerGm,
-          making_charge_percent: effectiveMakingPct,
-          stone_charge: resolvedStone,
-          discount_amount: 0,
-        };
-      }),
+      itemsToBill.map((oi) => ({
+        piece_id: oi.piece.id,
+        barcode: oi.piece.barcode || undefined,
+        product_id: oi.piece.product_id || oi.piece.product?.id || undefined,
+        category_name: oi.piece.product?.category?.name || undefined,
+        item_name: oi.piece.product?.name || oi.piece.item_name,
+        sku: oi.piece.product?.sku || oi.piece.barcode || '',
+        material: oi.piece.material,
+        purity: oi.piece.purity,
+        quantity: 1,
+        gross_weight_gm: oi.piece.gross_weight_gm,
+        net_weight_gm: oi.piece.actual_net_weight_gm ?? oi.piece.net_gold_weight_gm,
+        discount_amount: 0,
+      })),
     );
     setIsModalOpen(true);
   };
@@ -844,38 +753,30 @@ export default function Invoices() {
       setCustomerId(inv.customer?.id);
       setCustomerPhone(inv.customer?.phone || '');
       setCustomerName(inv.customer?.fullName || '');
-      setDiscountPercentInput(inv.discountPercent ? String(inv.discountPercent) : '');
+      // The discount of each item is kept in its own field
+      setDiscountPercentInput('');
       setSchemeIdInput('');
       setTxnRef('');
       setRemarks('');
       setItems(
-        inv.items.map((it) => {
-          const effectiveRate = it.ratePerGm || resolveLiveRate(it.material, it.purity);
-          const metalVal = (it.netWeightGm || 0) * effectiveRate * (it.quantity || 1);
-          const computedMakingPct =
-            metalVal > 0 && it.makingCharge !== undefined
-              ? Number(((it.makingCharge / metalVal) * 100).toFixed(2))
-              : activeBillingPolicy.default_making_charge_pct ?? 12;
-          return {
-            piece_id: it.pieceId || undefined,
-            barcode: it.barcode || undefined,
-            item_name: it.itemName,
-            sku: it.sku || it.barcode || '',
-            material: it.material,
-            purity: it.purity,
-            quantity: it.quantity || 1,
-            gross_weight_gm: it.grossWeightGm ?? it.netWeightGm,
-            net_weight_gm: it.netWeightGm,
-            rate_per_gm: effectiveRate,
-            making_charge_percent: computedMakingPct,
-            stone_charge: 0,
-            discount_amount: it.discountAmount || 0,
-          };
-        }),
+        inv.items.map((it) => ({
+          piece_id: it.pieceId || undefined,
+          product_id: it.productId || undefined,
+          barcode: it.barcode || undefined,
+          item_name: it.itemName,
+          sku: it.sku || it.barcode || '',
+          material: it.material,
+          purity: it.purity,
+          quantity: it.quantity || 1,
+          gross_weight_gm: it.grossWeightGm ?? it.netWeightGm,
+          net_weight_gm: it.netWeightGm,
+          diamond_weight_ct: it.diamondWeightCt || undefined,
+          discount_amount: it.discountAmount || 0,
+        })),
       );
       setIsModalOpen(true);
     },
-    [resolveLiveRate, activeBillingPolicy.default_making_charge_pct],
+    [],
   );
 
   const handleCancelPending = useCallback(
@@ -1228,20 +1129,7 @@ export default function Invoices() {
               setActiveOutwardId(undefined);
               setDiscountPercentInput('');
               setSchemeIdInput('');
-              setItems([
-                {
-                  item_name: '22K Gold Jewellery',
-                  sku: '',
-                  material: 'GOLD',
-                  purity: '22K',
-                  quantity: 1,
-                  net_weight_gm: 10,
-                  rate_per_gm: resolveLiveRate('GOLD', '22K'),
-                  making_charge_percent: activeBillingPolicy.default_making_charge_pct ?? 12,
-                  stone_charge: 0,
-                  discount_amount: 0,
-                },
-              ]);
+              setItems([{ ...NEW_ITEM, item_name: '22K Gold Jewellery', net_weight_gm: 10 }]);
               setIsModalOpen(true);
             }}
             className="flex items-center space-x-2 px-4 py-2.5 bg-gold-500 text-on-accent font-bold rounded-xl hover:bg-gold-400 transition text-sm shadow-lg shadow-gold-500/20"
@@ -1594,21 +1482,7 @@ export default function Invoices() {
                   <button
                     type="button"
                     onClick={() =>
-                      setItems((prev) => [
-                        ...prev,
-                        {
-                          item_name: '',
-                          sku: '',
-                          material: 'GOLD',
-                          purity: '22K',
-                          quantity: 1,
-                          net_weight_gm: 5,
-                          rate_per_gm: resolveLiveRate('GOLD', '22K'),
-                          making_charge_percent: activeBillingPolicy.default_making_charge_pct ?? 12,
-                          stone_charge: 0,
-                          discount_amount: 0,
-                        },
-                      ])
+                      setItems((prev) => [...prev, { ...NEW_ITEM }])
                     }
                     className="text-xs text-info-400 hover:text-info-300 font-semibold"
                   >
@@ -1645,7 +1519,7 @@ export default function Invoices() {
                               ...it,
                               material: nextMat,
                               purity: nextPurity,
-                              rate_per_gm: resolveLiveRate(nextMat, nextPurity),
+                              rate_per_gm: undefined,
                             };
                             setItems(next);
                           }}
@@ -1667,7 +1541,7 @@ export default function Invoices() {
                             next[idx] = {
                               ...it,
                               purity: nextPurity,
-                              rate_per_gm: resolveLiveRate(it.material, nextPurity) || it.rate_per_gm,
+                              rate_per_gm: undefined,
                             };
                             setItems(next);
                           }}
@@ -1683,6 +1557,7 @@ export default function Invoices() {
                           type="number"
                           step="0.01"
                           min="0"
+                          disabled={Boolean(it.piece_id) && !isManagerOrAbove}
                           value={it.net_weight_gm}
                           onChange={(e) => {
                             const next = [...items];
@@ -1694,34 +1569,34 @@ export default function Invoices() {
                       </div>
                       <div>
                         <label className="block text-[11px] text-ink-400 mb-1">
-                          Rate/gm (₹) {!canOverrideRate ? '• Locked' : ''}
+                          Rate/gm (₹) {!isManagerOrAbove ? '• Automatic' : ''}
                         </label>
                         <input
                           type="number"
                           min="0"
-                          disabled={!canOverrideRate}
-                          value={it.rate_per_gm}
+                          disabled={!isManagerOrAbove}
+                          value={it.rate_per_gm ?? ''}
+                          placeholder={String(estimatedSummary.items[idx]?.rate_per_gm ?? '')}
                           onChange={(e) => {
-                            const next = [...items];
-                            next[idx] = { ...it, rate_per_gm: parseFloat(e.target.value) || 0 };
-                            setItems(next);
+                            updateItem(idx, { rate_per_gm: parseFloat(e.target.value) || undefined });
                           }}
                           className="w-full bg-surface border border-fg/10 rounded px-3 py-1.5 text-heading disabled:opacity-60 text-sm"
                         />
                       </div>
                       <div>
-                        <label className="block text-[11px] text-ink-400 mb-1">Making %</label>
+                        <label className="block text-[11px] text-ink-400 mb-1">Making % {!isManagerOrAbove ? '• Automatic' : ''}</label>
                         <input
                           type="number"
                           step="0.5"
                           min="0"
-                          value={it.making_charge_percent}
+                          disabled={!isManagerOrAbove}
+                          value={it.making_charge_percent ?? ''}
+                          placeholder={String(estimatedSummary.items[idx]?.making_charge_percent ?? '')}
                           onChange={(e) => {
-                            const next = [...items];
-                            next[idx] = { ...it, making_charge_percent: parseFloat(e.target.value) || 0 };
-                            setItems(next);
+                            const typed = parseFloat(e.target.value);
+                            updateItem(idx, { making_charge_percent: Number.isNaN(typed) ? undefined : typed });
                           }}
-                          className="w-full bg-surface border border-fg/10 rounded px-3 py-1.5 text-heading text-sm"
+                          className="w-full bg-surface border border-fg/10 rounded px-3 py-1.5 text-heading disabled:opacity-60 text-sm"
                         />
                       </div>
                       {!isSalesExec && (
@@ -1753,6 +1628,33 @@ export default function Invoices() {
                         )}
                       </div>
                     </div>
+                    {estimatedSummary.items[idx] && (
+                      <p className="text-[12px] text-ink-400">
+                        Making ₹{estimatedSummary.items[idx].making_charge.toLocaleString('en-IN')}
+                        {estimatedSummary.items[idx].stone_charge > 0 &&
+                          ` • Stones ₹${estimatedSummary.items[idx].stone_charge.toLocaleString('en-IN')}`}
+                        {estimatedSummary.items[idx].discount_amount > 0 &&
+                          ` • Discount ₹${estimatedSummary.items[idx].discount_amount.toLocaleString('en-IN')}`}
+                        {` • GST ${estimatedSummary.items[idx].gst_rate}% • Total ₹${estimatedSummary.items[idx].line_total.toLocaleString('en-IN')}`}
+                        {estimatedSummary.items[idx].rate_source === 'HELD' && ' • Price kept from the pending bill (24 hours)'}
+                      </p>
+                    )}
+                    {(changedByHand[idx]?.length ?? 0) > 0 && (
+                      <div>
+                        <label htmlFor={`reason-${idx}`} className="block text-[12px] text-warning-300 mb-1">
+                          The {changedByHand[idx].join(' and ')} was changed by hand. Reason *
+                        </label>
+                        <input
+                          id={`reason-${idx}`}
+                          type="text"
+                          maxLength={300}
+                          value={it.override_reason ?? ''}
+                          onChange={(e) => updateItem(idx, { override_reason: e.target.value })}
+                          placeholder="For example: agreed price for a regular customer"
+                          className="w-full bg-surface border border-warning-500/30 rounded px-3 py-1.5 text-heading text-sm"
+                        />
+                      </div>
+                    )}
                   </div>
                 ))}
               </div>
@@ -1776,9 +1678,9 @@ export default function Invoices() {
                         className="w-full bg-canvas border border-fg/10 rounded-lg px-3 py-2 text-heading text-sm"
                       />
                       {!isManagerOrAbove &&
-                        estimatedSummary.effectivePct > cashierMaxDiscountPct + 0.001 && (
+                        estimatedSummary.typedPct > cashierMaxDiscountPct + 0.001 && (
                           <p className="text-[11px] text-warning-300 mt-1">
-                            {estimatedSummary.effectivePct}% exceeds Cashier limit ({cashierMaxDiscountPct}%). Only a Manager can apply higher discount.
+                            {estimatedSummary.typedPct}% exceeds Cashier limit ({cashierMaxDiscountPct}%). Only a Manager can apply higher discount.
                           </p>
                         )}
                     </div>

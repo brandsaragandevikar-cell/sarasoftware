@@ -40,6 +40,7 @@ import {
   normalizePhone,
 } from '../common/utils/phone.util';
 import { PricingEngineService } from '../pricing-engine/pricing-engine.service';
+import type { SavedBillItem } from '../pricing-engine/price-hold.util';
 import type { EffectiveBillingConfig, LinePricingInput } from '../pricing-engine/pricing-engine.types';
 import { StockLedgerService } from '../stock-ledger/stock-ledger.service';
 import { WhatsAppService } from '../whatsapp/whatsapp.service';
@@ -56,6 +57,14 @@ import {
   SendInvoiceWhatsAppDto,
   UpdatePendingInvoiceDto,
 } from './dto/create-invoice.dto';
+
+/** The part of a saved bill's discount that staff typed; discounts from pricing rules are not counted. */
+function typedDiscountOf(items: Array<{ discount_amount?: number | null; pricing_snapshot?: unknown }>): number {
+  return items.reduce((sum, i) => {
+    const typed = (i.pricing_snapshot as { typed_discount?: number } | null | undefined)?.typed_discount;
+    return sum + (typed ?? i.discount_amount ?? 0);
+  }, 0);
+}
 
 @Injectable()
 export class InvoicesService {
@@ -547,6 +556,8 @@ export class InvoicesService {
       currentPendingInvoiceId: string | null;
       overallDiscountPercent?: number;
       actorRole?: string;
+      /** Items already saved on the pending bill: they keep their price for 24 hours */
+      savedItems?: SavedBillItem[];
     },
   ) {
     const outwardPiecesById = new Map<string, any>();
@@ -676,48 +687,17 @@ export class InvoicesService {
         billedPieceIds.push(linkedPiece.id);
       }
 
-      const pieceDefaults = linkedPiece
-        ? await this.pricing.resolvePiecePricingDefaults(linkedPiece)
-        : { stone_charge: 0, diamond_weight_ct: 0 };
-
-      const qty = linkedPiece ? 1 : Math.max(1, Math.round(item.quantity || 1));
-      const material = (item.material || linkedPiece?.material || 'GOLD').toUpperCase();
-      const purity = (item.purity || linkedPiece?.purity || '22K').toUpperCase();
-      const netWt =
-        item.net_weight_gm ??
-        linkedPiece?.actual_net_weight_gm ??
-        linkedPiece?.net_gold_weight_gm ??
-        item.gross_weight_gm ??
-        0;
-      const grossWt =
-        item.gross_weight_gm ??
-        linkedPiece?.actual_gross_weight_gm ??
-        linkedPiece?.gross_weight_gm ??
-        netWt;
-      const stoneWt =
-        linkedPiece?.actual_stone_weight_gm ?? linkedPiece?.stone_weight_gm ?? 0;
-      const diamondWt = item.diamond_weight_ct ?? pieceDefaults.diamond_weight_ct ?? 0;
-
-      lineInputs.push({
-        item_name: item.item_name.trim() || linkedPiece?.item_name,
-        material,
-        purity,
-        quantity: qty,
-        net_weight_gm: netWt,
-        gross_weight_gm: grossWt,
-        stone_weight_gm: stoneWt,
-        diamond_weight_ct: diamondWt,
-        rate_per_gm: item.rate_per_gm,
-        making_charge: item.making_charge,
-        making_charge_percent: item.making_charge_percent ?? pieceDefaults.making_charge_percent,
-        making_charge_fixed:
-          item.making_charge === undefined ? pieceDefaults.making_charge_fixed : undefined,
-        stone_charge: item.stone_charge !== undefined ? item.stone_charge : pieceDefaults.stone_charge,
-        discount_amount: item.discount_amount,
-        discount_percent: item.discount_percent,
-        gst_rate: item.gst_rate,
-        applyDefaultMakingCharge: Boolean(linkedPiece),
+      const product =
+        linkedPiece?.product ??
+        (item.product_id
+          ? await this.prisma.product?.findUnique({ where: { id: item.product_id }, include: { components: true } })
+          : null);
+      const line = await this.pricing.billLine(item, linkedPiece, product, {
+        saved: options.savedItems,
+        actorRole: options.actorRole,
       });
+      lineInputs.push(line);
+      const stoneWt = linkedPiece?.actual_stone_weight_gm ?? linkedPiece?.stone_weight_gm ?? 0;
 
       lineMeta.push({
         product_id: item.product_id || linkedPiece?.product_id || null,
@@ -744,6 +724,7 @@ export class InvoicesService {
       overallDiscountPercent: options.overallDiscountPercent,
       actorRole: options.actorRole,
       enforceManualOverridePolicy: true,
+      requireReason: true,
     });
 
     const computedItems = priced.items.map((line, idx) => ({
@@ -770,6 +751,7 @@ export class InvoicesService {
       gst_rate: line.gst_rate,
       gst_amount: line.gst_amount,
       line_total: line.line_total,
+      pricing_snapshot: line.snapshot as Prisma.InputJsonObject,
     }));
 
     return {
@@ -779,6 +761,12 @@ export class InvoicesService {
       makingChargesTotal: priced.makingChargesTotal,
       stoneChargesTotal: priced.stoneChargesTotal,
       discountTotal: priced.discountTotal,
+      typedDiscountTotal: priced.typedDiscountTotal,
+      typedChanges: priced.items.flatMap((line, idx) =>
+        line.typed_changes.length > 0
+          ? [{ item: lineMeta[idx].item_name, changes: line.typed_changes, reason: line.snapshot.reason, calculated: line.calculated_total, billed: line.line_total }]
+          : [],
+      ),
       preDiscountTotal: priced.preDiscountTotal,
       gstTotal: priced.gstTotal,
       totalGoldWeightGm: priced.totalGoldWeightGm,
@@ -1055,7 +1043,7 @@ export class InvoicesService {
       actor,
       billingConfig.cashier_max_discount_pct ?? 5,
       calc.preDiscountTotal,
-      calc.discountTotal,
+      calc.typedDiscountTotal,
       dto.discount_percent,
     );
 
@@ -1143,7 +1131,7 @@ export class InvoicesService {
             subtotal: calc.subtotal,
             making_charges_total: calc.makingChargesTotal,
             stone_charges_total: calc.stoneChargesTotal,
-            discount_amount: 0,
+            discount_amount: calc.discountTotal,
             gst_amount: calc.gstTotal,
             rounding_amount: roundingAmount,
             scheme_id: null,
@@ -1272,7 +1260,7 @@ export class InvoicesService {
           })
         : fallbackInvoiceNumber;
 
-      const discountAppliedNow = calc.discountTotal > 0;
+      const discountAppliedNow = calc.typedDiscountTotal > 0;
       const invoice = await tx.jewelleryInvoice.create({
         data: {
           invoice_number: invoiceNumber,
@@ -1345,6 +1333,7 @@ export class InvoicesService {
             sellingCounterOutwardId: counterOutward?.id || null,
             pieceIds: calc.billedPieceIds,
             discountAmount: calc.discountTotal,
+            typedChanges: calc.typedChanges as Prisma.InputJsonArray,
             totalAmount: netPayableTotal,
             amountPaid,
           },
@@ -1442,6 +1431,7 @@ export class InvoicesService {
       {
         requireCashierConfirmedCustody: false,
         currentPendingInvoiceId: existing.id,
+        savedItems: existing.items,
         overallDiscountPercent: dto.discount_percent,
         actorRole: actor.role,
       },
@@ -1451,10 +1441,10 @@ export class InvoicesService {
       actor,
       billingConfig.cashier_max_discount_pct ?? 5,
       calc.preDiscountTotal,
-      calc.discountTotal,
+      calc.typedDiscountTotal,
       dto.discount_percent,
       {
-        discount_amount: existing.discount_amount,
+        discount_amount: typedDiscountOf(existing.items),
         discount_applied_by_id: existing.discount_applied_by_id,
       },
     );
@@ -1477,7 +1467,7 @@ export class InvoicesService {
 
     const discountChanged =
       dto.discount_percent !== undefined ||
-      Math.abs(calc.discountTotal - existing.discount_amount) >= 0.01;
+      Math.abs(calc.typedDiscountTotal - typedDiscountOf(existing.items)) >= 0.01;
 
     const updated = await this.prisma.$transaction(async (tx) => {
       if (typeof (tx as any).$queryRaw === 'function') {
@@ -1527,12 +1517,12 @@ export class InvoicesService {
           stone_charges_total: calc.stoneChargesTotal,
           discount_amount: calc.discountTotal,
           discount_applied_by_id: discountChanged
-            ? calc.discountTotal > 0
+            ? calc.typedDiscountTotal > 0
               ? actor.userId
               : null
             : existing.discount_applied_by_id,
           discount_applied_at: discountChanged
-            ? calc.discountTotal > 0
+            ? calc.typedDiscountTotal > 0
               ? new Date()
               : null
             : existing.discount_applied_at,
@@ -1562,6 +1552,7 @@ export class InvoicesService {
           },
           new_values: {
             discountAmount: calc.discountTotal,
+            typedChanges: calc.typedChanges as Prisma.InputJsonArray,
             totalAmount: netPayableTotal,
             pieceIds: calc.billedPieceIds,
             removedPieceIds,
@@ -1638,6 +1629,7 @@ export class InvoicesService {
       {
         requireCashierConfirmedCustody: true,
         currentPendingInvoiceId: existing.id,
+        savedItems: existing.items,
         overallDiscountPercent: dto.discount_percent,
         actorRole: actor.role,
       },
@@ -1647,10 +1639,10 @@ export class InvoicesService {
       actor,
       billingConfig.cashier_max_discount_pct ?? 5,
       calc.preDiscountTotal,
-      calc.discountTotal,
+      calc.typedDiscountTotal,
       dto.discount_percent,
       {
-        discount_amount: existing.discount_amount,
+        discount_amount: typedDiscountOf(existing.items),
         discount_applied_by_id: existing.discount_applied_by_id,
       },
     );
@@ -1679,10 +1671,9 @@ export class InvoicesService {
     const newPieceIdSet = new Set(calc.billedPieceIds);
     const removedPieceIds = oldPieceIds.filter((id) => !newPieceIdSet.has(id));
     const lockPieceIds = Array.from(new Set([...oldPieceIds, ...calc.billedPieceIds]));
-    const itemsChanged = Boolean(dto.items || dto.discount_percent !== undefined);
     const discountChanged =
       dto.discount_percent !== undefined ||
-      Math.abs(calc.discountTotal - existing.discount_amount) >= 0.01;
+      Math.abs(calc.typedDiscountTotal - typedDiscountOf(existing.items)) >= 0.01;
 
     const finalized = await this.prisma.$transaction(async (tx) => {
       if (typeof (tx as any).$queryRaw === 'function') {
@@ -1748,9 +1739,8 @@ export class InvoicesService {
         }
       }
 
-      if (itemsChanged) {
-        await tx.jewelleryInvoiceItem.deleteMany({ where: { invoice_id: existing.id } });
-      }
+      // The price can also change because the 24-hour hold is over, so the items are always saved again
+      await tx.jewelleryInvoiceItem.deleteMany({ where: { invoice_id: existing.id } });
 
       const invoice = await tx.jewelleryInvoice.update({
         where: { id: existing.id },
@@ -1758,12 +1748,12 @@ export class InvoicesService {
           customer_id: customerId,
           cashier_id: actor.userId,
           discount_applied_by_id: discountChanged
-            ? calc.discountTotal > 0
+            ? calc.typedDiscountTotal > 0
               ? actor.userId
               : null
             : existing.discount_applied_by_id,
           discount_applied_at: discountChanged
-            ? calc.discountTotal > 0
+            ? calc.typedDiscountTotal > 0
               ? new Date()
               : null
             : existing.discount_applied_at,
@@ -1783,7 +1773,7 @@ export class InvoicesService {
           is_finalized: true,
           finalized_at: new Date(),
           remarks: dto.remarks !== undefined ? dto.remarks : existing.remarks,
-          ...(itemsChanged ? { items: { create: calc.computedItems } } : {}),
+          items: { create: calc.computedItems },
           payments: paymentEntries.length
             ? {
                 create: paymentEntries.map((p, idx) => ({
@@ -1826,6 +1816,7 @@ export class InvoicesService {
             cashierId: actor.userId,
             discountAppliedById: invoice.discount_applied_by_id,
             discountAmount: calc.discountTotal,
+            typedChanges: calc.typedChanges as Prisma.InputJsonArray,
             totalAmount: netPayableTotal,
             amountPaid,
             status: invoiceStatus,

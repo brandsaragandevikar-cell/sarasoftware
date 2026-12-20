@@ -1,5 +1,6 @@
 import { lazy, Suspense, useEffect } from 'react';
 import {
+  Calculator,
   Package,
   LayoutDashboard,
   Settings as SettingsIcon,
@@ -44,6 +45,7 @@ const Customers = lazy(() => import('./pages/Customers'));
 const Invoices = lazy(() => import('./pages/Invoices'));
 const Settings = lazy(() => import('./pages/Settings'));
 const WebsiteContent = lazy(() => import('./pages/WebsiteContent'));
+const PricingRules = lazy(() => import('./pages/PricingRules'));
 const Masters = lazy(() => import('./pages/Masters'));
 const PurchaseInwards = lazy(() => import('./pages/PurchaseInwards'));
 const BarcodeDept = lazy(() => import('./pages/BarcodeDept'));
@@ -141,6 +143,13 @@ function App() {
               <span className="font-medium">
                 Live Rates {!perms.canEditRates ? '(View)' : ''}
               </span>
+            </NavLink>
+          )}
+
+          {(perms.canEditRates || perms.canApprovePricing) && (
+            <NavLink to="/pricing-rules" className={navLinkClass}>
+              <Calculator className="w-5 h-5" />
+              <span className="font-medium">Pricing Rules</span>
             </NavLink>
           )}
 
@@ -313,6 +322,10 @@ function App() {
             <Route
               path="/rates"
               element={perms.canViewRates ? <LiveRates /> : <Navigate to="/" replace />}
+            />
+            <Route
+              path="/pricing-rules"
+              element={perms.canEditRates || perms.canApprovePricing ? <PricingRules /> : <Navigate to="/" replace />}
             />
             <Route
               path="/categories"

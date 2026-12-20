@@ -107,6 +107,11 @@ export class PricingPreviewItemDto {
 }
 
 export class PreviewLinePricingDto {
+  @ApiPropertyOptional({ description: 'Pending invoice being edited: its items keep their price for 24 hours' })
+  @IsOptional()
+  @IsString()
+  pending_invoice_id?: string;
+
   @ApiPropertyOptional({ description: 'Optional branch UUID to apply branch BillingConfig' })
   @IsOptional()
   @IsString()
@@ -169,6 +174,12 @@ export class PreviewProductComponentDto {
   @IsNumber()
   @Min(0)
   percentage_charge?: number;
+
+  @ApiPropertyOptional({ example: 850, description: 'Making charge in Rs per gram' })
+  @IsOptional()
+  @IsNumber()
+  @Min(0)
+  per_gram_charge?: number;
 }
 
 export class PreviewProductPricingDto {
@@ -176,6 +187,16 @@ export class PreviewProductPricingDto {
   @IsOptional()
   @IsString()
   sku?: string;
+
+  @ApiPropertyOptional({ description: 'Saved product, so that rules made for it apply' })
+  @IsOptional()
+  @IsString()
+  product_id?: string;
+
+  @ApiPropertyOptional({ description: 'Category, so that its making, discount and GST rules apply' })
+  @IsOptional()
+  @IsString()
+  category_id?: string;
 
   @ApiPropertyOptional({ description: 'Optional branch UUID for branch GST/rounding policy' })
   @IsOptional()

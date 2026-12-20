@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import { SearchableMultiSelect } from '../components/SearchableMultiSelect';
 import { API_BASE, BACKEND_ORIGIN } from '../utils/api';
+import { PriceHistoryPanel } from '../components/PriceHistoryPanel';
 import { PurityInput } from '../components/PurityInput';
 import { purityForMaterial, purityLabel } from '../utils/liveRates';
 import type { CategoryAttribute } from '../utils/categoryAttributes';
@@ -58,11 +59,13 @@ interface ProductPricePreview {
     stone: number;
     other: number;
     subtotal: number;
+    discount: number;
     gst: number;
     total: number;
   };
   /** "Set the price first" text when the Live Rate of its metal is 0 */
   rate_missing?: string;
+  making_source?: 'PRODUCT' | 'RULE' | 'DEFAULT' | 'NONE';
 }
 
 export default function ProductForm() {
@@ -211,6 +214,7 @@ export default function ProductForm() {
           rate_source: c.rate_source || undefined,
           fixed_charge: c.fixed_charge ? Number(c.fixed_charge) : undefined,
           percentage_charge: c.percentage_charge ? Number(c.percentage_charge) : undefined,
+          per_gram_charge: c.per_gram_charge ? Number(c.per_gram_charge) : undefined,
         }));
         const res = await fetch(`${API_BASE}/pricing/product-preview`, {
           method: 'POST',
@@ -220,6 +224,8 @@ export default function ProductForm() {
           },
           body: JSON.stringify({
             sku: formData.sku || 'PREVIEW',
+            product_id: id,
+            category_id: selectedCategoryIds[0] || undefined,
             branch_id: formData.branch_ids?.[0] || undefined,
             components: sanitizedComponents,
           }),
@@ -241,7 +247,7 @@ export default function ProductForm() {
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [token, formData.sku, formData.branch_ids, formData.components]);
+  }, [token, id, selectedCategoryIds, formData.sku, formData.branch_ids, formData.components]);
 
   const submitProduct = async (publishForDispatch: boolean) => {
     if (publishForDispatch && selectedCategoryIds.length === 0) {
@@ -286,7 +292,8 @@ export default function ProductForm() {
         component_type: rest.component_type === 'MAKING_CHARGE' ? 'MAKING' : rest.component_type,
         weight: rest.weight ? Number(rest.weight) : undefined,
         fixed_charge: rest.fixed_charge ? Number(rest.fixed_charge) : undefined,
-        percentage_charge: rest.percentage_charge ? Number(rest.percentage_charge) : undefined
+        percentage_charge: rest.percentage_charge ? Number(rest.percentage_charge) : undefined,
+        per_gram_charge: rest.per_gram_charge ? Number(rest.per_gram_charge) : undefined
       };
     });
 
@@ -781,9 +788,15 @@ export default function ProductForm() {
                     <input type="number" value={comp.fixed_charge || ''} onChange={e => updateComponent(i, 'fixed_charge', e.target.value)} className="w-full bg-surface border border-fg/10 rounded text-sm px-2 py-1.5 text-heading" />
                   </div>
                   <div>
-                    <label className="block text-xs font-medium text-ink-500 mb-1 uppercase tracking-wider">% Charge (e.g. Tax)</label>
+                    <label className="block text-xs font-medium text-ink-500 mb-1 uppercase tracking-wider">{comp.component_type === 'MAKING' ? 'Making % of metal' : '% Charge'}</label>
                     <input type="number" value={comp.percentage_charge || ''} onChange={e => updateComponent(i, 'percentage_charge', e.target.value)} className="w-full bg-surface border border-fg/10 rounded text-sm px-2 py-1.5 text-heading" />
                   </div>
+                  {comp.component_type === 'MAKING' && (
+                    <div>
+                      <label className="block text-xs font-medium text-ink-500 mb-1 uppercase tracking-wider">Making ₹ per gram</label>
+                      <input type="number" min="0" step="0.01" value={comp.per_gram_charge || ''} onChange={e => updateComponent(i, 'per_gram_charge', e.target.value)} className="w-full bg-surface border border-fg/10 rounded text-sm px-2 py-1.5 text-heading" />
+                    </div>
+                  )}
                 </div>
 
                 <button type="button" onClick={() => removeComponent(i)} className="absolute top-2 right-2 p-1.5 bg-danger-500/10 text-danger-400 rounded opacity-0 group-hover:opacity-100 transition-opacity hover:bg-danger-500/20">
@@ -791,7 +804,7 @@ export default function ProductForm() {
                 </button>
               </div>
             ))}
-            {formData.components.length === 0 && <div className="text-center py-6 text-ink-500 text-sm border border-dashed border-fg/10 rounded-xl">No pricing components defined. Product will show as ₹0.</div>}
+            {formData.components.length === 0 && <div className="text-center py-6 text-ink-500 text-sm border border-dashed border-fg/10 rounded-xl">No pricing components defined. The website shows “Price on Request”.</div>}
           </div>
 
           {formData.components.length > 0 && pricePreview && (
@@ -806,6 +819,12 @@ export default function ProductForm() {
               </div>
               {pricePreview.rate_missing && (
                 <p role="alert" className="text-sm text-warning-300">{pricePreview.rate_missing}</p>
+              )}
+              {!pricePreview.rate_missing && (
+                <p className="text-xs text-ink-400">
+                  Making charge: {pricePreview.making_source === 'RULE' ? 'from a pricing rule' : pricePreview.making_source === 'DEFAULT' ? 'default %, because this product and the pricing rules have none' : 'typed on this product'}
+                  {pricePreview.price_breakup.discount > 0 && ` • Discount rule: −₹${pricePreview.price_breakup.discount.toLocaleString('en-IN')}`}
+                </p>
               )}
               <div className="grid grid-cols-2 sm:grid-cols-6 gap-3 text-xs">
                 <div>
@@ -838,6 +857,8 @@ export default function ProductForm() {
             </div>
           )}
         </div>
+
+        {id && <PriceHistoryPanel productId={id} />}
 
         <div className="flex flex-wrap justify-end gap-4">
           <button type="button" onClick={() => navigate('/products')} className="px-6 py-3 rounded-xl text-ink-400 font-medium hover:text-heading transition">Cancel</button>
