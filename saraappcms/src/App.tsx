@@ -22,7 +22,7 @@ import {
   Globe,
 } from 'lucide-react';
 import { NavLink, Routes, Route, Navigate } from 'react-router-dom';
-import { ProductUploader } from './components/ProductUploader';
+import { ProductExcel } from './components/product-excel/ProductExcel';
 import Login from './pages/Login';
 import { ThemeToggle } from './components/ThemeToggle';
 import { useAuthStore } from './store/authStore';
@@ -394,18 +394,7 @@ function App() {
             <Route
               path="/products/import"
               element={
-                perms.canViewCatalog ? (
-                  <>
-                    <div className="mb-8">
-                      <h3 className="text-xl text-ink-400">Bulk Operations</h3>
-                    </div>
-                    <div className="flex justify-center mt-12">
-                      <ProductUploader />
-                    </div>
-                  </>
-                ) : (
-                  <Navigate to="/" replace />
-                )
+                perms.canViewCatalog ? <ProductExcel /> : <Navigate to="/" replace />
               }
             />
             <Route path="/settings" element={<Settings />} />

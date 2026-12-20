@@ -121,6 +121,8 @@ export class PriceSetupService {
             })),
           ),
         });
+        // So an Excel downloaded before this shows that the product was changed since
+        await tx.product.updateMany({ where: { id: { in: ids } }, data: { updated_at: new Date() } });
         await this.audit(tx, actor, 'PRICE_SETUP_APPLIED', batchId, { products: plans.length, skus: plans.map((p) => p.row.sku) });
         return this.history.recordIn(tx, ids);
       },
@@ -139,6 +141,8 @@ export class PriceSetupService {
         if (components.length === 0) throw new NotFoundException('Nothing is left to undo for this run.');
         await tx.productComponent.deleteMany({ where: ofBatch });
         const ids = [...new Set(components.map((c) => c.product_id))];
+        // So an Excel downloaded before this shows that the product was changed since
+        await tx.product.updateMany({ where: { id: { in: ids } }, data: { updated_at: new Date() } });
         await this.audit(tx, actor, 'PRICE_SETUP_UNDONE', batchId, { products: ids.length });
         await this.history.recordIn(tx, ids);
         return ids.length;

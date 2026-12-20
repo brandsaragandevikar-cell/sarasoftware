@@ -107,15 +107,49 @@ describe('planImport', () => {
       { component_type: 'METAL', material: 'GOLD', purity: '22K', weight: 5 },
       { component_type: 'MAKING', percentage_charge: 12 },
     ]);
-    const diamond = plan([{ ...priced, 'Diamond Weight (ct)': 0.5 }])[0];
-    expect(diamond.product!.components).toBeUndefined();
-    expect(diamond.warnings.join()).toContain('stays on request');
+    const diamond = { ...priced, Metal: 'Gold, Diamond', 'Diamond Weight (ct)': 0.5, 'Diamond Quality': 'vs-gh', 'Stone Charge Rs': '1,500' };
+    expect(plan([diamond])[0].product!.components).toMatchObject([
+      { component_type: 'METAL' },
+      { component_type: 'MAKING' },
+      { component_type: 'DIAMOND', purity: 'VS-GH', weight: 0.5, weight_unit: 'CT' },
+      { component_type: 'STONE', fixed_charge: 1500 },
+    ]);
+    const noWeight = plan([{ ...diamond, 'Diamond Weight (ct)': '' }])[0];
+    expect(noWeight.product!.components).toBeUndefined();
+    expect(noWeight.warnings.join()).toContain('stays on request');
+    expect(plan([{ ...good, 'Making Rs per gram': 850 }])[0].product!.components![1]).toMatchObject({ component_type: 'MAKING', per_gram_charge: 850, percentage_charge: 0 });
+    expect(plan([{ ...diamond, 'Diamond Quality': 'XX' }])[0].errors.join()).toContain("Diamond Quality 'XX' is not one of");
     const noRate = context({ missingRates: new Map([['GOLD 22K', 'Gold 22K price is not set.']]) });
     expect(plan([priced], 'reject', noRate)[0].errors).toEqual(['Gold 22K price is not set.']);
   });
 
   it('never imports the sample row', () => {
     expect(plan([{ ...good, SKU: 'SAMPLE-001' }])).toEqual([]);
+  });
+});
+
+describe('adding new products', () => {
+  it('brings a deleted product back instead of calling it existing', () => {
+    const ctx = context({ existing: new Map([['OLD-1', { id: 'p-old', category_id: null, is_deleted: true }]]) });
+    for (const policy of ['skip', 'reject'] as const) {
+      const [row] = plan([{ ...good, SKU: 'OLD-1' }], policy, ctx);
+      expect(row).toMatchObject({ action: 'create', existingId: 'p-old', restores: true });
+      expect(row.warnings.join()).toContain('deleted before');
+    }
+  });
+
+  it('warns when the same item is there under another SKU, in the CMS or in the file', () => {
+    const ctx = context({ lookalikes: new Map([['flowerring|GOLD|22K|5', 'OLD-9']]) });
+    expect(plan([good], 'skip', ctx)[0].warnings.join()).toContain('same item as SKU OLD-9');
+    const rows = plan([good, { ...good, SKU: 'N-2' }, { ...good, SKU: 'N-3', 'Net Weight (g)': 4 }], 'skip');
+    expect(rows.map((r) => r.warnings.length)).toEqual([0, 1, 0]);
+    expect(rows[1]).toMatchObject({ action: 'create' }); // a warning only
+  });
+
+  it('does not store the information columns of the download', () => {
+    const [row] = plan([{ ...good, 'Product ID': 'x', 'Last Changed': 'y', Action: '', 'Labour Rate': 5 }]);
+    expect(Object.keys(row.product!.metadata)).not.toContain('Product ID');
+    expect(row.product!.metadata).toMatchObject({ 'Labour Rate': 5 });
   });
 });
 

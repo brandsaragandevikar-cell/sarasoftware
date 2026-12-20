@@ -64,7 +64,7 @@ within about 5 seconds and refreshes the website. If Meilisearch is down, change
 
 ## Excel import
 
-CMS > Products > Bulk Import: Download Template, choose the file and the rule for existing products, Check File, Import. Checking changes nothing.
+CMS > Products > Excel Download / Upload: choose Edit existing products or Add new products, then Check File. Checking changes nothing. See docs/05-product-excel/product-excel-plan.md.
 All products of an import are saved together or not at all; photos follow. An update writes only filled-in cells.
 Unknown categories are now errors (they used to be created silently). Each import keeps its created product ids and the previous values
 of updated products in `ProductImport.summary`, for recovery.
