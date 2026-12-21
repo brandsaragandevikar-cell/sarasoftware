@@ -23,7 +23,12 @@ export function SettingsPanel() {
 
   useEffect(() => {
     websiteApi<Record<string, string | null>>('/settings', token)
-      .then((s) => setForm(Object.fromEntries(FIELDS.map((f) => [f.name, s?.[f.name] ?? '']))))
+      .then((s) =>
+        setForm({
+          ...Object.fromEntries(FIELDS.map((f) => [f.name, s?.[f.name] ?? ''])),
+          sold_out_display: s?.sold_out_display || 'SHOW_UNAVAILABLE',
+        }),
+      )
       .catch((e) => setMessage({ ok: false, text: e instanceof Error ? e.message : 'Failed to load' }))
       .finally(() => setLoading(false));
   }, [token]);
@@ -61,6 +66,14 @@ export function SettingsPanel() {
             {f.help && <p className="mt-1 text-xs text-ink-500">{f.help}</p>}
           </div>
         ))}
+      </div>
+      <div>
+        <label className="mb-1.5 block text-sm font-medium text-ink-400">When a tagged product is sold out</label>
+        <select className={inputClass} value={form.sold_out_display ?? 'SHOW_UNAVAILABLE'} onChange={(e) => setForm((p) => ({ ...p, sold_out_display: e.target.value }))}>
+          <option value="SHOW_UNAVAILABLE">Show as unavailable</option>
+          <option value="HIDE">Hide from website and app</option>
+        </select>
+        <p className="mt-1 text-xs text-ink-500">Applies to every product unless that product has its own setting.</p>
       </div>
       {message && (
         <div className={`flex items-start gap-2 rounded-lg border p-3 text-sm ${message.ok ? 'border-success-500/20 bg-success-500/10 text-success-300' : 'border-danger-500/20 bg-danger-500/10 text-danger-400'}`}>

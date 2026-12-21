@@ -4,6 +4,7 @@ import { WebsiteRevalidator } from '../website/website-revalidator.service';
 import { Status } from '@prisma/client';
 import { CreateCollectionDto } from './dto/create-collection.dto';
 import { UpdateCollectionDto } from './dto/update-collection.dto';
+import { websiteProductWhereNow } from '../products/website-visibility';
 
 function slugify(text: string): string {
   return text
@@ -62,7 +63,7 @@ export class CollectionsService {
     const [collections, covers] = await Promise.all([
       this.findAll(Status.ACTIVE),
       this.prisma.product.findMany({
-        where: { status: Status.ACTIVE, is_deleted: false, collection_id: { not: null }, images: { some: {} } },
+        where: { ...(await websiteProductWhereNow(this.prisma)), collection_id: { not: null }, images: { some: {} } },
         distinct: ['collection_id'],
         orderBy: [{ collection_id: 'asc' }, { is_featured: 'desc' }, { created_at: 'desc' }],
         select: {

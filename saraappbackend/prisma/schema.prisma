@@ -123,6 +123,12 @@ enum Status {
   DRAFT
 }
 
+/// What the website and app do with a product that is on the website but has no piece left at a showroom counter.
+enum SoldOutDisplay {
+  SHOW_UNAVAILABLE
+  HIDE
+}
+
 enum ImportStatus {
   PROCESSING
   COMPLETED
@@ -342,6 +348,12 @@ model Product {
   metadata          Json?
   /// JEWELLERY, COIN, ACCESSORY, WATCH or MURTI. COIN keeps a product out of the metal and purity filters.
   product_type      String   @default("JEWELLERY")
+  /// Admin choice: this product is listed on the website and mobile app. Only these products are shown to customers.
+  on_website_app    Boolean  @default(false)
+  /// Per-product rule for sold-out stock. Null follows the website-wide setting in WebsiteSettings.
+  sold_out_display  SoldOutDisplay?
+
+  @@index([on_website_app, status, is_deleted])
   brand             String?
   /// Extra search words (spelling variants, local names).
   keywords          String[] @default([])
@@ -380,6 +392,11 @@ model ProductRecommendation {
   @@index([recommended_product_id])
 }
 
+enum LabourType {
+  PERCENT
+  FIXED
+}
+
 model ProductComponent {
   id                String        @id @default(uuid())
   product_id        String
@@ -393,6 +410,10 @@ model ProductComponent {
   percentage_charge Float?        @default(0)
   /// Making charge in Rs per gram of net weight (MAKING components only)
   per_gram_charge   Float?
+  /// Labour in Rs typed on a DIAMOND, STONE or OTHER row (not a % of metal)
+  labour_amount     Float?
+  /// How labour is taken on this row: PERCENT of the row amount (percentage_charge) or FIXED amount (labour_amount). Null = legacy default.
+  labour_type       LabourType?
   metadata          Json?
   created_at        DateTime      @default(now())
   updated_at        DateTime      @updatedAt
@@ -1649,6 +1670,8 @@ model CustomerDeletionRequest {
 /// Single row (id = "default") with site-wide contact and social settings.
 model WebsiteSettings {
   id              String   @id @default("default")
+  /// Website-wide rule for sold-out tagged products (a product's own rule overrides it)
+  sold_out_display SoldOutDisplay @default(SHOW_UNAVAILABLE)
   tagline         String?
   phone_display   String?
   phone_tel       String?

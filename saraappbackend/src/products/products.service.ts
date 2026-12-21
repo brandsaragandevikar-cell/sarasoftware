@@ -10,11 +10,12 @@ import { PricingEngineService } from '../pricing-engine/pricing-engine.service';
 import { StockLedgerService } from '../stock-ledger/stock-ledger.service';
 import { ImageStorageService } from '../storage/image-storage.service';
 import { optimizeProductImage } from '../storage/product-image.util';
-import { ComponentType, PieceStatus, Prisma, Status } from '@prisma/client';
+import { ComponentType, PieceStatus, Prisma, SoldOutDisplay, Status } from '@prisma/client';
 import { CreateProductDto } from './dto/create-product.dto';
 import { UpdateProductDto } from './dto/update-product.dto';
 import { ProductQueryDto, ProductSortOrder } from './dto/product-query.dto';
 import { productFacts, type ProductForFacts } from '../search/product-facts.util';
+import { websiteProductWhereNow } from './website-visibility';
 
 const PIECE_CATALOG_SUMMARY_SELECT = {
   id: true,
@@ -134,6 +135,8 @@ export class ProductsService {
                 fixed_charge: comp.fixed_charge ?? 0,
                 percentage_charge: comp.percentage_charge ?? 0,
                 per_gram_charge: comp.per_gram_charge ?? null,
+                labour_amount: comp.labour_amount ?? null,
+                labour_type: comp.labour_type ?? null,
                 metadata: componentMetadata(comp.metadata),
               })),
             }
@@ -187,7 +190,7 @@ export class ProductsService {
     ];
 
     if (options?.publicOnly) {
-      conditions.push({ status: Status.ACTIVE });
+      conditions.push(await websiteProductWhereNow(this.prisma));
     } else if (query?.status) {
       conditions.push({ status: query.status });
     }
@@ -400,7 +403,7 @@ export class ProductsService {
       where: {
         OR: isUuid ? [{ id: idOrSlug }, { slug: idOrSlug }] : [{ slug: idOrSlug }],
         is_deleted: false,
-        ...(options?.publicOnly ? { status: Status.ACTIVE } : {}),
+        ...(options?.publicOnly ? { AND: [await websiteProductWhereNow(this.prisma)] } : {}),
       },
       include: {
         category: true,
@@ -463,6 +466,8 @@ export class ProductsService {
               fixed_charge: comp.fixed_charge ?? 0,
               percentage_charge: comp.percentage_charge ?? 0,
               per_gram_charge: comp.per_gram_charge ?? null,
+              labour_amount: comp.labour_amount ?? null,
+              labour_type: comp.labour_type ?? null,
               metadata: componentMetadata(comp.metadata),
             })),
           },
@@ -943,6 +948,16 @@ export class ProductsService {
     return { url: await this.imageStorage.save('products', file.originalname, image.data, image.extension) };
   }
 
+  /** Lists or unlists many products on the website and app, and sets their sold-out rule. */
+  async setWebsiteListing(productIds: string[], change: { on_website_app?: boolean; sold_out_display?: SoldOutDisplay | null }) {
+    const data: Prisma.ProductUpdateManyMutationInput = {};
+    if (change.on_website_app !== undefined) data.on_website_app = change.on_website_app;
+    if (change.sold_out_display !== undefined) data.sold_out_display = change.sold_out_display;
+    if (Object.keys(data).length === 0) throw new BadRequestException('Nothing to change');
+    const result = await this.prisma.product.updateMany({ where: { id: { in: productIds } }, data });
+    return { updated: result.count };
+  }
+
   async bulkUpdate(
     productIds: string[],
     data: { category_id?: string | null; collection_id?: string | null },
@@ -962,6 +977,7 @@ export class ProductsService {
   }
 
   async getRecommendations(idOrSlug: string, options?: { publicOnly?: boolean }) {
+    const visible = await websiteProductWhereNow(this.prisma);
     const product = await this.findByIdOrSlug(idOrSlug, options);
     let rule: any = null;
     if (product.category_id) {
@@ -1010,7 +1026,7 @@ export class ProductsService {
       const explicitRecs = await recDelegate.findMany({
         where: {
           product_id: product.id,
-          recommended_product: { status: Status.ACTIVE, is_deleted: false },
+          recommended_product: visible,
         },
         orderBy: { sort_order: 'asc' },
         include: {
@@ -1027,8 +1043,7 @@ export class ProductsService {
         const targetProducts = await this.prisma.product.findMany({
           where: {
             category_id: target.target_category_id,
-            status: Status.ACTIVE,
-            is_deleted: false,
+            ...visible,
           },
           include: includeConfig,
           take: maxProducts,
@@ -1043,8 +1058,7 @@ export class ProductsService {
       const additionalProducts = await this.prisma.product.findMany({
         where: {
           category_id: { not: product.category_id },
-          status: Status.ACTIVE,
-          is_deleted: false,
+          ...visible,
         },
         include: includeConfig,
         take: maxProducts,
@@ -1058,8 +1072,7 @@ export class ProductsService {
       const collectionProducts = await this.prisma.product.findMany({
         where: {
           collection_id: product.collection_id,
-          status: Status.ACTIVE,
-          is_deleted: false,
+          ...visible,
         },
         include: includeConfig,
         take: maxProducts,
@@ -1072,8 +1085,7 @@ export class ProductsService {
       const categoryProducts = await this.prisma.product.findMany({
         where: {
           category_id: product.category_id,
-          status: Status.ACTIVE,
-          is_deleted: false,
+          ...visible,
         },
         include: includeConfig,
         take: maxProducts,
@@ -1085,8 +1097,7 @@ export class ProductsService {
     if (recommendations.size < minProducts) {
       const popularProducts = await this.prisma.product.findMany({
         where: {
-          status: Status.ACTIVE,
-          is_deleted: false,
+          ...visible,
         },
         include: includeConfig,
         take: maxProducts,
@@ -1119,7 +1130,7 @@ export class ProductsService {
       branches: true,
       jewelleryPieces: { select: PIECE_CATALOG_SUMMARY_SELECT },
     } satisfies Prisma.ProductInclude;
-    const visible = { status: Status.ACTIVE, is_deleted: false };
+    const visible = await websiteProductWhereNow(this.prisma);
 
     const [candidates, boughtIds, alsoLike] = await Promise.all([
       product.category_id

@@ -120,6 +120,7 @@ function mapBackendProduct(raw: any, priceBreakup: any): Product {
         })
       : ['https://images.unsplash.com/photo-1605100804763-247f67b3557e?w=600&q=80'],
     inStock: raw.status === 'ACTIVE',
+    soldOut: raw.facts?.sold_out === true,
     isFeatured: raw.is_featured ?? false,
     priceBreakup: mappedBreakup,
     branchAvailability:

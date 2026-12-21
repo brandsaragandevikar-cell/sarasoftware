@@ -311,6 +311,7 @@ describe('Unified Pricing Engine Integration (AppModule)', () => {
           return cfg;
         }),
       },
+      websiteSettings: { findUnique: vi.fn().mockResolvedValue(null) },
       product: {
         count: vi.fn().mockResolvedValue(productStore.length),
         findMany: vi.fn().mockResolvedValue(productStore),

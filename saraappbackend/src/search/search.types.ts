@@ -35,6 +35,8 @@ export interface SearchDocument {
   is_coin: boolean;
   price: number | null;
   availability: string;
+  /** Tagged design with no piece at a showroom counter: shown as unavailable */
+  sold_out: boolean;
   is_visible: true;
   is_featured: boolean;
   images: Array<{ url: string; alt: string | null }>;
@@ -138,6 +140,7 @@ export function toSearchDocument(p: ProductForIndex): SearchDocument {
     is_coin: facts.is_coin,
     price: p.price && p.price > 0 ? p.price : null,
     availability: facts.availability,
+    sold_out: facts.sold_out,
     is_visible: true,
     is_featured: p.is_featured,
     images: images.slice(0, 2).map((i) => ({ url: i.image_url, alt: i.alt_text })),

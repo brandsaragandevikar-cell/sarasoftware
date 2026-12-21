@@ -42,6 +42,8 @@ export interface Product {
   price: number;
   images: string[];
   inStock: boolean;
+  /** Tagged design with no piece at a showroom counter: shown as unavailable */
+  soldOut?: boolean;
   isFeatured?: boolean;
   isNewArrival?: boolean;
   priceBreakup: PriceBreakup;

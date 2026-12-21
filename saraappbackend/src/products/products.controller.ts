@@ -1,3 +1,4 @@
+import { SoldOutDisplay } from '@prisma/client';
 import {
   Controller,
   Get,
@@ -85,6 +86,35 @@ export class ProductsController {
       throw new BadRequestException('No product IDs provided');
     }
     return this.productsService.bulkUpdate(productIds, { category_id, collection_id });
+  }
+
+  @Patch('website-listing')
+  @ApiOperation({ summary: 'Show or hide many products on the website and app, and set their sold-out rule' })
+  @ApiBody({
+    schema: {
+      type: 'object',
+      properties: {
+        productIds: { type: 'array', items: { type: 'string' } },
+        on_website_app: { type: 'boolean' },
+        sold_out_display: { type: 'string', enum: ['SHOW_UNAVAILABLE', 'HIDE'], nullable: true },
+      },
+    },
+  })
+  async setWebsiteListing(
+    @Body('productIds') productIds: string[],
+    @Body('on_website_app') onWebsiteApp?: boolean,
+    @Body('sold_out_display') soldOutDisplay?: SoldOutDisplay | null,
+  ) {
+    if (!Array.isArray(productIds) || productIds.length === 0) {
+      throw new BadRequestException('No product IDs provided');
+    }
+    if (soldOutDisplay !== undefined && soldOutDisplay !== null && !Object.values(SoldOutDisplay).includes(soldOutDisplay)) {
+      throw new BadRequestException('sold_out_display must be SHOW_UNAVAILABLE or HIDE');
+    }
+    return this.productsService.setWebsiteListing(productIds, {
+      on_website_app: onWebsiteApp,
+      sold_out_display: soldOutDisplay,
+    });
   }
 
   @Get('catalog-queue')

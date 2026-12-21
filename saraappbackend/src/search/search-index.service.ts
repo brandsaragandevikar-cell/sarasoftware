@@ -1,10 +1,11 @@
 import { Injectable, Logger, OnApplicationBootstrap, OnApplicationShutdown, Optional } from '@nestjs/common';
-import { Prisma, Status } from '@prisma/client';
+import { Prisma } from '@prisma/client';
 import { PricingEngineService } from '../pricing-engine/pricing-engine.service';
 import { ProductPriceHistoryService } from '../pricing-engine/product-price-history.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { WebsiteRevalidator } from '../website/website-revalidator.service';
 import { MeilisearchEngine } from './meilisearch.engine';
+import { websiteProductWhereNow } from '../products/website-visibility';
 import { toSearchDocument, type ProductForIndex, type SearchDocument } from './search.types';
 
 const POLL_MS = 5_000;
@@ -14,8 +15,6 @@ export const MAX_ATTEMPTS = 10;
 const MAX_BACKOFF_MS = 5 * 60_000;
 const DOCUMENT_CACHE_MS = 60_000;
 
-/** What customers may see. Drafts, inactive and deleted products never reach the index. */
-export const VISIBLE_PRODUCT = { status: Status.ACTIVE, is_deleted: false } satisfies Prisma.ProductWhereInput;
 
 const PRODUCT_INCLUDE = {
   category: { select: { id: true, slug: true, name: true, parent_id: true, attribute_schema: true } },
@@ -25,6 +24,7 @@ const PRODUCT_INCLUDE = {
   branches: { include: { branch: { select: { status: true } } } },
   jewelleryPieces: {
     select: {
+      barcode: true,
       material: true,
       purity: true,
       gross_weight_gm: true,
@@ -193,7 +193,7 @@ export class SearchIndexService implements OnApplicationBootstrap, OnApplication
       this.prisma.searchOutbox.count({ where: { attempts: { lt: MAX_ATTEMPTS } } }),
       this.prisma.searchOutbox.count({ where: { attempts: { gte: MAX_ATTEMPTS } } }),
       this.prisma.searchOutbox.findFirst({ where: { last_error: { not: null } }, orderBy: { id: 'desc' }, select: { last_error: true } }),
-      this.prisma.product.count({ where: VISIBLE_PRODUCT }),
+      this.prisma.product.count({ where: await websiteProductWhereNow(this.prisma) }),
     ]);
     let indexed: number | null = null;
     let reachable = false;
@@ -230,7 +230,10 @@ export class SearchIndexService implements OnApplicationBootstrap, OnApplication
   }
 
   async loadDocuments(where: Prisma.ProductWhereInput = {}): Promise<SearchDocument[]> {
-    const products = await this.prisma.product.findMany({ where: { AND: [VISIBLE_PRODUCT, where] }, include: PRODUCT_INCLUDE });
+    const products = await this.prisma.product.findMany({
+      where: { AND: [await websiteProductWhereNow(this.prisma), where] },
+      include: PRODUCT_INCLUDE,
+    });
     const priced = await this.pricing.enrichProductsWithPricing(products);
     return priced.map((p) => toSearchDocument(p as unknown as ProductForIndex));
   }

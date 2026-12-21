@@ -43,6 +43,8 @@ export interface ProductComponentLike {
   fixed_charge?: number | null;
   percentage_charge?: number | null;
   per_gram_charge?: number | null;
+  labour_amount?: number | null;
+  labour_type?: 'PERCENT' | 'FIXED' | null;
 }
 
 export interface ProductLikeForPricing {
@@ -50,6 +52,8 @@ export interface ProductLikeForPricing {
   sku: string;
   category_id?: string | null;
   components?: ProductComponentLike[];
+  /** Product Net Weight in grams, used for a metal row with no weight of its own */
+  net_weight?: number | null;
 }
 
 export interface PriceBreakupDetails {

@@ -191,6 +191,11 @@ export default function ProductDetailScreen() {
         {/* Branch Availability */}
         <View style={styles.branchSection}>
           <Text style={styles.sectionHeading}>STORE AVAILABILITY</Text>
+          {product.soldOut && (
+            <View style={styles.soldOutBanner}>
+              <Text style={styles.soldOutText}>This design is unavailable at our showroom right now. Ask us for similar designs.</Text>
+            </View>
+          )}
           {product.branchAvailability?.map((branch) => (
             <View key={branch.branchId} style={styles.branchCard}>
               <View style={styles.branchInfo}>
@@ -202,7 +207,9 @@ export default function ProductDetailScreen() {
               </View>
               <View style={styles.branchStatus}>
                 <CheckCircle2 size={14} color={Colors.success} />
-                <Text style={styles.inStockText}>In Stock ({branch.quantity})</Text>
+                <Text style={product.soldOut ? styles.soldOutText : styles.inStockText}>
+                  {product.soldOut ? 'Unavailable' : `In Stock (${branch.quantity})`}
+                </Text>
               </View>
             </View>
           ))}
@@ -520,6 +527,17 @@ const styles = StyleSheet.create({
     fontSize: 11,
     fontWeight: '600',
     color: Colors.success,
+  },
+  soldOutBanner: {
+    marginTop: 8,
+    padding: 12,
+    borderRadius: 8,
+    backgroundColor: '#F3F4F6',
+  },
+  soldOutText: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#6B7280',
   },
   horizontalSection: {
     marginTop: 16,

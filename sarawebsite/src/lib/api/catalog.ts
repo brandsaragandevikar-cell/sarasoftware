@@ -105,6 +105,7 @@ function mapProductSummary(raw: Raw): ProductSummary | null {
     grossWeight: num(facts.gross_weight) ?? undefined,
     netWeight: num(facts.net_weight) ?? undefined,
     isFeatured: raw.is_featured === true,
+    soldOut: facts.sold_out === true,
     isNew,
     category: category && str(category.slug) ? canonicalCategory({ name: String(category.name), slug: String(category.slug) }) : undefined,
     collection:
@@ -286,7 +287,7 @@ function mapSearchItem(raw: Raw): ProductSummary | null {
   return mapProductSummary({
     ...raw,
     images: images.map((i) => ({ image_url: i.url, alt_text: i.alt })),
-    facts: { primary_metal: raw.metal, purity: raw.purity, materials: raw.materials, gross_weight: raw.gross_weight, net_weight: raw.net_weight },
+    facts: { primary_metal: raw.metal, purity: raw.purity, materials: raw.materials, gross_weight: raw.gross_weight, net_weight: raw.net_weight, sold_out: raw.sold_out },
   });
 }
 

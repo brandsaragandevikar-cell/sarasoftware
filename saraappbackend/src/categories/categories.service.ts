@@ -4,6 +4,7 @@ import { Prisma, Status } from '@prisma/client';
 import { attributeSchema } from '../search/product-facts.util';
 import { CreateCategoryDto, CategoryRecommendationRuleDto } from './dto/create-category.dto';
 import { UpdateCategoryDto } from './dto/update-category.dto';
+import { websiteProductWhereNow } from '../products/website-visibility';
 
 function slugify(text: string): string {
   return text
@@ -144,7 +145,7 @@ export class CategoriesService {
    */
   async findAllPublic() {
     const categories = await this.findAll(Status.ACTIVE);
-    const visible = { status: Status.ACTIVE, is_deleted: false };
+    const visible = await websiteProductWhereNow(this.prisma);
     const [counts, covers] = await Promise.all([
       this.prisma.product.groupBy({ by: ['category_id'], where: visible, _count: { _all: true } }),
       this.prisma.product.findMany({

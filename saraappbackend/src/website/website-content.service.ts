@@ -5,7 +5,7 @@ import {
   Logger,
   NotFoundException,
 } from '@nestjs/common';
-import { Prisma, Status } from '@prisma/client';
+import { Prisma, SoldOutDisplay, Status } from '@prisma/client';
 import { plainToInstance } from 'class-transformer';
 import { validate } from 'class-validator';
 import { PrismaService } from '../prisma/prisma.service';
@@ -21,6 +21,7 @@ import {
   WebsiteTestimonialDto,
 } from './dto/website-content.dto';
 import { WebsiteRevalidator } from './website-revalidator.service';
+import { clearWebsiteVisibilityCache } from '../products/website-visibility';
 
 type Delegate = {
   findMany(args?: unknown): Promise<Record<string, unknown>[]>;
@@ -272,6 +273,7 @@ export class WebsiteContentService {
         instagram_url: null,
         facebook_url: null,
         youtube_url: null,
+        sold_out_display: SoldOutDisplay.SHOW_UNAVAILABLE,
         updated_at: null,
       }
     );
@@ -285,6 +287,11 @@ export class WebsiteContentService {
       create: { id: 'default', ...data },
       update: data,
     });
+    if ('sold_out_display' in data) {
+      // Products are re-checked by the search worker, which also refreshes the website pages
+      clearWebsiteVisibilityCache();
+      await this.prisma.searchOutbox.create({ data: { product_id: null } });
+    }
     void this.revalidator.refresh();
     return row;
   }

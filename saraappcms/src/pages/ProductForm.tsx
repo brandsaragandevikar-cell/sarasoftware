@@ -100,6 +100,8 @@ export default function ProductForm() {
     collection_id: '',
     status: 'ACTIVE',
     is_featured: false,
+    on_website_app: false,
+    sold_out_display: '',
     gross_weight: '',
     net_weight: '',
     product_type: 'JEWELLERY',
@@ -162,6 +164,8 @@ export default function ProductForm() {
             collection_id: product.collection_id || '',
             status: product.status || 'ACTIVE',
             is_featured: product.is_featured || false,
+            on_website_app: product.on_website_app ?? false,
+            sold_out_display: product.sold_out_display || '',
             gross_weight: product.gross_weight ?? '',
             net_weight: product.net_weight ?? '',
             product_type: product.product_type || 'JEWELLERY',
@@ -215,6 +219,8 @@ export default function ProductForm() {
           fixed_charge: c.fixed_charge ? Number(c.fixed_charge) : undefined,
           percentage_charge: c.percentage_charge ? Number(c.percentage_charge) : undefined,
           per_gram_charge: c.per_gram_charge ? Number(c.per_gram_charge) : undefined,
+          labour_amount: c.labour_amount ? Number(c.labour_amount) : undefined,
+          labour_type: c.labour_type || undefined,
         }));
         const res = await fetch(`${API_BASE}/pricing/product-preview`, {
           method: 'POST',
@@ -227,6 +233,7 @@ export default function ProductForm() {
             product_id: id,
             category_id: selectedCategoryIds[0] || undefined,
             branch_id: formData.branch_ids?.[0] || undefined,
+            net_weight: formData.net_weight ? Number(formData.net_weight) : undefined,
             components: sanitizedComponents,
           }),
         });
@@ -247,7 +254,7 @@ export default function ProductForm() {
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [token, id, selectedCategoryIds, formData.sku, formData.branch_ids, formData.components]);
+  }, [token, id, selectedCategoryIds, formData.sku, formData.branch_ids, formData.components, formData.net_weight]);
 
   const submitProduct = async (publishForDispatch: boolean) => {
     if (publishForDispatch && selectedCategoryIds.length === 0) {
@@ -259,6 +266,16 @@ export default function ProductForm() {
 
     // Derive single FK values from the multi-select arrays (backend contract unchanged)
     const payload = { ...formData };
+    // Blank number boxes are left out, so the server does not read them as text
+    payload.components = (formData.components || []).map((c: any) => {
+      const row: any = { ...c };
+      for (const key of ['weight', 'fixed_charge', 'percentage_charge', 'per_gram_charge', 'labour_amount']) {
+        row[key] = c[key] === '' || c[key] === null || c[key] === undefined ? undefined : Number(c[key]);
+      }
+      row.labour_type = c.labour_type || null;
+      return row;
+    });
+    payload.sold_out_display = payload.sold_out_display || null;
     payload.category_id = selectedCategoryIds.length > 0 ? selectedCategoryIds[0] : null;
     payload.collection_id = selectedCollectionIds.length > 0 ? selectedCollectionIds[0] : null;
     payload.recommended_product_ids = selectedRecommendationIds;
@@ -343,7 +360,7 @@ export default function ProductForm() {
       ...formData,
       components: [
         ...formData.components,
-        { component_type: 'METAL', material: 'GOLD', purity: '22K', weight: 0, weight_unit: 'GM' }
+        { component_type: 'METAL', material: 'GOLD', purity: '22K', weight_unit: 'GM' }
       ]
     });
   };
@@ -662,6 +679,30 @@ export default function ProductForm() {
                 <span className="text-heading font-medium">Feature this product on homepage</span>
               </label>
             </div>
+
+            <div className="mt-6 space-y-4">
+              <label className="flex items-center space-x-3 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={formData.on_website_app}
+                  onChange={(e) => setFormData({ ...formData, on_website_app: e.target.checked })}
+                  className="w-5 h-5 rounded border-ink-600 bg-canvas text-info-500 focus:ring-info-500"
+                />
+                <span className="text-heading font-medium">Show this product on the website and mobile app</span>
+              </label>
+              <div>
+                <label className="block text-sm font-medium text-ink-400 mb-1">When this tagged product is sold out</label>
+                <select
+                  value={formData.sold_out_display}
+                  onChange={(e) => setFormData({ ...formData, sold_out_display: e.target.value })}
+                  className="w-full max-w-md bg-canvas border border-fg/10 rounded-lg px-3 py-2 text-heading"
+                >
+                  <option value="">Use the website setting</option>
+                  <option value="SHOW_UNAVAILABLE">Show as unavailable</option>
+                  <option value="HIDE">Hide from website and app</option>
+                </select>
+              </div>
+            </div>
           </div>
 
           <div className="mt-8 pt-8 border-t border-fg/5">
@@ -748,64 +789,87 @@ export default function ProductForm() {
             </button>
           </div>
 
-          <div className="space-y-4">
-            {formData.components.map((comp: any, i: number) => (
-              <div key={i} className="bg-canvas p-5 rounded-xl border border-fg/5 relative group">
-                <div className="grid grid-cols-4 gap-4">
-                  <div>
-                    <label className="block text-xs font-medium text-ink-500 mb-1 uppercase tracking-wider">Type</label>
-                    <select value={comp.component_type} onChange={e => updateComponent(i, 'component_type', e.target.value)} className="w-full bg-surface border border-fg/10 rounded text-sm px-2 py-1.5 text-heading">
-                      <option value="METAL">Metal</option>
-                      <option value="DIAMOND">Diamond</option>
-                      <option value="STONE">Stone</option>
-                      <option value="MAKING">Making Charge</option>
-                      <option value="OTHER">Other</option>
-                    </select>
-                  </div>
-                  <div>
-                    <label className="block text-xs font-medium text-ink-500 mb-1 uppercase tracking-wider">Material</label>
-                    <input type="text" placeholder="e.g. GOLD" value={comp.material || ''} onChange={e => updateComponent(i, 'material', e.target.value)} className="w-full bg-surface border border-fg/10 rounded text-sm px-2 py-1.5 text-heading" />
-                  </div>
-                  <div>
-                    <label className="block text-xs font-medium text-ink-500 mb-1 uppercase tracking-wider">Purity</label>
-                    <PurityInput material={comp.material} placeholder="e.g. 22K" value={comp.purity || ''} onChange={v => updateComponent(i, 'purity', v)} className="w-full bg-surface border border-fg/10 rounded text-sm px-2 py-1.5 text-heading" />
-                  </div>
-                  <div>
-                    <label className="block text-xs font-medium text-ink-500 mb-1 uppercase tracking-wider">Rate Link</label>
-                    <input type="text" placeholder="e.g. GOLD_22K" value={comp.rate_source || ''} onChange={e => updateComponent(i, 'rate_source', e.target.value)} className="w-full bg-surface border border-fg/10 rounded text-sm px-2 py-1.5 text-heading font-mono" />
-                  </div>
-
-                  <div>
-                    <label className="block text-xs font-medium text-ink-500 mb-1 uppercase tracking-wider">Weight</label>
-                    <input type="number" step="0.001" value={comp.weight || ''} onChange={e => updateComponent(i, 'weight', e.target.value)} className="w-full bg-surface border border-fg/10 rounded text-sm px-2 py-1.5 text-heading" />
-                  </div>
-                  <div>
-                    <label className="block text-xs font-medium text-ink-500 mb-1 uppercase tracking-wider">Unit</label>
-                    <input type="text" placeholder="e.g. GM, CT" value={comp.weight_unit || ''} onChange={e => updateComponent(i, 'weight_unit', e.target.value)} className="w-full bg-surface border border-fg/10 rounded text-sm px-2 py-1.5 text-heading" />
-                  </div>
-                  <div>
-                    <label className="block text-xs font-medium text-ink-500 mb-1 uppercase tracking-wider">Fixed Charge (₹)</label>
-                    <input type="number" value={comp.fixed_charge || ''} onChange={e => updateComponent(i, 'fixed_charge', e.target.value)} className="w-full bg-surface border border-fg/10 rounded text-sm px-2 py-1.5 text-heading" />
-                  </div>
-                  <div>
-                    <label className="block text-xs font-medium text-ink-500 mb-1 uppercase tracking-wider">{comp.component_type === 'MAKING' ? 'Making % of metal' : '% Charge'}</label>
-                    <input type="number" value={comp.percentage_charge || ''} onChange={e => updateComponent(i, 'percentage_charge', e.target.value)} className="w-full bg-surface border border-fg/10 rounded text-sm px-2 py-1.5 text-heading" />
-                  </div>
-                  {comp.component_type === 'MAKING' && (
-                    <div>
-                      <label className="block text-xs font-medium text-ink-500 mb-1 uppercase tracking-wider">Making ₹ per gram</label>
-                      <input type="number" min="0" step="0.01" value={comp.per_gram_charge || ''} onChange={e => updateComponent(i, 'per_gram_charge', e.target.value)} className="w-full bg-surface border border-fg/10 rounded text-sm px-2 py-1.5 text-heading" />
-                    </div>
-                  )}
-                </div>
-
-                <button type="button" onClick={() => removeComponent(i)} className="absolute top-2 right-2 p-1.5 bg-danger-500/10 text-danger-400 rounded opacity-0 group-hover:opacity-100 transition-opacity hover:bg-danger-500/20">
-                  <Trash2 className="w-4 h-4" />
-                </button>
-              </div>
-            ))}
-            {formData.components.length === 0 && <div className="text-center py-6 text-ink-500 text-sm border border-dashed border-fg/10 rounded-xl">No pricing components defined. The website shows “Price on Request”.</div>}
+          <div className="overflow-x-auto rounded-xl border border-fg/5">
+            <table className="w-full min-w-[1040px] text-sm">
+              <thead className="bg-surface text-xs uppercase tracking-wider text-ink-500">
+                <tr>
+                  <th className="px-2 py-2 text-left font-medium">Item</th>
+                  <th className="px-2 py-2 text-left font-medium">Type</th>
+                  <th className="px-2 py-2 text-left font-medium">Material</th>
+                  <th className="px-2 py-2 text-left font-medium">Purity</th>
+                  <th className="px-2 py-2 text-left font-medium">Rate link</th>
+                  <th className="px-2 py-2 text-right font-medium">Weight</th>
+                  <th className="px-2 py-2 text-left font-medium">Unit</th>
+                  <th className="px-2 py-2 text-left font-medium">Labour</th>
+                  <th className="px-2 py-2 text-right font-medium">Stone / Other ₹</th>
+                  <th className="px-2 py-2" />
+                </tr>
+              </thead>
+              <tbody>
+                {formData.components.map((comp: any, i: number) => {
+                  const isMetal = comp.component_type === 'METAL';
+                  const isMaking = comp.component_type === 'MAKING' || comp.component_type === 'MAKING_CHARGE';
+                  const isStone = comp.component_type === 'STONE' || comp.component_type === 'OTHER';
+                  const labourMode = comp.labour_type || (isMetal ? 'PERCENT' : 'FIXED');
+                  const cell = 'w-full bg-surface border border-fg/10 rounded px-2 py-1 text-heading disabled:opacity-40 disabled:cursor-not-allowed';
+                  return (
+                    <tr key={i} className="border-t border-fg/5">
+                      <td className="px-2 py-1">
+                        <input type="text" placeholder="e.g. SPRING" value={comp.metadata?.label || ''} onChange={e => updateComponent(i, 'metadata', { ...(comp.metadata || {}), label: e.target.value })} className={cell} />
+                      </td>
+                      <td className="px-2 py-1">
+                        <select value={comp.component_type} onChange={e => updateComponent(i, 'component_type', e.target.value)} className={cell}>
+                          <option value="METAL">Metal</option>
+                          <option value="DIAMOND">Diamond</option>
+                          <option value="STONE">Stone</option>
+                          <option value="OTHER">Other</option>
+                          <option value="MAKING">Making Charge</option>
+                        </select>
+                      </td>
+                      <td className="px-2 py-1">
+                        <input type="text" placeholder="e.g. GOLD" value={comp.material || ''} onChange={e => updateComponent(i, 'material', e.target.value)} className={cell} />
+                      </td>
+                      <td className="px-2 py-1">
+                        <PurityInput material={comp.material} placeholder="e.g. 22K" value={comp.purity || ''} onChange={v => updateComponent(i, 'purity', v)} className={cell} />
+                      </td>
+                      <td className="px-2 py-1">
+                        <input type="text" placeholder="e.g. GOLD_22K" value={comp.rate_source || ''} onChange={e => updateComponent(i, 'rate_source', e.target.value)} className={cell} />
+                      </td>
+                      <td className="px-2 py-1">
+                        <input type="number" step="0.001" placeholder={isMetal && formData.net_weight ? `Net ${formData.net_weight}` : ''} value={comp.weight ?? ''} onChange={e => updateComponent(i, 'weight', e.target.value)} className={`${cell} text-right`} />
+                      </td>
+                      <td className="px-2 py-1">
+                        <input type="text" placeholder="GM / CT" value={comp.weight_unit || ''} onChange={e => updateComponent(i, 'weight_unit', e.target.value)} className={cell} />
+                      </td>
+                      <td className="px-2 py-1">
+                        {isMaking ? (
+                          <input type="number" step="0.01" title="Making charge %" value={comp.percentage_charge ?? ''} onChange={e => updateComponent(i, 'percentage_charge', e.target.value)} className={`${cell} text-right`} />
+                        ) : (
+                          <div className="flex gap-1">
+                            <select value={labourMode} onChange={e => updateComponent(i, 'labour_type', e.target.value)} className={`${cell} w-28`} title="How labour is taken on this row">
+                              <option value="PERCENT">% of Amount</option>
+                              <option value="FIXED">Fixed</option>
+                            </select>
+                            <input type="number" step="0.01" value={(labourMode === 'PERCENT' ? comp.percentage_charge : comp.labour_amount) ?? ''} onChange={e => updateComponent(i, labourMode === 'PERCENT' ? 'percentage_charge' : 'labour_amount', e.target.value)} className={`${cell} text-right`} />
+                          </div>
+                        )}
+                      </td>
+                      <td className="px-2 py-1">
+                        <input type="number" step="0.01" disabled={!isStone} title="Value of this stone or other item" value={comp.fixed_charge ?? ''} onChange={e => updateComponent(i, 'fixed_charge', e.target.value)} className={`${cell} text-right`} />
+                      </td>
+                      <td className="px-2 py-1 text-right">
+                        <button type="button" onClick={() => removeComponent(i)} className="p-1.5 bg-danger-500/10 text-danger-400 rounded hover:bg-danger-500/20" title="Remove row">
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+            {formData.components.length === 0 && <div className="text-center py-6 text-ink-500 text-sm">No pricing components defined. The website shows “Price on request” until you add a metal row with its weight.</div>}
           </div>
+          <p className="mt-2 text-xs text-ink-500">Labour: choose % of Amount (the % is taken on that row&apos;s own value) or Fixed (the Rs amount is taken as typed). A blank metal weight uses the product Net Weight.</p>
 
           {formData.components.length > 0 && pricePreview && (
             <div className="mt-6 bg-canvas border border-gold-500/25 rounded-xl p-4 space-y-3">
@@ -826,7 +890,7 @@ export default function ProductForm() {
                   {pricePreview.price_breakup.discount > 0 && ` • Discount rule: −₹${pricePreview.price_breakup.discount.toLocaleString('en-IN')}`}
                 </p>
               )}
-              <div className="grid grid-cols-2 sm:grid-cols-6 gap-3 text-xs">
+              <div className="grid grid-cols-2 sm:grid-cols-7 gap-3 text-xs">
                 <div>
                   <span className="text-ink-500 block">Gold / Metal</span>
                   <span className="text-heading font-semibold">₹{pricePreview.price_breakup.gold.toLocaleString('en-IN')}</span>
@@ -836,7 +900,7 @@ export default function ProductForm() {
                   <span className="text-heading font-semibold">₹{pricePreview.price_breakup.diamond.toLocaleString('en-IN')}</span>
                 </div>
                 <div>
-                  <span className="text-ink-500 block">Making</span>
+                  <span className="text-ink-500 block">Making / Labour</span>
                   <span className="text-heading font-semibold">₹{pricePreview.price_breakup.making.toLocaleString('en-IN')}</span>
                 </div>
                 <div>
@@ -846,11 +910,15 @@ export default function ProductForm() {
                   </span>
                 </div>
                 <div>
+                  <span className="text-ink-500 block">Before GST</span>
+                  <span className="text-heading font-bold text-sm">₹{(pricePreview.price_breakup.subtotal - pricePreview.price_breakup.discount).toLocaleString('en-IN')}</span>
+                </div>
+                <div>
                   <span className="text-ink-500 block">GST ({pricePreview.gst_rate}%)</span>
                   <span className="text-heading font-semibold">₹{pricePreview.price_breakup.gst.toLocaleString('en-IN')}</span>
                 </div>
                 <div>
-                  <span className="text-ink-500 block">Final Total</span>
+                  <span className="text-ink-500 block">Including GST</span>
                   <span className="text-gold-400 font-bold text-sm">₹{pricePreview.price.toLocaleString('en-IN')}</span>
                 </div>
               </div>

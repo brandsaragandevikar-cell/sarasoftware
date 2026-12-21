@@ -89,6 +89,7 @@ export default async function ProductPage({ params }: Props) {
             <div className="flex flex-wrap gap-2">
               {product.isNew && <Badge>New Arrival</Badge>}
               {product.isFeatured && <Badge tone="gold">Featured</Badge>}
+              {product.soldOut && <Badge tone="muted">Unavailable</Badge>}
               {product.isHallmarked && (
                 <Badge tone="muted">
                   <ShieldCheck className="mr-1 h-3.5 w-3.5" aria-hidden /> BIS Hallmarked
@@ -96,6 +97,11 @@ export default async function ProductPage({ params }: Props) {
               )}
             </div>
             <h1 className="mt-3 text-2xl sm:text-3xl">{product.name}</h1>
+            {product.soldOut && (
+              <p className="mt-3 rounded-md bg-muted px-4 py-3 text-ink-soft">
+                This design is unavailable at our showroom right now. Ask us for similar designs.
+              </p>
+            )}
             {product.shortDescription && <p className="mt-3 text-ink-soft">{product.shortDescription}</p>}
 
             <div className="mt-6 rounded-lg border border-line bg-tint p-5">

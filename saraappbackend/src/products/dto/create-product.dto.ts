@@ -15,7 +15,7 @@ import {
 } from 'class-validator';
 import { Type } from 'class-transformer';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { Status } from '@prisma/client';
+import { SoldOutDisplay, Status } from '@prisma/client';
 import { PRODUCT_TYPES } from '../../search/product-facts.util';
 import { CreateProductComponentDto } from './create-component.dto';
 
@@ -90,6 +90,16 @@ export class CreateProductDto {
   @IsOptional()
   @IsBoolean()
   is_featured?: boolean;
+
+  @ApiPropertyOptional({ example: true, description: 'Listed on the website and mobile app. Only listed products are shown to customers.' })
+  @IsOptional()
+  @IsBoolean()
+  on_website_app?: boolean;
+
+  @ApiPropertyOptional({ enum: SoldOutDisplay, nullable: true, description: 'Sold-out rule for this product. Null follows the website-wide setting.' })
+  @IsOptional()
+  @IsEnum(SoldOutDisplay)
+  sold_out_display?: SoldOutDisplay | null;
 
   @ApiPropertyOptional({ enum: PRODUCT_TYPES, default: 'JEWELLERY', description: 'COIN keeps the product out of the metal and purity filters' })
   @IsOptional()

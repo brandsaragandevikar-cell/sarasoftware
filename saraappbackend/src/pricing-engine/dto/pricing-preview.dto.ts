@@ -1,4 +1,5 @@
 import { Type } from 'class-transformer';
+import { LabourType } from '@prisma/client';
 import {
   ArrayMinSize,
   IsArray,
@@ -9,6 +10,7 @@ import {
   Max,
   Min,
   ValidateNested,
+  IsEnum,
 } from 'class-validator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 
@@ -180,6 +182,17 @@ export class PreviewProductComponentDto {
   @IsNumber()
   @Min(0)
   per_gram_charge?: number;
+
+  @ApiPropertyOptional({ example: 110, description: 'Labour in Rs typed on a DIAMOND, STONE or OTHER row' })
+  @IsOptional()
+  @IsNumber()
+  @Min(0)
+  labour_amount?: number;
+
+  @ApiPropertyOptional({ enum: LabourType, nullable: true, description: 'PERCENT = % of this row amount; FIXED = labour_amount in Rs. Null = legacy default.' })
+  @IsOptional()
+  @IsEnum(LabourType)
+  labour_type?: LabourType | null;
 }
 
 export class PreviewProductPricingDto {
@@ -202,6 +215,12 @@ export class PreviewProductPricingDto {
   @IsOptional()
   @IsString()
   branch_id?: string;
+
+  @ApiPropertyOptional({ example: 6.16, description: 'Product Net Weight in grams; used by a metal row with no weight' })
+  @IsOptional()
+  @IsNumber()
+  @Min(0)
+  net_weight?: number;
 
   @ApiProperty({ type: [PreviewProductComponentDto] })
   @IsArray()

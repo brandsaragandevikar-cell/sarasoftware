@@ -213,6 +213,7 @@ function publicItem(d: SearchDocument) {
     net_weight: d.net_weight,
     price: d.price,
     availability: d.availability,
+    sold_out: d.sold_out,
     is_featured: d.is_featured,
     created_at: new Date(d.created_at).toISOString(),
     category: d.category_slug ? { name: d.category_name, slug: d.category_slug } : null,

@@ -1,4 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { SoldOutDisplay } from '@prisma/client';
 import { Transform, Type } from 'class-transformer';
 import {
   ArrayMaxSize,
@@ -298,6 +299,11 @@ export class WebsiteSettingsDto {
   @ValidateIf((_, v) => v !== null && v !== undefined)
   @Matches(/^https:\/\/(www\.)?(youtube\.com|youtu\.be)\/[^\s<>"']*$/i, { message: 'youtube_url must be an https://youtube.com/... link' })
   youtube_url?: string | null;
+
+  @ApiPropertyOptional({ enum: SoldOutDisplay, description: 'What customers see for a sold-out product that is on the website: SHOW_UNAVAILABLE or HIDE' })
+  @IsOptional()
+  @IsEnum(SoldOutDisplay)
+  sold_out_display?: SoldOutDisplay;
 }
 
 /* ---------------- Inquiries ---------------- */

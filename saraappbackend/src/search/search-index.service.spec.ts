@@ -25,6 +25,7 @@ function fakeDatabase(products: ProductForIndex[]) {
     },
     category: { findMany: vi.fn(() => Promise.resolve([{ id: 'c-bangles', slug: 'bangles', name: 'Bangles', parent_id: null, attribute_schema: null }])) },
     collection: { findMany: vi.fn(() => Promise.resolve([])) },
+    websiteSettings: { findUnique: vi.fn(() => Promise.resolve(null)) },
     searchOutbox: {
       findMany: vi.fn(() => Promise.resolve(outbox.filter((e) => e.attempts < MAX_ATTEMPTS).slice(0, 500))),
       deleteMany: vi.fn(({ where }: { where: { id: { in: bigint[] } } }) => {
@@ -130,7 +131,7 @@ describe('SearchIndexService', () => {
     const search = new SearchService(db as never, index);
     const { items } = await search.searchProducts(new SearchProductsQueryDto());
     expect(Object.keys(items[0]).sort()).toEqual(
-      ['availability', 'category', 'collection', 'created_at', 'gross_weight', 'id', 'images', 'is_featured', 'materials', 'metal', 'name', 'net_weight', 'price', 'purity', 'sku', 'slug'].sort(),
+      ['availability', 'category', 'collection', 'created_at', 'gross_weight', 'id', 'images', 'is_featured', 'materials', 'metal', 'name', 'net_weight', 'price', 'purity', 'sku', 'slug', 'sold_out'].sort(),
     );
   });
 

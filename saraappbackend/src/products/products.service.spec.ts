@@ -56,6 +56,9 @@ describe('ProductsService', () => {
       categoryRecommendationRule: {
         findUnique: vi.fn().mockResolvedValue(null),
       },
+      websiteSettings: {
+        findUnique: vi.fn().mockResolvedValue(null),
+      },
       $transaction: vi.fn(async (arg: any) => (typeof arg === 'function' ? arg(txMock) : [])),
       __tx: txMock,
     };
@@ -143,7 +146,7 @@ describe('ProductsService', () => {
     expect(desc.data.map((p: any) => p.id)).toEqual(['p-expensive', 'p-cheap']);
   });
 
-  it('filters status=ACTIVE when publicOnly is true so draft barcode products stay private until published', async () => {
+  it('lists only ACTIVE products the admin put on the website when publicOnly is true', async () => {
     prisma.product.count.mockResolvedValue(1);
     prisma.product.findMany.mockResolvedValue([{ id: 'p-active', name: 'Ring', status: Status.ACTIVE }]);
 
@@ -152,7 +155,7 @@ describe('ProductsService', () => {
     expect(prisma.product.findMany).toHaveBeenCalledWith(
       expect.objectContaining({
         where: expect.objectContaining({
-          AND: expect.arrayContaining([{ status: Status.ACTIVE }]),
+          AND: expect.arrayContaining([expect.objectContaining({ status: Status.ACTIVE, on_website_app: true })]),
         }),
       }),
     );

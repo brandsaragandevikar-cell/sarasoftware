@@ -100,6 +100,8 @@ export default function Products() {
   const [isBulkEditModalOpen, setIsBulkEditModalOpen] = useState(false);
   const [bulkEditCategory, setBulkEditCategory] = useState<string>('');
   const [bulkEditCollection, setBulkEditCollection] = useState<string>('');
+  const [bulkWebsite, setBulkWebsite] = useState<string>('');
+  const [bulkSoldOut, setBulkSoldOut] = useState<string>('');
   const [allCategories, setAllCategories] = useState<{id: string, name: string}[]>([]);
   const [allCollections, setAllCollections] = useState<{id: string, name: string}[]>([]);
 
@@ -212,6 +214,8 @@ export default function Products() {
     setBulkEditIds(ids);
     setBulkEditCategory('');
     setBulkEditCollection('');
+    setBulkWebsite('');
+    setBulkSoldOut('');
     setIsBulkEditModalOpen(true);
   };
 
@@ -234,10 +238,26 @@ export default function Products() {
         body: JSON.stringify(payload)
       });
       if (!res.ok) throw new Error('Bulk update failed');
+
+      const listing: Record<string, unknown> = {};
+      if (bulkWebsite === 'SHOW') listing.on_website_app = true;
+      if (bulkWebsite === 'HIDE') listing.on_website_app = false;
+      if (bulkSoldOut === 'CLEAR') listing.sold_out_display = null;
+      else if (bulkSoldOut !== '') listing.sold_out_display = bulkSoldOut;
+      if (Object.keys(listing).length > 0) {
+        const listRes = await fetch(`${API_BASE}/admin/products/website-listing`, {
+          method: 'PATCH',
+          headers: { 'Authorization': `Bearer ${token}`, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ productIds: bulkEditIds, ...listing })
+        });
+        if (!listRes.ok) throw new Error('Website listing update failed');
+      }
       
       setBulkEditIds([]);
       setBulkEditCategory('');
       setBulkEditCollection('');
+      setBulkWebsite('');
+      setBulkSoldOut('');
       fetchProducts();
     } catch (err: any) {
       alert(err.message);
@@ -618,6 +638,31 @@ export default function Products() {
                   <option value="">-- No Change --</option>
                   <option value="CLEAR">-- Clear Collection --</option>
                   {allCollections.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
+                </select>
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-ink-400 mb-1">Website and mobile app</label>
+                <select
+                  value={bulkWebsite}
+                  onChange={e => setBulkWebsite(e.target.value)}
+                  className="w-full bg-canvas border border-fg/10 rounded-lg px-3 py-2 text-heading"
+                >
+                  <option value="">-- No Change --</option>
+                  <option value="SHOW">Show on website and app</option>
+                  <option value="HIDE">Remove from website and app</option>
+                </select>
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-ink-400 mb-1">When sold out (tagged products)</label>
+                <select
+                  value={bulkSoldOut}
+                  onChange={e => setBulkSoldOut(e.target.value)}
+                  className="w-full bg-canvas border border-fg/10 rounded-lg px-3 py-2 text-heading"
+                >
+                  <option value="">-- No Change --</option>
+                  <option value="CLEAR">-- Use the website setting --</option>
+                  <option value="SHOW_UNAVAILABLE">Show as unavailable</option>
+                  <option value="HIDE">Hide from website and app</option>
                 </select>
               </div>
             </div>

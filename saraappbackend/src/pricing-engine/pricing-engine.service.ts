@@ -450,13 +450,27 @@ export class PricingEngineService {
     let mainMetal: { material: string; purity: string } | null = null;
     let missing: string | null = null;
 
+    const metalRowCount = components.filter((c) => (c.component_type || '').trim().toUpperCase() === 'METAL').length;
+    // Labour typed on the product: % of each metal row's value, plus the typed amount of diamond, stone and other rows
+    let productLabour = new Prisma.Decimal(0);
+    // A row's labour is a % of its own amount, or a typed Rs amount. Rows saved before labour_type existed keep their old rule.
+    const labourIsPercent = (comp: ProductComponentLike, metalRow: boolean) =>
+      (comp.labour_type ?? (metalRow ? 'PERCENT' : 'FIXED')) === 'PERCENT';
+    const percentOf = (amount: Prisma.Decimal, comp: ProductComponentLike) =>
+      amount.times(comp.percentage_charge || 0).div(100);
     for (const comp of components) {
       const compType = (comp.component_type || '').trim().toUpperCase();
       if (compType === 'METAL' || compType === 'DIAMOND') {
         const isDiamond = compType === 'DIAMOND';
+        const percentMode = labourIsPercent(comp, !isDiamond);
         const parsed = this.parseMaterialAndPurity(comp.material || (isDiamond ? 'DIAMOND' : null), comp.purity, comp.rate_source);
         if (!isDiamond) mainMetal ??= parsed;
-        if (!comp.weight) {
+        // A blank metal weight takes the product's Net Weight, when that is the only metal row
+        const useNetWeight = !isDiamond && !comp.weight && metalRowCount === 1 && !!product.net_weight;
+        const weightValue = comp.weight || (useNetWeight ? product.net_weight : undefined);
+        const weightUnit = useNetWeight ? 'GM' : comp.weight_unit;
+        if (!percentMode) productLabour = productLabour.plus(comp.labour_amount || 0);
+        if (!weightValue) {
           if (!isDiamond) missing ??= 'The net weight is not set, so there is no price.';
           continue;
         }
@@ -470,21 +484,42 @@ export class PricingEngineService {
           missing ??= setPriceFirstMessage(material, parsed.purity || STANDARD_DIAMOND);
           continue;
         }
-        const weight = this.normalizeWeightToBaseUnit(comp.weight, comp.weight_unit, rate.baseUnit);
-        if (isDiamond) diamonds.push({ carats: weight, rate: rate.ratePerBaseUnit });
-        else metals.push({ weight, rate: rate.ratePerBaseUnit });
+        const weight = this.normalizeWeightToBaseUnit(weightValue, weightUnit, rate.baseUnit);
+        const rowValue = new Prisma.Decimal(weight).times(rate.ratePerBaseUnit);
+        if (percentMode) productLabour = productLabour.plus(percentOf(rowValue, comp));
+        if (isDiamond) {
+          diamonds.push({ carats: weight, rate: rate.ratePerBaseUnit });
+        } else {
+          metals.push({ weight, rate: rate.ratePerBaseUnit });
+        }
       } else if (compType === 'STONE') {
         stone += comp.fixed_charge || 0;
+        productLabour = labourIsPercent(comp, false)
+          ? productLabour.plus(percentOf(new Prisma.Decimal(comp.fixed_charge || 0), comp))
+          : productLabour.plus(comp.labour_amount || 0);
       } else if (compType === 'OTHER') {
         other += comp.fixed_charge || 0;
+        productLabour = labourIsPercent(comp, false)
+          ? productLabour.plus(percentOf(new Prisma.Decimal(comp.fixed_charge || 0), comp))
+          : productLabour.plus(comp.labour_amount || 0);
       } else if (compType === 'MAKING' || compType === 'MAKING_CHARGE') {
         productMaking = addMaking(productMaking, comp);
       }
     }
 
     const scope = { product_id: product.id, category_id: product.category_id, ...mainMetal, branch_id: billingConfig.branch_id };
-    const making = productMaking
-      ? { charge: productMaking, source: 'PRODUCT' as ChargeSource, rule_id: null }
+    // Labour typed on the product replaces the category's making rule
+    const hasProductLabour = productLabour.gt(0) || productMaking !== null;
+    const making = hasProductLabour
+      ? {
+          charge: {
+            percent: productMaking?.percent ?? 0,
+            per_gram: productMaking?.per_gram ?? 0,
+            fixed: (productMaking?.fixed ?? 0) + productLabour.toNumber(),
+          },
+          source: 'PRODUCT' as ChargeSource,
+          rule_id: null,
+        }
       : metals.length > 0
         ? this.makingFor(snapshot, scope, billingConfig)
         : { charge: {}, source: 'NONE' as ChargeSource, rule_id: null };
@@ -583,6 +618,7 @@ export class PricingEngineService {
     product_id?: string;
     category_id?: string;
     branch_id?: string;
+    net_weight?: number;
     components: ProductComponentLike[];
   }): Promise<ProductPriceBreakup> {
     const [snapshot, billingConfig] = await Promise.all([
@@ -595,6 +631,7 @@ export class PricingEngineService {
         id: input.product_id || 'preview',
         sku: input.sku || 'PREVIEW',
         category_id: input.category_id,
+        net_weight: input.net_weight,
         components: input.components,
       },
       snapshot,

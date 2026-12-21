@@ -51,6 +51,8 @@ export interface ProductFacts {
   diamond_weight_ct: number | null;
   is_hallmarked: boolean;
   availability: 'IN_STORE' | 'ON_REQUEST';
+  /** A tagged product (piece barcodes) with no piece left at a showroom counter. Shown as "unavailable". */
+  sold_out: boolean;
   attributes: Array<AttributeDefinition & { value: string }>;
 }
 
@@ -175,6 +177,10 @@ export function productFacts(product: ProductForFacts): ProductFacts {
     (b) => b.availability_status === 'ACTIVE' && (b.stock_quantity ?? 0) > 0 && b.branch?.status !== 'INACTIVE',
   );
   const soldOut = pieces.length > 0 && pieces.every((p) => p.current_status === 'SOLD');
+  // Tagged pieces decide stock: the design is available only while a piece sits at a showroom counter
+  const tagged = pieces.some((p) => Boolean(p.barcode));
+  const atCounter = pieces.some((p) => Boolean(p.barcode) && p.current_status === 'COUNTER_AVAILABLE');
+  const taggedSoldOut = tagged && !atCounter;
 
   return {
     product_type: isCoin ? 'COIN' : type,
@@ -189,7 +195,8 @@ export function productFacts(product: ProductForFacts): ProductFacts {
     diamond_weight_ct: diamondCt,
     is_hallmarked:
       pieces.some((p) => Boolean(text(p.huid))) || /^[A-Z0-9]{6}(\s*,\s*[A-Z0-9]{6})*$/.test(text(meta['HUID']).toUpperCase()),
-    availability: stocked && !soldOut ? 'IN_STORE' : 'ON_REQUEST',
+    availability: tagged ? (atCounter ? 'IN_STORE' : 'ON_REQUEST') : stocked && !soldOut ? 'IN_STORE' : 'ON_REQUEST',
+    sold_out: taggedSoldOut,
     attributes: attributesOf(product, meta),
   };
 }

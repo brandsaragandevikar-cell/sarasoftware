@@ -10,7 +10,7 @@ const D = Prisma.Decimal;
 type Num = number | Prisma.Decimal;
 
 /** Saved with every bill item, so an old bill can always be explained. Raise it when the formula changes. */
-export const ENGINE_VERSION = 2;
+export const ENGINE_VERSION = 3;
 
 export const toRupees = (value: Num): number => new D(value).toDecimalPlaces(0, D.ROUND_HALF_UP).toNumber();
 

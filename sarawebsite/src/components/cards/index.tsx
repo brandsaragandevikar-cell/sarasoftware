@@ -73,6 +73,7 @@ export function ProductCard({ product, priority }: { product: ProductSummary; pr
       <Link href={productHref(product.slug)} className="relative block aspect-square overflow-hidden bg-muted">
         <ProductCardImages first={first} second={second} priority={priority} />
         <div className="absolute left-3 top-3 flex flex-col gap-1.5">
+          {product.soldOut && <Badge tone="muted">Unavailable</Badge>}
           {product.isNew && <Badge>New</Badge>}
           {product.isFeatured && <Badge tone="gold">Featured</Badge>}
         </div>

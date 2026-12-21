@@ -321,7 +321,7 @@ describe.skipIf(!url)('pricing engine on a real database', () => {
       const { data } = await bill('cashier', {});
       await change(122000);
       const item = await prisma.jewelleryInvoiceItem.findFirstOrThrow({ where: { invoice_id: data.id } });
-      expect(item).toMatchObject({ rate_per_gm: 12000, line_total: 67980, pricing_snapshot: { rate_per_gm: 12000, line_total: 67980, engine: 2 } });
+      expect(item).toMatchObject({ rate_per_gm: 12000, line_total: 67980, pricing_snapshot: { rate_per_gm: 12000, line_total: 67980, engine: 3 } });
       await expect(prisma.jewelleryInvoiceItem.update({ where: { id: item.id }, data: { pricing_snapshot: { line_total: 1 } } })).rejects.toThrow('cannot be changed');
       expect((await bill('cashier', {})).data.totalAmount).toBe(69113);
     });

@@ -39,6 +39,8 @@ export type ProductSummary = {
   netWeight?: number; // grams
   isFeatured: boolean;
   isNew: boolean;
+  /** Tagged design with no piece left at the showroom counter: shown as unavailable */
+  soldOut: boolean;
   category?: { name: string; slug: string };
   collection?: { name: string; slug: string };
 };
