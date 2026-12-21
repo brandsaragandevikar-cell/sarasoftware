@@ -43,6 +43,17 @@ interface LinkedPieceSummary {
   is_catalog_ready: boolean;
 }
 
+/** Tag details, and the ERP sheet's column names they are stored under */
+const TAG_FIELDS = [
+  { key: 'huid', label: 'HUID', column: 'HUID' },
+  { key: 'item', label: 'Item', column: 'Item' },
+  { key: 'sub_item', label: 'Sub Item Name', column: 'Sub Item Name' },
+  { key: 'size', label: 'Size', column: 'Size' },
+  { key: 'design_code', label: 'Design Code', column: 'Design Code' },
+  { key: 'counter', label: 'Counter Name', column: 'Cntr Name' },
+  { key: 'tag_date', label: 'Tag Date', column: 'Tag Gen. Date' },
+] as const;
+
 interface CatalogOption {
   id: string;
   name: string;
@@ -90,6 +101,10 @@ export default function ProductForm() {
   const [selectedRecommendationIds, setSelectedRecommendationIds] = useState<string[]>([]);
   const [linkedPieces, setLinkedPieces] = useState<LinkedPieceSummary[]>([]);
   const [applyToSiblings, setApplyToSiblings] = useState(false);
+
+  /** Only the tag details changed here are sent, so imported values stay as they are */
+  const [savedTags, setSavedTags] = useState<Record<string, unknown>>({});
+  const [changedTags, setChangedTags] = useState<Record<string, string>>({});
 
   const [formData, setFormData] = useState<any>({
     sku: '',
@@ -179,6 +194,7 @@ export default function ProductForm() {
             })),
             images: product.images || []
           });
+          setSavedTags(product.metadata || {});
           // Seed multi-select state from existing single-FK values
           if (product.category_id) setSelectedCategoryIds([product.category_id]);
           if (product.collection_id) setSelectedCollectionIds([product.collection_id]);
@@ -275,6 +291,7 @@ export default function ProductForm() {
       row.labour_type = c.labour_type || null;
       return row;
     });
+    if (Object.keys(changedTags).length) payload.tag_details = changedTags;
     payload.sold_out_display = payload.sold_out_display || null;
     payload.category_id = selectedCategoryIds.length > 0 ? selectedCategoryIds[0] : null;
     payload.collection_id = selectedCollectionIds.length > 0 ? selectedCollectionIds[0] : null;
@@ -469,6 +486,16 @@ export default function ProductForm() {
         {!isEditing && (
           <button
             type="button"
+            onClick={() => navigate('/products/bulk')}
+            className="flex items-center space-x-2 px-4 py-2 bg-surface text-heading border border-fg/10 rounded-lg hover:bg-fg/5 transition"
+          >
+            <Plus className="w-4 h-4" />
+            <span>Add Multiple Products</span>
+          </button>
+        )}
+        {!isEditing && (
+          <button
+            type="button"
             onClick={() => navigate('/products/import')}
             className="flex items-center space-x-2 px-4 py-2 bg-surface text-heading border border-fg/10 rounded-lg hover:bg-fg/5 transition"
           >
@@ -629,6 +656,25 @@ export default function ProductForm() {
               <label htmlFor="product-keywords" className="block text-sm font-medium text-ink-400 mb-2">Search Keywords</label>
               <input id="product-keywords" type="text" placeholder="temple, kangan, daily wear" value={formData.keywords} onChange={e => setFormData({ ...formData, keywords: e.target.value })} className="w-full bg-canvas border border-fg/10 rounded-lg px-3 py-2 text-[14px] text-heading focus:border-info-500" />
               <p className="mt-1 text-xs text-ink-500">Other words customers may search for, separated by commas.</p>
+            </div>
+
+            <div className="col-span-2">
+              <p className="text-sm font-medium text-ink-400 mb-2">Tag Details (not shown to customers)</p>
+              <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+                {TAG_FIELDS.map((t) => (
+                  <div key={t.key}>
+                    <label htmlFor={`tag-${t.key}`} className="block text-xs text-ink-500 mb-1">{t.label}</label>
+                    <input
+                      id={`tag-${t.key}`}
+                      type="text"
+                      maxLength={t.key === 'tag_date' ? 20 : t.key === 'size' ? 40 : 80}
+                      value={changedTags[t.key] ?? String(savedTags[t.column] ?? '')}
+                      onChange={(e) => setChangedTags({ ...changedTags, [t.key]: e.target.value })}
+                      className="w-full bg-canvas border border-fg/10 rounded-lg px-3 py-2 text-[14px] text-heading focus:border-info-500"
+                    />
+                  </div>
+                ))}
+              </div>
             </div>
 
             {categoryAttributes.map((a) => (

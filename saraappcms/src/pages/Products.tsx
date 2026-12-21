@@ -413,6 +413,13 @@ export default function Products() {
             <UploadCloud className="w-4 h-4" />
             <span>Excel Download / Upload</span>
           </button>
+          <button
+            onClick={() => navigate('/products/bulk')}
+            className="flex items-center space-x-2 px-4 py-2 bg-surface text-heading border border-fg/10 rounded-lg hover:bg-fg/5 transition"
+          >
+            <Plus className="w-4 h-4" />
+            <span>Add Multiple Products</span>
+          </button>
           <button 
             onClick={() => navigate('/products/new')}
             className="flex items-center space-x-2 px-4 py-2 bg-info-600 text-on-color rounded-lg hover:bg-info-700 transition"

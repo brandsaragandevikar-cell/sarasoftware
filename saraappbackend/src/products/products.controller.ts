@@ -23,6 +23,7 @@ import { RolesGuard } from '../auth/guards/roles.guard';
 import { Roles } from '../auth/decorators/roles.decorator';
 import { Role, Status } from '@prisma/client';
 import { CreateProductDto } from './dto/create-product.dto';
+import { CreateProductsBulkDto } from './dto/create-products-bulk.dto';
 import { UpdateProductDto } from './dto/update-product.dto';
 import { ProductQueryDto } from './dto/product-query.dto';
 import { productFacts } from '../search/product-facts.util';
@@ -40,6 +41,14 @@ export class ProductsController {
   @ApiResponse({ status: 201, description: 'Product created successfully' })
   create(@Body() createProductDto: CreateProductDto) {
     return this.productsService.create(createProductDto);
+  }
+
+  @Post('bulk')
+  @ApiOperation({ summary: 'Create several products together: all of them are saved, or none' })
+  @ApiResponse({ status: 201, description: 'All products created' })
+  @ApiResponse({ status: 400, description: 'Nothing saved; "rows" lists what is wrong in which row' })
+  createMany(@Body() dto: CreateProductsBulkDto) {
+    return this.productsService.createMany(dto.products);
   }
 
   @Post('upload-image')

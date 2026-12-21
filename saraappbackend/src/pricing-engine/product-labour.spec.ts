@@ -124,4 +124,18 @@ describe('product labour type', () => {
     );
     expect(result.price_breakup).toMatchObject({ stone: 110, making: 55 });
   });
+
+  it('changes % labour with the Live Rate and never changes Fixed labour', async () => {
+    const row = { component_type: 'METAL', material: 'GOLD', purity: '18K', weight: 6.16, weight_unit: 'GM' };
+    const other = { component_type: 'STONE', fixed_charge: 110 };
+    const priceAt = async (rate: number, labour: object) =>
+      (await engineWith(rate).computeProductBreakupFromData({ id: 'p', sku: 'GC18-512', components: [{ ...row, ...labour }, other] }, snapshot, config)).price_breakup;
+    const percent = { labour_type: 'PERCENT' as const, percentage_charge: 21 };
+    const fixed = { labour_type: 'FIXED' as const, labour_amount: 12328 };
+
+    expect(await priceAt(9530, percent)).toMatchObject({ gold: 58705, making: 12328, gst: 2134, total: 73277 });
+    expect(await priceAt(9530, fixed)).toMatchObject({ gold: 58705, making: 12328, gst: 2134, total: 73277 });
+    expect(await priceAt(10000, percent)).toMatchObject({ gold: 61600, making: 12936 });
+    expect(await priceAt(10000, fixed)).toMatchObject({ gold: 61600, making: 12328 });
+  });
 });

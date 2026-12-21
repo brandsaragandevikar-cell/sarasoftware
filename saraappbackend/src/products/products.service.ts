@@ -11,7 +11,7 @@ import { StockLedgerService } from '../stock-ledger/stock-ledger.service';
 import { ImageStorageService } from '../storage/image-storage.service';
 import { optimizeProductImage } from '../storage/product-image.util';
 import { ComponentType, PieceStatus, Prisma, SoldOutDisplay, Status } from '@prisma/client';
-import { CreateProductDto } from './dto/create-product.dto';
+import { CreateProductDto, ProductTagDetailsDto } from './dto/create-product.dto';
 import { UpdateProductDto } from './dto/update-product.dto';
 import { ProductQueryDto, ProductSortOrder } from './dto/product-query.dto';
 import { productFacts, type ProductForFacts } from '../search/product-facts.util';
@@ -59,6 +59,29 @@ function slugify(text: string): string {
 function componentMetadata(metadata: unknown): Prisma.InputJsonValue | undefined {
   const value = metadata as { source?: string } | null | undefined;
   return value && value.source !== 'PRICE_SETUP' ? (value as Prisma.InputJsonValue) : undefined;
+}
+
+/** Tag details use the ERP sheet's column names, so typed and imported products are read the same way. */
+const TAG_COLUMNS: Record<keyof ProductTagDetailsDto, string> = {
+  huid: 'HUID',
+  item: 'Item',
+  sub_item: 'Sub Item Name',
+  size: 'Size',
+  design_code: 'Design Code',
+  counter: 'Cntr Name',
+  tag_date: 'Tag Gen. Date',
+};
+
+/** Product metadata with the typed tag details added. A detail that is not sent stays; an empty one is removed. */
+export function withTagDetails(current: unknown, details: ProductTagDetailsDto): Prisma.InputJsonObject {
+  const metadata = { ...(current && typeof current === 'object' && !Array.isArray(current) ? current : {}) } as Record<string, Prisma.InputJsonValue>;
+  for (const [key, column] of Object.entries(TAG_COLUMNS)) {
+    const value = details[key as keyof ProductTagDetailsDto];
+    if (value === undefined) continue;
+    if (value.trim()) metadata[column] = value.trim();
+    else delete metadata[column];
+  }
+  return metadata;
 }
 
 @Injectable()
@@ -117,50 +140,9 @@ export class ProductsService {
     });
     const finalSlug = existingSlug ? `${slug}-${Date.now().toString().slice(-4)}` : slug;
 
-    const { components, images, branch_ids, recommended_product_ids, ...productData } = dto;
-
+    const { recommended_product_ids } = dto;
     const created = await this.prisma.product.create({
-      data: {
-        ...productData,
-        slug: finalSlug,
-        components: components?.length
-          ? {
-              create: components.map((comp) => ({
-                component_type: comp.component_type,
-                material: comp.material,
-                purity: comp.purity,
-                weight: comp.weight,
-                weight_unit: comp.weight_unit,
-                rate_source: comp.rate_source,
-                fixed_charge: comp.fixed_charge ?? 0,
-                percentage_charge: comp.percentage_charge ?? 0,
-                per_gram_charge: comp.per_gram_charge ?? null,
-                labour_amount: comp.labour_amount ?? null,
-                labour_type: comp.labour_type ?? null,
-                metadata: componentMetadata(comp.metadata),
-              })),
-            }
-          : undefined,
-        images: images?.length
-          ? {
-              create: images.map((img) => ({
-                image_url: img.image_url,
-                thumbnail_url: img.thumbnail_url,
-                alt_text: img.alt_text,
-                sort_order: img.sort_order ?? 0,
-                is_primary: img.is_primary ?? false,
-              })),
-            }
-          : undefined,
-        branches: branch_ids?.length
-          ? {
-              create: branch_ids.map((id) => ({
-                branch_id: id,
-                stock_quantity: 1, // Default stock logic
-              })),
-            }
-          : undefined,
-      },
+      data: this.newProductData(dto, finalSlug),
       include: {
         components: true,
         images: true,
@@ -178,6 +160,134 @@ export class ProductsService {
     }
 
     return created;
+  }
+
+  private newProductData(dto: CreateProductDto, slug: string) {
+    const { components, images, branch_ids, recommended_product_ids: _recommended, tag_details, ...productData } = dto;
+    return {
+      ...productData,
+      slug,
+      ...(tag_details ? { metadata: withTagDetails(null, tag_details) } : {}),
+      components: components?.length
+        ? {
+            create: components.map((comp) => ({
+              component_type: comp.component_type,
+              material: comp.material,
+              purity: comp.purity,
+              weight: comp.weight,
+              weight_unit: comp.weight_unit,
+              rate_source: comp.rate_source,
+              fixed_charge: comp.fixed_charge ?? 0,
+              percentage_charge: comp.percentage_charge ?? 0,
+              per_gram_charge: comp.per_gram_charge ?? null,
+              labour_amount: comp.labour_amount ?? null,
+              labour_type: comp.labour_type ?? null,
+              metadata: componentMetadata(comp.metadata),
+            })),
+          }
+        : undefined,
+      images: images?.length
+        ? {
+            create: images.map((img) => ({
+              image_url: img.image_url,
+              thumbnail_url: img.thumbnail_url,
+              alt_text: img.alt_text,
+              sort_order: img.sort_order ?? 0,
+              is_primary: img.is_primary ?? false,
+            })),
+          }
+        : undefined,
+      branches: branch_ids?.length
+        ? {
+            create: branch_ids.map((id) => ({
+              branch_id: id,
+              stock_quantity: 1, // Default stock logic
+            })),
+          }
+        : undefined,
+    };
+  }
+
+  /**
+   * Saves a whole entry table. Every row is checked first; with any mistake nothing is saved
+   * and the answer says what is wrong in which row (counted from 0).
+   */
+  async createMany(dtos: CreateProductDto[]) {
+    const products = dtos.map((d) => ({ ...d, sku: d.sku.trim(), name: d.name.trim().replace(/\s+/g, ' ') }));
+    const rows: Array<{ index: number; message: string }> = [];
+    const fail = (index: number, message: string) => rows.push({ index, message });
+
+    // Hidden (deleted) products still own their SKU. Small and capital letters count as the same tag number.
+    const existing = await this.prisma.product.findMany({
+      where: { OR: products.map((d) => ({ sku: { equals: d.sku.replace(/[\\%_]/g, '\\$&'), mode: 'insensitive' as const } })) },
+      select: { sku: true, is_deleted: true },
+    });
+    const taken = new Map(existing.map((e) => [e.sku.toUpperCase(), e]));
+    const firstRowOf = new Map<string, number>();
+    for (const [index, d] of products.entries()) {
+      const key = d.sku.toUpperCase();
+      const earlier = firstRowOf.get(key);
+      const old = taken.get(key);
+      if (!key) fail(index, 'Tag No / SKU is missing');
+      else if (earlier !== undefined) fail(index, `Tag No '${d.sku}' is also in row ${earlier + 1}`);
+      else if (old) fail(index, `Tag No '${d.sku}' already exists${old.is_deleted ? ' (deleted product)' : ''}`);
+      if (key && earlier === undefined) firstRowOf.set(key, index);
+      if (!d.name) fail(index, 'Name is missing');
+      if (d.gross_weight !== undefined && d.net_weight !== undefined && d.net_weight > d.gross_weight) {
+        fail(index, 'Net weight is more than the gross weight');
+      }
+      try {
+        await this.pricingEngine.assertRatesSet((d.components ?? []).filter((c) => c.component_type === ComponentType.METAL));
+      } catch (error) {
+        if (!(error instanceof BadRequestException)) throw error;
+        fail(index, error.message);
+      }
+    }
+    if (rows.length) {
+      rows.sort((a, b) => a.index - b.index);
+      throw new BadRequestException({
+        message: `Nothing was saved. ${rows.map((r) => `Row ${r.index + 1}: ${r.message}`).join('. ')}`,
+        rows,
+      });
+    }
+
+    // Many tags share one name ("CHAIN-18CT DELICA"), so the tag number is added when a web address is taken
+    const wanted = products.map((d) => slugify(d.slug || d.name) || slugify(d.sku));
+    const withSku = products.map((d, i) => [wanted[i], slugify(d.sku)].filter(Boolean).join('-'));
+    const used = new Set(
+      (await this.prisma.product.findMany({ where: { slug: { in: [...wanted, ...withSku] } }, select: { slug: true } })).map((p) => p.slug),
+    );
+    const slugs = products.map((_, i) => {
+      let slug = wanted[i];
+      for (let n = 1; !slug || used.has(slug); n++) slug = n === 1 ? withSku[i] : `${withSku[i] || 'product'}-${n}`;
+      used.add(slug);
+      return slug;
+    });
+
+    const created = await this.prisma
+      .$transaction(
+        async (tx) => {
+          const saved: Array<{ id: string; sku: string; name: string }> = [];
+          for (const [i, d] of products.entries()) {
+            saved.push(await tx.product.create({ data: this.newProductData(d, slugs[i]), select: { id: true, sku: true, name: true } }));
+          }
+          return saved;
+        },
+        { maxWait: 10_000, timeout: 60_000 },
+      )
+      .catch((error: unknown) => {
+        // Someone saved the same tag number between the check and the save
+        if ((error as { code?: string })?.code === 'P2002') {
+          throw new ConflictException('Nothing was saved: one of these products was just added by someone else. Please press Save again.');
+        }
+        throw error;
+      });
+
+    for (const [i, d] of products.entries()) {
+      if (d.recommended_product_ids?.length) await this.syncProductRecommendations(created[i].id, d.recommended_product_ids);
+    }
+    if (typeof this.pricingEngine.invalidateCache === 'function') this.pricingEngine.invalidateCache();
+    return { count: created.length, products: created };
   }
 
   async findAll(query?: ProductQueryDto, options?: { publicOnly?: boolean }) {
@@ -435,7 +545,7 @@ export class ProductsService {
     dto: UpdateProductDto,
     actor?: { userId: string; role: string },
   ) {
-    await this.findOne(id);
+    const current = await this.findOne(id);
     await this.pricingEngine.assertRatesSet((dto.components ?? []).filter((c) => c.component_type === ComponentType.METAL));
 
     const {
@@ -445,6 +555,7 @@ export class ProductsService {
       recommended_product_ids,
       publish_for_dispatch,
       apply_to_sibling_pieces,
+      tag_details,
       ...productData
     } = dto;
 
@@ -452,6 +563,7 @@ export class ProductsService {
       where: { id },
       data: {
         ...productData,
+        ...(tag_details ? { metadata: withTagDetails(current.metadata, tag_details) } : {}),
         ...(publish_for_dispatch ? { status: Status.ACTIVE } : {}),
         ...(components && {
           components: {

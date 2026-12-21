@@ -39,6 +39,7 @@ const Recommendations = lazy(() => import('./pages/Recommendations'));
 const Branches = lazy(() => import('./pages/Branches'));
 const Products = lazy(() => import('./pages/Products'));
 const ProductForm = lazy(() => import('./pages/ProductForm'));
+const ProductBulkForm = lazy(() => import('./pages/ProductBulkForm'));
 const SchemeReports = lazy(() => import('./pages/SchemeReports'));
 const Users = lazy(() => import('./pages/Users'));
 const Customers = lazy(() => import('./pages/Customers'));
@@ -386,6 +387,10 @@ function App() {
             <Route
               path="/products/new"
               element={perms.canViewCatalog ? <ProductForm /> : <Navigate to="/" replace />}
+            />
+            <Route
+              path="/products/bulk"
+              element={perms.canViewCatalog ? <ProductBulkForm /> : <Navigate to="/" replace />}
             />
             <Route
               path="/products/edit/:id"

@@ -27,6 +27,10 @@ export class HttpExceptionFilter implements ExceptionFilter {
         ? this.extractMessage(exception)
         : 'Internal server error';
 
+    // Which rows of a table are wrong, when several records are saved together
+    const body = exception instanceof HttpException ? exception.getResponse() : null;
+    const rows = body && typeof body === 'object' ? (body as Record<string, unknown>)['rows'] : undefined;
+
     // Only log unexpected errors (5xx) in detail
     if (status >= 500) {
       this.logger.error(
@@ -39,6 +43,7 @@ export class HttpExceptionFilter implements ExceptionFilter {
       success: false,
       statusCode: status,
       message,
+      ...(Array.isArray(rows) ? { rows } : {}),
       path: request.url,
       timestamp: new Date().toISOString(),
     });
