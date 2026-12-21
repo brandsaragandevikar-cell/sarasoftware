@@ -2,7 +2,6 @@ import { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import {
   Plus,
   Receipt,
-  Loader2,
   AlertCircle,
   Search,
   Trash2,
@@ -24,7 +23,8 @@ import {
   normalizeIndianPhone,
 } from '../utils/phone';
 import { loadAll } from '../utils/loadAll';
-import { DataTable, type Column } from '../components/DataTable/DataTable';
+import { DataTable, type Column, type ServerSource } from '../components/DataTable/DataTable';
+import { serverList } from '../components/DataTable/serverSource';
 import { SummaryCards } from '../components/DataTable/SummaryCards';
 import { PurityInput } from '../components/PurityInput';
 import { purityForMaterial } from '../utils/liveRates';
@@ -201,6 +201,9 @@ const DEFAULT_BILLING_POLICY: EffectiveBillingPolicy = {
 };
 
 
+/** The bills table reads its rows from the server, so it gets no list from here */
+const NO_ROWS: never[] = [];
+
 export default function Invoices() {
   const { token, user } = useAuthStore();
   const perms = getRolePermissionSpec(user?.role);
@@ -245,7 +248,6 @@ export default function Invoices() {
     }
     return rawBranches;
   }, [rawBranches, isGlobal, assignedBranches]);
-  const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [branchFilter, setBranchFilter] = useState('');
 
@@ -286,25 +288,25 @@ export default function Invoices() {
     return branches[0]?.id || '';
   }, [branches, selectedBranchId]);
 
-  const [progress, setProgress] = useState<{ loaded: number; total: number } | null>(null);
+  // The bills table itself asks the server for each page (see invoiceServer); here only the pending bills, the queue and the cards
+  const [invoiceTotals, setInvoiceTotals] = useState<{ count: number; sums: Record<string, number> } | null>(null);
+  const [tableVersion, setTableVersion] = useState(0);
   const latestLoad = useRef<AbortController | null>(null);
   const fetchInvoices = useCallback(async () => {
     // A newer load replaces one that is still running
     latestLoad.current?.abort();
     const current = new AbortController();
     latestLoad.current = current;
-    setLoading(true);
     setError(null);
+    setTableVersion((v) => v + 1);
     try {
       const qs = branchFilter ? `?branchId=${encodeURIComponent(branchFilter)}` : '';
-      const [, queueRes, pricingRes] = await Promise.all([
-        loadAll<InvoiceRow>(`/invoices${qs}`, token!, (rows, total) => {
-          const done = rows.length >= total;
-          // While loading again, the old complete list stays until the new one is at least as long
-          setInvoices((old) => (done || rows.length >= old.length ? rows : old));
-          setProgress(done ? null : { loaded: rows.length, total });
-          setLoading(false);
+      const [, totalsRes, queueRes, pricingRes] = await Promise.all([
+        loadAll<InvoiceRow>(`/invoices?status=PENDING${qs ? `&branchId=${encodeURIComponent(branchFilter)}` : ''}`, token!, (rows) => {
+          setInvoices(rows);
         }, current.signal),
+        // Cancelled bills are left out of the cards
+        apiRequest<{ count: number; sums: Record<string, number> }>(`/invoices/totals${qs}`, token!, { signal: current.signal }).catch(() => null),
         fetch(`${API_BASE}/invoices/billing-queue${qs}`, {
           headers: { Authorization: `Bearer ${token}` },
         }).catch(() => null),
@@ -313,6 +315,7 @@ export default function Invoices() {
         }).catch(() => null),
       ]);
       if (current.signal.aborted) return;
+      if (totalsRes) setInvoiceTotals(totalsRes);
       if (queueRes && queueRes.ok) {
         const qJson = await queueRes.json().catch(() => ({ data: [] }));
         setBillingQueue(qJson.data || []);
@@ -329,9 +332,20 @@ export default function Invoices() {
     } catch (err: unknown) {
       if (!current.signal.aborted) setError(err instanceof Error ? err.message : 'Failed to load invoices');
     } finally {
-      if (!current.signal.aborted) setLoading(false);
+
     }
   }, [token, branchFilter]);
+
+  const invoiceServer = useMemo<ServerSource<InvoiceRow>>(
+    () =>
+      serverList<InvoiceRow>({
+        base: branchFilter ? `branchId=${encodeURIComponent(branchFilter)}` : '',
+        list: (qs, signal) => apiRequest(`/invoices?${qs}`, token!, { signal }),
+        totals: (qs, signal) => apiRequest(`/invoices/totals?${qs}`, token!, { signal }),
+        choices: (column, signal) => apiRequest<{ data: Array<{ value: string; count: number }> }>(`/invoices/choices?${new URLSearchParams({ column, ...(branchFilter ? { branchId: branchFilter } : {}) })}`, token!, { signal }).then((r) => r.data),
+      }),
+    [token, branchFilter],
+  );
 
   useEffect(() => {
     if (!token || !effectiveBranchId) return;
@@ -1155,20 +1169,20 @@ export default function Invoices() {
 
       <SummaryCards
         cards={[
-          { label: 'Total Invoices', value: invoices.length, color: 'text-gold-400' },
+          { label: 'Total Invoices', value: invoiceTotals?.count ?? 0, color: 'text-gold-400' },
           {
             label: 'Total Sales Value',
-            value: `₹${invoices.reduce((s, i) => s + i.totalAmount, 0).toLocaleString('en-IN')}`,
+            value: `₹${(invoiceTotals?.sums.total ?? 0).toLocaleString('en-IN')}`,
             color: 'text-success-400',
           },
           {
             label: 'Total Collected',
-            value: `₹${invoices.reduce((s, i) => s + i.amountPaid, 0).toLocaleString('en-IN')}`,
+            value: `₹${(invoiceTotals?.sums.paid ?? 0).toLocaleString('en-IN')}`,
             color: 'text-info-400',
           },
           {
             label: 'Gold Weight Sold',
-            value: `${Number(invoices.reduce((s, i) => s + i.totalGoldWeightGm, 0).toFixed(3))} gm`,
+            value: `${Number((invoiceTotals?.sums.weight ?? 0).toFixed(3))} gm`,
             color: 'text-warning-300',
           },
         ]}
@@ -1388,13 +1402,7 @@ export default function Invoices() {
         </div>
       )}
 
-      {loading && invoices.length === 0 ? (
-        <div className="flex justify-center py-20">
-          <Loader2 className="w-8 h-8 text-gold-500 animate-spin" />
-        </div>
-      ) : (
-        <DataTable name="jewellery-bills" title="Jewellery Bills" data={invoices} columns={columns} actions={rowActions} progress={progress} />
-      )}
+      <DataTable name="jewellery-bills" title="Jewellery Bills" data={NO_ROWS} server={invoiceServer} refreshKey={tableVersion} columns={columns} actions={rowActions} />
 
       {/* Create Invoice Modal */}
       {isModalOpen && (

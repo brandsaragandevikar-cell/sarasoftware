@@ -130,6 +130,24 @@ export class InvoicesController {
     return this.invoicesService.findInvoices(req.user, query);
   }
 
+  @Get('choices')
+  @ApiBearerAuth()
+  @UseGuards(AuthGuard('jwt'), RolesGuard)
+  @Roles(Role.SUPER_ADMIN, Role.ADMIN, Role.SUPERVISOR, Role.MANAGER, Role.SALES_EXECUTIVE, Role.CASHIER)
+  @ApiOperation({ summary: 'Every value of a choice column of the bills table, with how many bills have it' })
+  invoiceChoices(@Request() req: any, @Query() query: InvoiceQueryDto, @Query('column') column: string) {
+    return this.invoicesService.invoiceChoices(req.user, query, column ?? '');
+  }
+
+  @Get('totals')
+  @ApiBearerAuth()
+  @UseGuards(AuthGuard('jwt'), RolesGuard)
+  @Roles(Role.SUPER_ADMIN, Role.ADMIN, Role.SUPERVISOR, Role.MANAGER, Role.SALES_EXECUTIVE, Role.CASHIER)
+  @ApiOperation({ summary: 'Count and totals of the invoices that the same search and filters find' })
+  invoiceTotals(@Request() req: any, @Query() query: InvoiceQueryDto) {
+    return this.invoicesService.invoiceTotals(req.user, query);
+  }
+
   @Get(':id/pdf')
   @ApiBearerAuth()
   @UseGuards(AuthGuard('jwt'), RolesGuard)

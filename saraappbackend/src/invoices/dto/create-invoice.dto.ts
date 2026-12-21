@@ -381,6 +381,21 @@ export class InvoiceQueryDto {
   @IsOptional()
   @IsString()
   offset?: string;
+
+  /** CMS table: "total:desc" (column id and direction) */
+  @IsOptional()
+  @IsString()
+  sort?: string;
+
+  /** CMS table: filters as JSON, one filter per column id */
+  @IsOptional()
+  @IsString()
+  filters?: string;
+
+  /** For /invoices/choices: the column whose values are asked for */
+  @IsOptional()
+  @IsString()
+  column?: string;
 }
 
 export class SendInvoiceWhatsAppDto {

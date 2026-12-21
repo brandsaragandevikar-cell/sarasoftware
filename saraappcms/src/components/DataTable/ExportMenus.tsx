@@ -14,7 +14,15 @@ export interface ExportSource<T> {
   columns: { visible: Column<T>[]; all: Column<T>[] };
   filters: string[];
   disabled: boolean;
+  /** Server lists: how many rows each choice has, when `rows` does not hold them */
+  counts?: Partial<Record<Scope, number>>;
+  /** Server lists: the rows of "All pages (rows found)", fetched when they are needed */
+  loadFound?: () => Promise<T[]>;
 }
+
+const countOf = <T,>(source: ExportSource<T>, scope: Scope) => source.counts?.[scope] ?? source.rows[scope].length;
+const rowsOf = <T,>(source: ExportSource<T>, scope: Scope): Promise<T[]> =>
+  scope === 'found' && source.loadFound ? source.loadFound() : Promise.resolve(source.rows[scope]);
 
 const LABELS: Record<Scope, string> = { selected: 'Selected rows', found: 'All pages (rows found)', page: 'Current page', all: 'Whole table, without filters' };
 const menuButton = 'flex items-center gap-2 px-3 py-2 bg-surface-3 text-heading border border-fg/10 rounded-lg text-sm font-medium transition hover:bg-fg/10 disabled:opacity-50';
@@ -24,10 +32,10 @@ function ScopeChoice<T>({ source, scopes, value, onChange }: { source: ExportSou
     <fieldset>
       <legend className="mb-1 text-xs text-ink-500">Rows</legend>
       {scopes.map((scope) => (
-        <label key={scope} className={`flex items-center gap-2 py-1 ${source.rows[scope].length === 0 ? 'opacity-40' : 'cursor-pointer'}`}>
-          <input type="radio" checked={value === scope} disabled={source.rows[scope].length === 0} onChange={() => onChange(scope)} />
+        <label key={scope} className={`flex items-center gap-2 py-1 ${countOf(source, scope) === 0 ? 'opacity-40' : 'cursor-pointer'}`}>
+          <input type="radio" checked={value === scope} disabled={countOf(source, scope) === 0} onChange={() => onChange(scope)} />
           <span className="flex-1">{LABELS[scope]}</span>
-          <span className="text-xs text-ink-500">{source.rows[scope].length.toLocaleString('en-IN')}</span>
+          <span className="text-xs text-ink-500">{countOf(source, scope).toLocaleString('en-IN')}</span>
         </label>
       ))}
     </fieldset>
@@ -39,16 +47,31 @@ function DownloadPanel<T>({ source, close }: { source: ExportSource<T>; close: (
   const [allColumns, setAllColumns] = useState(false);
   const [copied, setCopied] = useState<'yes' | 'failed' | null>(null);
   const columns = allColumns ? source.columns.all : source.columns.visible;
-  const rows = source.rows[scope];
-  const save = (format: DownloadFormat) => {
-    download(format, source.name, source.title, columns, rows);
-    close();
+  const [busy, setBusy] = useState<string | null>(null);
+  const [problem, setProblem] = useState<string | null>(null);
+  const empty = countOf(source, scope) === 0;
+  const save = async (format: DownloadFormat) => {
+    setBusy(format);
+    setProblem(null);
+    try {
+      download(format, source.name, source.title, columns, await rowsOf(source, scope));
+      close();
+    } catch (err) {
+      setProblem(err instanceof Error ? err.message : 'Could not download');
+    } finally {
+      setBusy(null);
+    }
   };
-  const copy = () =>
-    navigator.clipboard.writeText(toClipboard(columns, rows)).then(
-      () => setCopied('yes'),
-      () => setCopied('failed'),
-    );
+  const copy = async () => {
+    setProblem(null);
+    try {
+      await navigator.clipboard.writeText(toClipboard(columns, await rowsOf(source, scope)));
+      setCopied('yes');
+    } catch (err) {
+      if (err instanceof Error && !(err instanceof DOMException)) setProblem(err.message);
+      else setCopied('failed');
+    }
+  };
   return (
     <div className="space-y-3">
       <ScopeChoice source={source} scopes={['selected', 'found', 'page', 'all']} value={scope} onChange={setScope} />
@@ -57,15 +80,17 @@ function DownloadPanel<T>({ source, close }: { source: ExportSource<T>; close: (
       </label>
       <div className="grid gap-1.5">
         {([['xlsx', 'Excel (.xlsx)'], ['csv', 'CSV'], ['json', 'JSON']] as const).map(([format, label]) => (
-          <button key={format} type="button" disabled={rows.length === 0} onClick={() => save(format)} className={menuButton}>
+          <button key={format} type="button" disabled={empty || busy !== null} onClick={() => void save(format)} className={menuButton}>
             <Download className="w-4 h-4" /> {label}
           </button>
         ))}
-        <button type="button" disabled={rows.length === 0} onClick={() => void copy()} className={menuButton}>
+        <button type="button" disabled={empty || busy !== null} onClick={() => void copy()} className={menuButton}>
           {copied === 'yes' ? <Check className="w-4 h-4 text-success-400" /> : <Copy className="w-4 h-4" />} {copied === 'yes' ? 'Copied' : 'Copy'}
         </button>
       </div>
       {copied === 'failed' && <p role="alert" className="text-xs text-danger-400">The browser did not allow copying.</p>}
+      {busy && <p role="status" className="text-xs text-ink-400">Getting all the rows from the server…</p>}
+      {problem && <p role="alert" className="text-xs text-danger-400">{problem}</p>}
       <p className="text-xs text-ink-500">For a PDF use Print, then "Save as PDF".</p>
     </div>
   );
@@ -74,7 +99,9 @@ function DownloadPanel<T>({ source, close }: { source: ExportSource<T>; close: (
 function PrintPanel<T>({ source, close }: { source: ExportSource<T>; close: () => void }) {
   const [scope, setScope] = useState<Scope>(source.rows.selected.length > 0 ? 'selected' : 'page');
   const [landscape, setLandscape] = useState(source.columns.visible.length > 6);
-  const rows = source.rows[scope];
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+  const shown = countOf(source, scope);
   return (
     <div className="space-y-3">
       <ScopeChoice source={source} scopes={['page', 'found', 'selected']} value={scope} onChange={setScope} />
@@ -86,13 +113,23 @@ function PrintPanel<T>({ source, close }: { source: ExportSource<T>; close: () =
           </label>
         ))}
       </fieldset>
-      {rows.length > 1000 && <p className="text-xs text-warning-400">{rows.length.toLocaleString('en-IN')} rows need many sheets of paper.</p>}
+      {shown > 1000 && <p className="text-xs text-warning-400">{shown.toLocaleString('en-IN')} rows need many sheets of paper.</p>}
+      {problem && <p role="alert" className="text-xs text-danger-400">{problem}</p>}
       <button
         type="button"
-        disabled={rows.length === 0}
-        onClick={() => {
-          close();
-          printTable({ title: source.title, columns: source.columns.visible, rows, landscape, filters: source.filters });
+        disabled={shown === 0 || busy}
+        onClick={async () => {
+          setBusy(true);
+          setProblem(null);
+          try {
+            const rows = await rowsOf(source, scope);
+            close();
+            printTable({ title: source.title, columns: source.columns.visible, rows, landscape, filters: source.filters });
+          } catch (err) {
+            setProblem(err instanceof Error ? err.message : 'Could not print');
+          } finally {
+            setBusy(false);
+          }
         }}
         className="flex w-full items-center justify-center gap-2 rounded-lg bg-info-600 px-3 py-2 font-semibold text-on-color hover:bg-info-700 disabled:opacity-50"
       >

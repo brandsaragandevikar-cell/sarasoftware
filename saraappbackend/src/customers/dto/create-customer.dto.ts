@@ -55,6 +55,16 @@ export class CustomerQueryDto {
   @IsOptional()
   @IsString()
   offset?: string;
+
+  /** CMS table: "spent:desc" (column id and direction) */
+  @IsOptional()
+  @IsString()
+  sort?: string;
+
+  /** CMS table: filters as JSON, one filter per column id */
+  @IsOptional()
+  @IsString()
+  filters?: string;
 }
 
 export class UpdateCustomerDetailsDto extends CustomerProfileFieldsDto {

@@ -111,6 +111,27 @@ export class CustomersController {
     return this.customersService.findAllAdmin(query);
   }
 
+  @Get('admin/customers/totals')
+  @Roles(Role.SUPER_ADMIN, Role.ADMIN)
+  @ApiOperation({ summary: 'Super Admin / Admin: Count and totals of the customers that the same search and filters find' })
+  adminCustomerTotals(@Query() query: CustomerQueryDto) {
+    return this.customersService.adminCustomerTotals(query);
+  }
+
+  @Get('admin/customers/choices')
+  @Roles(Role.SUPER_ADMIN, Role.ADMIN)
+  @ApiOperation({ summary: 'Super Admin / Admin: Every value of a choice column of the customers table, with how many customers have it' })
+  adminCustomerChoices(@Query('column') column: string) {
+    return this.customersService.adminCustomerChoices(column ?? '');
+  }
+
+  @Get('admin/customers/summary')
+  @Roles(Role.SUPER_ADMIN, Role.ADMIN)
+  @ApiOperation({ summary: 'Super Admin / Admin: Numbers for the cards above the customers table' })
+  adminCustomerSummary(@Query() query: CustomerQueryDto) {
+    return this.customersService.adminCustomerSummary(query);
+  }
+
   @Get('admin/customers/:id/history')
   @Roles(Role.SUPER_ADMIN, Role.ADMIN)
   @ApiOperation({ summary: 'Super Admin / Admin: Get customer 360 cross-branch buying and scheme history' })

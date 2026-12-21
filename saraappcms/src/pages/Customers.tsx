@@ -22,8 +22,9 @@ import {
   isValidIndianMobile,
   normalizeIndianPhone,
 } from '../utils/phone';
-import { loadAll } from '../utils/loadAll';
-import { DataTable, type Column } from '../components/DataTable/DataTable';
+import { apiRequest } from '../utils/api';
+import { DataTable, type Column, type ServerSource } from '../components/DataTable/DataTable';
+import { serverList } from '../components/DataTable/serverSource';
 import { SummaryCards } from '../components/DataTable/SummaryCards';
 import { API_BASE } from '../utils/api';
 import { purityLabel } from '../utils/liveRates';
@@ -170,6 +171,9 @@ const SOURCE_LABELS: Record<string, { label: string; cls: string }> = {
 };
 
 /** The staff list has fewer details than the list for Admins */
+/** The customers table reads its rows from the server, so it gets no list from here */
+const NO_CUSTOMER_ROWS: never[] = [];
+
 const withDefaults = (c: CustomerRow): CustomerRow => ({
   ...c,
   registrationSource: c.registrationSource || 'STAFF_ASSISTED',
@@ -202,9 +206,8 @@ export default function Customers() {
     ['SUPER_ADMIN', 'ADMIN', 'SUPERVISOR', 'MANAGER', 'CASHIER'].includes(user?.role || '');
 
   const { branches, refreshBranches } = useSyncedBranches();
-  const [customers, setCustomers] = useState<CustomerRow[]>([]);
+
   const [deletionRequests, setDeletionRequests] = useState<DeletionRequestRow[]>([]);
-  const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [branchFilter, setBranchFilter] = useState('');
   const [sourceFilter, setSourceFilter] = useState('');
@@ -235,37 +238,36 @@ export default function Customers() {
   const [historyData, setHistoryData] = useState<HistoryDetail | null>(null);
   const [loadingHistory, setLoadingHistory] = useState(false);
 
-  const [progress, setProgress] = useState<{ loaded: number; total: number } | null>(null);
+  // The customers table itself asks the server for each page (see customerServer); here the cards and requests
+  const [summary, setSummary] = useState<{ customers: number; selfApp: number; spent: number; multiBranch: number } | null>(null);
+  const [tableVersion, setTableVersion] = useState(0);
   const latestLoad = useRef<AbortController | null>(null);
   const fetchCustomers = useCallback(async () => {
     // A newer load replaces one that is still running
     latestLoad.current?.abort();
     const current = new AbortController();
     latestLoad.current = current;
-    setLoading(true);
     setError(null);
+    setTableVersion((v) => v + 1);
     try {
       const params = new URLSearchParams();
       if (branchFilter) params.set('branchId', branchFilter);
       if (sourceFilter) params.set('registrationSource', sourceFilter);
+      const qs = params.toString();
 
-      const endpoint = isAdminTier
-        ? `/admin/customers?${params.toString()}`
-        : `/customers?${params.toString()}`;
-
-      const [, reqRes] = await Promise.all([
-        loadAll<CustomerRow>(endpoint, token!, (rows, total) => {
-          const done = rows.length >= total;
-          // While loading again, the old complete list stays until the new one is at least as long
-          setCustomers((old) => (done || rows.length >= old.length ? rows.map(withDefaults) : old));
-          setProgress(done ? null : { loaded: rows.length, total });
-          setLoading(false);
-        }, current.signal),
+      const [countRes, reqRes] = await Promise.all([
+        // Super Admin and Admin get the numbers for the cards; other staff only the count
+        isAdminTier
+          ? apiRequest<{ customers: number; selfApp: number; spent: number; multiBranch: number }>(`/admin/customers/summary?${qs}`, token!, { signal: current.signal }).catch(() => null)
+          : apiRequest<{ total: number }>(`/customers?${[qs, 'limit=1'].filter(Boolean).join('&')}`, token!, { signal: current.signal })
+              .then((r) => ({ customers: r.total, selfApp: 0, spent: 0, multiBranch: 0 }))
+              .catch(() => null),
         fetch(`${API_BASE}/customers/deletion-requests`, {
           headers: { Authorization: `Bearer ${token}` },
         }).catch(() => null),
       ]);
       if (current.signal.aborted) return;
+      if (countRes) setSummary(countRes);
       if (reqRes && reqRes.ok) {
         const reqJson = await reqRes.json().catch(() => ({ data: [] }));
         setDeletionRequests(reqJson.data || []);
@@ -273,8 +275,23 @@ export default function Customers() {
     } catch (err: unknown) {
       if (!current.signal.aborted) setError(err instanceof Error ? err.message : 'Failed to load customers');
     } finally {
-      if (!current.signal.aborted) setLoading(false);
+
     }
+  }, [token, branchFilter, sourceFilter, isAdminTier]);
+
+  const customerServer = useMemo<ServerSource<CustomerRow>>(() => {
+    const params = [branchFilter ? `branchId=${encodeURIComponent(branchFilter)}` : '', sourceFilter ? `registrationSource=${sourceFilter}` : ''].filter(Boolean).join('&');
+    return serverList<CustomerRow>({
+      base: params,
+      list: (qs, signal) => apiRequest(`${isAdminTier ? '/admin/customers' : '/customers'}?${qs}`, token!, { signal }),
+      totals: (qs, signal) =>
+        isAdminTier
+          ? apiRequest(`/admin/customers/totals?${qs}`, token!, { signal })
+          : apiRequest<{ total: number }>(`/customers?${[qs, 'limit=1'].filter(Boolean).join('&')}`, token!, { signal }).then((r) => ({ count: r.total, sums: {} })),
+      choices: (column, signal) =>
+        apiRequest<{ data: Array<{ value: string; count: number }> }>(`/admin/customers/choices?${new URLSearchParams({ column })}`, token!, { signal }).then((r) => r.data),
+      rowOf: withDefaults,
+    });
   }, [token, branchFilter, sourceFilter, isAdminTier]);
 
   useEffect(() => {
@@ -658,9 +675,6 @@ export default function Customers() {
     </div>
   );
 
-  const totalCrossBranchRevenue = customers.reduce((s, c) => s + c.stats.totalSpentINR, 0);
-  const multiBranchCustomers = customers.filter((c) => c.stats.branchesVisited.length > 1).length;
-
   return (
     <div className="pb-8">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-8">
@@ -703,20 +717,20 @@ export default function Customers() {
 
       <SummaryCards
         cards={[
-          { label: 'Total Customers', value: customers.length, color: 'text-gold-400' },
+          { label: 'Total Customers', value: summary?.customers ?? 0, color: 'text-gold-400' },
           {
             label: 'Multi-Branch Shoppers',
-            value: multiBranchCustomers,
+            value: summary?.multiBranch ?? 0,
             color: 'text-purple-400',
           },
           {
             label: 'App Self-Registered',
-            value: customers.filter((c) => c.registrationSource === 'SELF_APP').length,
+            value: summary?.selfApp ?? 0,
             color: 'text-info-400',
           },
           {
             label: 'Lifetime Jewellery Spend',
-            value: `₹${totalCrossBranchRevenue.toLocaleString('en-IN')}`,
+            value: `₹${(summary?.spent ?? 0).toLocaleString('en-IN')}`,
             color: 'text-success-400',
           },
         ]}
@@ -801,13 +815,7 @@ export default function Customers() {
         </div>
       )}
 
-      {loading && customers.length === 0 ? (
-        <div className="flex justify-center py-20">
-          <Loader2 className="w-8 h-8 text-gold-500 animate-spin" />
-        </div>
-      ) : (
-        <DataTable name="customers" title="Customers" data={customers} columns={columns} actions={rowActions} progress={progress} canExport={isAdminTier} />
-      )}
+      <DataTable name="customers" title="Customers" data={NO_CUSTOMER_ROWS} server={customerServer} refreshKey={tableVersion} columns={columns} actions={rowActions} canExport={isAdminTier} />
 
       {/* Register Customer Modal */}
       {isCreateOpen && (

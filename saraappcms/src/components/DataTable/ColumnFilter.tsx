@@ -14,10 +14,12 @@ interface Props<T> {
   rows: T[];
   filter: Filter | undefined;
   onChange: (filter: Filter | undefined) => void;
+  /** Server lists: every value of the column with its count. Without it the values come from `rows`. */
+  choices?: Array<{ value: string; count: number }>;
 }
 
 /** The search of one column. Which one it is follows from the type of the column. */
-export function ColumnFilter<T>({ column, rows, filter, onChange }: Props<T>) {
+export function ColumnFilter<T>({ column, rows, filter, onChange, choices }: Props<T>) {
   const active = isActive(filter);
   if (column.type === 'text') {
     const text = filter?.kind === 'text' ? filter.text : '';
@@ -51,7 +53,7 @@ export function ColumnFilter<T>({ column, rows, filter, onChange }: Props<T>) {
         <div className="space-y-3">
           {isNumeric(column.type) && <NumberFilter filter={filter} onChange={onChange} close={close} />}
           {isDate(column.type) && <DateFilter filter={filter} onChange={onChange} close={close} />}
-          {column.type === 'choice' && <ChoiceFilter column={column} rows={rows} filter={filter} onChange={onChange} />}
+          {column.type === 'choice' && <ChoiceFilter column={column} rows={rows} filter={filter} onChange={onChange} choices={choices} />}
           <EmptyChoice filter={filter} onChange={(f) => { onChange(f); close(); }} />
         </div>
       )}
@@ -156,9 +158,9 @@ function DateFilter({ filter, onChange, close }: Part) {
   );
 }
 
-function ChoiceFilter<T>({ column, rows, filter, onChange }: Props<T>) {
+function ChoiceFilter<T>({ column, rows, filter, onChange, choices: fromServer }: Props<T>) {
   const [search, setSearch] = useState('');
-  const choices = choicesOf(rows, column);
+  const choices = fromServer ?? choicesOf(rows, column);
   const chosen = filter?.kind === 'choice' ? filter.values : [];
   const shown = choices.filter((c) => c.value.toLowerCase().includes(search.trim().toLowerCase()));
   const toggle = (value: string) => {

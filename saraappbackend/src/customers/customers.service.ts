@@ -7,6 +7,7 @@ import {
   Optional,
 } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
+import { Prisma } from '@prisma/client';
 import {
   DeletionRequestStatus,
   RegistrationSource,
@@ -37,6 +38,9 @@ import {
   UpdateCustomerDetailsDto,
 } from './dto/create-customer.dto';
 import { listPart } from '../common/utils/list-part.util';
+import { applyTop, buildTableQuery, orderByOf, parseSort, parseTableFilters, type TableFilter } from '../common/utils/table-query.util';
+import { CUSTOMER_SEARCH, CUSTOMER_TABLE, CUSTOMER_TABLE_WITH_STATS, isStat } from './customer-table';
+import { customerSummary, statsPage, statsTotals, type StatsAsk } from './customer-stats';
 
 @Injectable()
 export class CustomersService {
@@ -280,74 +284,150 @@ export class CustomersService {
   }
 
   /**
-   * Super Admin & Admin: List all customers across all branches with cross-branch spend metrics.
+   * What the Customers table of the CMS asked for: the customers the search and filters on the customer's own
+   * details find (`where`), and, when a total is sorted or filtered, what the database must work out (`stats`).
    */
-  async findAllAdmin(query: CustomerQueryDto) {
-    const where: any = {};
-
-    if (query.registrationSource) {
-      where.registration_source = query.registrationSource;
+  private async adminTableAsk(query: CustomerQueryDto) {
+    const filters = parseTableFilters(query.filters, CUSTOMER_TABLE_WITH_STATS);
+    const own: Record<string, TableFilter> = {};
+    const numbers: StatsAsk['numbers'] = {};
+    const top: StatsAsk['top'] = [];
+    for (const [id, filter] of Object.entries(filters)) {
+      if (!isStat(id)) own[id] = filter;
+      else if (filter.kind === 'number') numbers[id] = { min: filter.min, max: filter.max };
+      else if (filter.kind === 'top') top.push({ id, direction: filter.direction, count: filter.count });
+      // "empty" and "filled" mean nothing for a total
     }
+    const sort = parseSort(query.sort, CUSTOMER_TABLE_WITH_STATS);
 
+    const scope: any = {};
+    if (query.registrationSource) scope.registration_source = query.registrationSource;
     if (query.branchId) {
-      where.OR = [
+      scope.OR = [
         { preferred_branch_id: query.branchId },
         { schemes: { some: { branch_id: query.branchId } } },
         { invoices: { some: { branch_id: query.branchId } } },
       ];
     }
+    const tableQuery = buildTableQuery({ spec: CUSTOMER_TABLE, filters: own, search: query.search, searchBy: CUSTOMER_SEARCH, base: scope });
+    const where = await applyTop(this.prisma.customer, CUSTOMER_TABLE, tableQuery);
 
-    if (query.search?.trim()) {
-      const s = query.search.trim();
-      const searchCond = [
-        { phone: { contains: s } },
-        { full_name: { contains: s, mode: 'insensitive' } },
-        { email: { contains: s, mode: 'insensitive' } },
-      ];
-      if (where.OR) {
-        where.AND = [{ OR: where.OR }, { OR: searchCond }];
-        delete where.OR;
-      } else {
-        where.OR = searchCond;
-      }
+    const needsStats = Boolean((sort && isStat(sort.id)) || Object.keys(numbers).length || top.length);
+    if (!needsStats) return { where, stats: null };
+    // Only the customers that the other filters found; all of them when nothing else limits
+    const limits = Object.keys(where).length > 0;
+    const ids = limits ? (await this.prisma.customer.findMany({ where, select: { id: true } })).map((c) => c.id) : null;
+    return {
+      where,
+      stats: { ids, numbers, top, sort: sort && isStat(sort.id) ? { id: sort.id, desc: sort.desc } : null } satisfies StatsAsk,
+    };
+  }
+
+  /** How many customers the table found and what the columns of bills and Gold SIP add up to */
+  async adminCustomerTotals(query: CustomerQueryDto) {
+    const ask = await this.adminTableAsk(query);
+    const stats = ask.stats ?? {
+      numbers: {},
+      top: [],
+      ids: Object.keys(ask.where).length > 0 ? (await this.prisma.customer.findMany({ where: ask.where, select: { id: true } })).map((c) => c.id) : null,
+    };
+    return { success: true, ...(await statsTotals(this.prisma, stats)) };
+  }
+
+  /** Every value of a choice column of the Customers table, with how many customers have it */
+  async adminCustomerChoices(column: string) {
+    if (column === 'city') {
+      const rows = await this.prisma.customer.groupBy({ by: ['city'], where: { city: { not: null } }, _count: { _all: true } });
+      return { success: true, data: rows.flatMap((r) => (r.city ? [{ value: r.city, count: r._count._all }] : [])) };
     }
+    if (column === 'source') {
+      const rows = await this.prisma.customer.groupBy({ by: ['registration_source'], _count: { _all: true } });
+      const label: Record<string, string> = { SELF_APP: 'Mobile App Self', STAFF_ASSISTED: 'Store Staff Created', ADMIN_PANEL: 'Admin Created' };
+      return { success: true, data: rows.map((r) => ({ value: label[r.registration_source] ?? r.registration_source, count: r._count._all })) };
+    }
+    if (column === 'branches') {
+      // A customer counts under every branch they prefer, bought in or joined a Gold SIP in (cancelled bills left out)
+      const rows = await this.prisma.$queryRaw<Array<{ value: string; count: bigint }>>(Prisma.sql`
+        SELECT b.code AS value, count(DISTINCT u.customer_id) AS count
+        FROM (
+          SELECT id AS customer_id, preferred_branch_id AS branch_id FROM "Customer" WHERE preferred_branch_id IS NOT NULL
+          UNION SELECT customer_id, branch_id FROM "JewelleryInvoice" WHERE status <> 'CANCELLED'
+          UNION SELECT customer_id, branch_id FROM "Scheme"
+        ) u JOIN "Branch" b ON b.id = u.branch_id
+        GROUP BY b.code ORDER BY b.code`);
+      return { success: true, data: rows.map((r) => ({ value: r.value, count: Number(r.count) })) };
+    }
+    throw new BadRequestException('Unknown column');
+  }
 
+  /** The cards above the Customers table */
+  async adminCustomerSummary(query: CustomerQueryDto) {
+    const scope: any = {};
+    if (query.registrationSource) scope.registration_source = query.registrationSource;
+    if (query.branchId) {
+      scope.OR = [
+        { preferred_branch_id: query.branchId },
+        { schemes: { some: { branch_id: query.branchId } } },
+        { invoices: { some: { branch_id: query.branchId } } },
+      ];
+    }
+    const ids = Object.keys(scope).length > 0 ? (await this.prisma.customer.findMany({ where: scope, select: { id: true } })).map((c) => c.id) : null;
+    return { success: true, ...(await customerSummary(this.prisma, ids)) };
+  }
+
+  /**
+   * Super Admin & Admin: List all customers across all branches with cross-branch spend metrics.
+   */
+  async findAllAdmin(query: CustomerQueryDto) {
     const { limit, offset } = listPart(query, { limit: 100, max: 500 });
-
-    const [total, customers] = await Promise.all([
-      this.prisma.customer.count({ where }),
-      this.prisma.customer.findMany({
-        where,
-        take: limit,
-        skip: offset,
-        orderBy: [{ created_at: 'desc' }, { id: 'asc' }],
-        include: {
-          preferred_branch: { select: { id: true, code: true, name: true, city: true } },
-          created_by_employee: { select: { id: true, name: true, employee_code: true } },
-          invoices: {
-            where: { status: { not: InvoiceStatus.CANCELLED } },
-            select: {
-              id: true,
-              branch_id: true,
-              total_amount: true,
-              amount_paid: true,
-              total_gold_weight_gm: true,
-              purchased_at: true,
-              branch: { select: { id: true, code: true, name: true } },
-            },
-          },
-          schemes: {
-            select: {
-              id: true,
-              branch_id: true,
-              total_amount_paid: true,
-              status: true,
-              branch: { select: { id: true, code: true, name: true } },
-            },
-          },
+    const ask = await this.adminTableAsk(query);
+    const include = {
+      preferred_branch: { select: { id: true, code: true, name: true, city: true } },
+      created_by_employee: { select: { id: true, name: true, employee_code: true } },
+      invoices: {
+        where: { status: { not: InvoiceStatus.CANCELLED } },
+        select: {
+          id: true,
+          branch_id: true,
+          total_amount: true,
+          amount_paid: true,
+          total_gold_weight_gm: true,
+          purchased_at: true,
+          branch: { select: { id: true, code: true, name: true } },
         },
-      }),
-    ]);
+      },
+      schemes: {
+        select: {
+          id: true,
+          branch_id: true,
+          total_amount_paid: true,
+          status: true,
+          branch: { select: { id: true, code: true, name: true } },
+        },
+      },
+    } satisfies Prisma.CustomerInclude;
+    const fetchRows = (args: { where: any; take?: number; skip?: number; orderBy?: any }) => this.prisma.customer.findMany({ ...args, include });
+
+    let total: number;
+    let customers: Awaited<ReturnType<typeof fetchRows>>;
+    if (ask.stats) {
+      // Sorted or filtered by a total (Total Buying, Bills ...): the database adds the bills up for every customer first
+      const found = await statsPage(this.prisma, ask.stats, limit, offset);
+      total = found.total;
+      const rows = await fetchRows({ where: { id: { in: found.ids } } });
+      const byId = new Map(rows.map((r) => [r.id, r]));
+      customers = found.ids.flatMap((id) => { const row = byId.get(id); return row ? [row] : []; });
+    } else {
+      [total, customers] = await Promise.all([
+        this.prisma.customer.count({ where: ask.where }),
+        fetchRows({
+          where: ask.where,
+          take: limit,
+          skip: offset,
+          orderBy: orderByOf(CUSTOMER_TABLE, parseSort(query.sort, CUSTOMER_TABLE), [{ created_at: 'desc' }, { id: 'asc' }]),
+        }),
+      ]);
+    }
 
     const data = customers.map((c) => {
       const branchMap = new Map<string, { id: string; code: string; name: string }>();
@@ -685,15 +765,14 @@ export class CustomersService {
       'Viewing/managing customer list',
     );
 
-    const where: any = {};
-    if (query.search?.trim()) {
-      const s = query.search.trim();
-      where.OR = [
-        { phone: { contains: s } },
-        { full_name: { contains: s, mode: 'insensitive' } },
-        { email: { contains: s, mode: 'insensitive' } },
-      ];
-    }
+    // Search and filters of the CMS table: only the customer's own details (the staff list has no totals)
+    const tableQuery = buildTableQuery({
+      spec: CUSTOMER_TABLE,
+      filters: parseTableFilters(query.filters, CUSTOMER_TABLE),
+      search: query.search,
+      searchBy: CUSTOMER_SEARCH,
+    });
+    const where = await applyTop(this.prisma.customer, CUSTOMER_TABLE, tableQuery);
 
     const { limit, offset } = listPart(query, { limit: 100, max: 500 });
 
@@ -702,7 +781,7 @@ export class CustomersService {
       where,
       take: limit,
       skip: offset,
-      orderBy: [{ created_at: 'desc' }, { id: 'asc' }],
+      orderBy: orderByOf(CUSTOMER_TABLE, parseSort(query.sort, CUSTOMER_TABLE), [{ created_at: 'desc' }, { id: 'asc' }]),
       include: {
         preferred_branch: { select: { id: true, code: true, name: true, city: true } },
         _count: {

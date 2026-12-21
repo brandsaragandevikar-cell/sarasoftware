@@ -1,4 +1,4 @@
-import { useDeferredValue, useMemo, useState, type ReactNode } from 'react';
+import { useDeferredValue, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
   getCoreRowModel,
   getPaginationRowModel,
@@ -29,12 +29,53 @@ import {
 import { useAuthStore } from '../../store/authStore';
 import { ColumnFilter } from './ColumnFilter';
 import { ExportMenus } from './ExportMenus';
+import { DATE_PRESETS, dayOf } from './dateRanges';
 import { compareValues, describeFilter, findRows, isActive, isEmpty, isNumeric, searchTextOf, sumOf, textOf } from './filters.ts';
 import { Popover } from './Popover';
 import type { CellValue, Column, Filter, Filters } from './types.ts';
 import { useColumnWidths } from './useColumnWidths';
 
 export type { Column } from './types.ts';
+
+/** What the table sends to the server for a long list (Bills, Customers). Same search, sort and filters as here. */
+export interface ServerQuery {
+  search: string;
+  /** "column:asc" or "column:desc" */
+  sort?: string;
+  /** Filters as the server reads them; date presets are already turned into from/to */
+  filters: Record<string, unknown>;
+}
+
+/** A long list that the server searches, sorts and pages. Plan: docs/06-data-table/data-table-plan.md */
+export interface ServerSource<T> {
+  /** One page of rows in the order asked, and how many rows the search and filters find in all */
+  page: (query: ServerQuery & { limit: number; offset: number }, signal: AbortSignal) => Promise<{ rows: T[]; total: number }>;
+  /** How many rows the search and filters find, and what the columns with totals add up to */
+  totals: (query: ServerQuery, signal: AbortSignal) => Promise<{ count: number; sums: Record<string, number> }>;
+  /** Every row the search and filters find, for download and print. Refused when there are too many. */
+  all: (query: ServerQuery, signal: AbortSignal) => Promise<T[]>;
+  /** Every value of a choice column, with how many rows have it. Not narrowed by the search. */
+  choices: (column: string, signal: AbortSignal) => Promise<Array<{ value: string; count: number }>>;
+}
+
+/** Largest number of rows a download or print takes from the server in one go */
+export const SERVER_EXPORT_LIMIT = 50_000;
+
+/** Turns the table's filters into what the server reads: the date presets become days */
+function serverFilters(filters: Filters): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  const today = dayOf(Date.now());
+  for (const [id, f] of Object.entries(filters)) {
+    if (!isActive(f)) continue;
+    if (f.kind === 'date' && 'preset' in f) {
+      const range = DATE_PRESETS.find((p) => p.id === f.preset)?.range(today);
+      if (range) out[id] = { kind: 'date', from: range.from, to: range.to };
+    } else {
+      out[id] = f;
+    }
+  }
+  return out;
+}
 
 interface DataTableProps<T extends object> {
   /** Short name in small letters: used for the file name and to remember the columns */
@@ -53,6 +94,10 @@ interface DataTableProps<T extends object> {
   progress?: { loaded: number; total: number } | null;
   /** False: this user may look, but not download, copy or print */
   canExport?: boolean;
+  /** For a long list: the server searches, sorts, filters and pages it. `data` is then not used. */
+  server?: ServerSource<T>;
+  /** Change this number to load the server list again (after a bill or customer changed) */
+  refreshKey?: number;
 }
 
 const MANY = 10;
@@ -91,7 +136,10 @@ export function DataTable<T extends object>({
   toolbarActions,
   progress,
   canExport = true,
+  server,
+  refreshKey = 0,
 }: DataTableProps<T>) {
+  const serverOn = Boolean(server);
   const userId = useAuthStore((s) => s.user?.id);
   const viewKey = `sara-table:${userId ?? ''}:${name}`;
   const [view, setView] = useState(() => readView(viewKey));
@@ -133,7 +181,84 @@ export function DataTable<T extends object>({
     };
   }, [columns]);
   const calmSearch = useDeferredValue(search);
-  const found = useMemo(() => findRows(data, columns, calmSearch, filters, searchText), [data, columns, calmSearch, filters, searchText]);
+  const localFound = useMemo(() => findRows(data, columns, calmSearch, filters, searchText), [data, columns, calmSearch, filters, searchText]);
+
+  // ---- Server mode: the server finds, sorts and pages the rows
+  const serverQuery = useMemo<ServerQuery>(
+    () => ({ search: search.trim(), sort: sorting[0] ? `${sorting[0].id}:${sorting[0].desc ? 'desc' : 'asc'}` : undefined, filters: serverFilters(filters) }),
+    [search, sorting, filters],
+  );
+  const [askedQuery, setAskedQuery] = useState(serverQuery);
+  // Typing waits a moment, so that one request is sent for a word, not one for each letter
+  useEffect(() => {
+    const timer = setTimeout(() => setAskedQuery(serverQuery), 300);
+    return () => clearTimeout(timer);
+  }, [serverQuery]);
+  const serverRef = useRef(server);
+  serverRef.current = server;
+  const [serverPage, setServerPage] = useState<{ rows: T[]; total: number } | null>(null);
+  const [serverSums, setServerSums] = useState<{ count: number; sums: Record<string, number> } | null>(null);
+  const [serverBusy, setServerBusy] = useState(false);
+  const [serverError, setServerError] = useState<string | null>(null);
+  const [serverChoices, setServerChoices] = useState<Record<string, Array<{ value: string; count: number }>>>({});
+  useEffect(() => {
+    const source = serverRef.current;
+    if (!source) return;
+    const current = new AbortController();
+    setServerBusy(true);
+    source
+      .page({ ...askedQuery, limit: pagination.pageSize, offset: pagination.pageIndex * pagination.pageSize }, current.signal)
+      .then((result) => {
+        setServerPage(result);
+        setServerError(null);
+      })
+      .catch((err: unknown) => {
+        if (!current.signal.aborted) setServerError(err instanceof Error ? err.message : 'Could not load the list');
+      })
+      .finally(() => {
+        if (!current.signal.aborted) setServerBusy(false);
+      });
+    return () => current.abort();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the source is read through serverRef
+  }, [askedQuery, pagination.pageIndex, pagination.pageSize, refreshKey]);
+  useEffect(() => {
+    const source = serverRef.current;
+    if (!source) return;
+    const current = new AbortController();
+    source
+      .totals(askedQuery, current.signal)
+      .then((result) => setServerSums(result))
+      .catch(() => undefined);
+    return () => current.abort();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the source is read through serverRef
+  }, [askedQuery, refreshKey]);
+  // The values to tick in each choice filter: all of them, not only those on this page
+  useEffect(() => {
+    const source = serverRef.current;
+    if (!source) return;
+    const current = new AbortController();
+    const choiceColumns = columns.filter((c) => c.type === 'choice');
+    Promise.all(
+      choiceColumns.map((c) =>
+        source
+          .choices(c.id, current.signal)
+          .then((list) => [c.id, list] as const)
+          .catch(() => null),
+      ),
+    ).then((results) => {
+      if (current.signal.aborted) return;
+      const next: Record<string, Array<{ value: string; count: number }>> = {};
+      for (const r of results) if (r) next[r[0]] = r[1];
+      setServerChoices(next);
+    });
+    return () => current.abort();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the source is read through serverRef
+  }, [refreshKey]);
+
+  const all: T[] = serverOn ? (serverPage?.rows ?? []) : data;
+  const found = serverOn ? all : localFound;
+  const foundCount = serverOn ? (serverPage?.total ?? 0) : found.length;
+  const serverPageCount = Math.max(1, Math.ceil(foundCount / pagination.pageSize));
 
   // ---- Which columns, in which order
   const ordered = useMemo(() => {
@@ -162,6 +287,10 @@ export function DataTable<T extends object>({
     data: found,
     columns: definitions,
     state: { sorting, rowSelection, pagination },
+    manualPagination: serverOn,
+    manualSorting: serverOn,
+    manualFiltering: serverOn,
+    pageCount: serverOn ? serverPageCount : undefined,
     getRowId,
     onSortingChange: setSorting,
     onRowSelectionChange: setRowSelection,
@@ -172,14 +301,14 @@ export function DataTable<T extends object>({
     getPaginationRowModel: getPaginationRowModel(),
   });
 
-  const pageCount = Math.max(1, table.getPageCount());
+  const pageCount = serverOn ? serverPageCount : Math.max(1, table.getPageCount());
   // After deleting rows or a shorter list the old page may not exist any more
   if (pagination.pageIndex >= pageCount) setPagination((p) => ({ ...p, pageIndex: pageCount - 1 }));
   const pageRows = table.getRowModel().rows;
   const sortedRows = table.getSortedRowModel().rows;
   // Only rows that are found: a ticked row that a filter hides is never deleted or downloaded
   const selected = sortedRows.filter((r) => rowSelection[r.id]);
-  const from = found.length === 0 ? 0 : pagination.pageIndex * pagination.pageSize + 1;
+  const from = foundCount === 0 ? 0 : pagination.pageIndex * pagination.pageSize + 1;
   const active = columns.flatMap((c) => {
     const filter = filters[c.id];
     return isActive(filter) ? [{ column: c, filter }] : [];
@@ -187,6 +316,7 @@ export function DataTable<T extends object>({
   const limited = active.length > 0 || search.trim() !== '';
   const totals = shown.filter((c) => c.total);
   const incomplete = Boolean(progress && progress.loaded < progress.total);
+  const noRecords = serverOn ? !limited && foundCount === 0 && !serverBusy : data.length === 0;
 
   const exportable = (list: Column<T>[]) => list.filter((c) => c.exportable !== false);
   const askDelete = () => {
@@ -236,8 +366,21 @@ export function DataTable<T extends object>({
                 source={{
                   name,
                   title,
-                  disabled: incomplete || data.length === 0,
-                  rows: { selected: selected.map((r) => r.original), found: sortedRows.map((r) => r.original), page: pageRows.map((r) => r.original), all: data },
+                  disabled: incomplete || (serverOn ? foundCount === 0 : data.length === 0),
+                  rows: {
+                    selected: selected.map((r) => r.original),
+                    found: serverOn ? [] : sortedRows.map((r) => r.original),
+                    page: pageRows.map((r) => r.original),
+                    all: serverOn ? [] : data,
+                  },
+                  counts: serverOn ? { found: foundCount, all: 0 } : undefined,
+                  loadFound: serverOn
+                    ? async () => {
+                        const controller = new AbortController();
+                        if (foundCount > SERVER_EXPORT_LIMIT) throw new Error(`${count(foundCount)} rows is too many to download here. Narrow the search or filters to ${count(SERVER_EXPORT_LIMIT)} rows or less.`);
+                        return server!.all(askedQuery, controller.signal);
+                      }
+                    : undefined,
                   columns: { visible: exportable(shown), all: exportable(ordered) },
                   filters: [...(search.trim() ? [`Search: "${search.trim()}"`] : []), ...active.map(({ column, filter }) => `${column.header}: ${describeFilter(column.type, filter)}`)],
                 }}
@@ -246,6 +389,14 @@ export function DataTable<T extends object>({
           </div>
         </div>
 
+        {serverError && (
+          <p role="alert" className="text-sm text-danger-400">The list could not be loaded: {serverError}</p>
+        )}
+        {serverOn && serverBusy && (
+          <p role="status" className="flex items-center gap-2 text-xs text-ink-400">
+            <Loader2 className="w-3.5 h-3.5 animate-spin" /> Loading…
+          </p>
+        )}
         {incomplete && (
           <p role="status" className="flex items-center gap-2 text-sm text-warning-400">
             <Loader2 className="w-4 h-4 animate-spin" /> Loading {count(progress!.loaded)} of {count(progress!.total)}. Search and totals are not complete yet.
@@ -265,7 +416,7 @@ export function DataTable<T extends object>({
         {selected.length > 0 && (
           <div className="flex flex-wrap items-center gap-3 text-sm text-ink-300">
             <span>{count(selected.length)} selected</span>
-            {selected.length < found.length && (
+            {!serverOn && selected.length < found.length && (
               <button type="button" onClick={() => setRowSelection(Object.fromEntries(sortedRows.map((r) => [r.id, true])))} className="text-info-400 underline">
                 Select all {count(found.length)} found
               </button>
@@ -328,7 +479,7 @@ export function DataTable<T extends object>({
                     </button>
                     {showFilters && (
                       <div className="mt-2">
-                        <ColumnFilter column={c} rows={data} filter={filters[c.id]} onChange={(f) => setFilter(c.id, f)} />
+                        <ColumnFilter column={c} rows={all} choices={serverOn ? serverChoices[c.id] : undefined} filter={filters[c.id]} onChange={(f) => setFilter(c.id, f)} />
                       </div>
                     )}
                     <span
@@ -372,23 +523,23 @@ export function DataTable<T extends object>({
         </table>
         {pageRows.length === 0 && (
           <div className="px-6 py-16 text-center text-ink-500">
-            {data.length === 0 ? 'No records yet.' : 'Nothing found.'}{' '}
-            {data.length > 0 && limited && <button type="button" onClick={clearAll} className="text-info-400 underline">Clear search and filters</button>}
+            {noRecords ? 'No records yet.' : 'Nothing found.'}{' '}
+            {limited && <button type="button" onClick={clearAll} className="text-info-400 underline">Clear search and filters</button>}
           </div>
         )}
       </div>
 
       <div className="border-t border-fg/5 bg-surface-2 px-6 py-4 space-y-3">
-        {totals.length > 0 && found.length > 0 && (
+        {totals.length > 0 && foundCount > 0 && (
           <p className="flex flex-wrap gap-x-6 gap-y-1 text-sm text-ink-400" aria-label="Totals">
-            <span>Total of {count(found.length)} {limited ? 'found' : 'rows'}:</span>
-            {totals.map((c) => <span key={c.id}>{c.header} <b className="text-heading">{textOf(c.type, sumOf(found, c))}</b></span>)}
+            <span>Total of {count(serverOn ? (serverSums?.count ?? 0) : found.length)} {limited ? 'found' : 'rows'}:</span>
+            {totals.map((c) => <span key={c.id}>{c.header} <b className="text-heading">{textOf(c.type, serverOn ? (serverSums?.sums[c.id] ?? 0) : sumOf(found, c))}</b></span>)}
           </p>
         )}
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div className="flex items-center gap-4 text-sm text-ink-400">
             <span role="status">
-              {count(from)}-{count(from === 0 ? 0 : from + pageRows.length - 1)} of {count(found.length)}{limited && ` found (${count(data.length)} in total)`}
+              {count(from)}-{count(from === 0 ? 0 : from + pageRows.length - 1)} of {count(foundCount)}{limited && (serverOn ? ' found' : ` found (${count(data.length)} in total)`)}
             </span>
             <select
               aria-label="Rows on a page"

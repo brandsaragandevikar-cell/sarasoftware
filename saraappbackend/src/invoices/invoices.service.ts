@@ -58,6 +58,8 @@ import {
   UpdatePendingInvoiceDto,
 } from './dto/create-invoice.dto';
 import { listPart } from '../common/utils/list-part.util';
+import { applyTop, buildTableQuery, orderByOf, parseSort, parseTableFilters } from '../common/utils/table-query.util';
+import { INVOICE_SEARCH, INVOICE_TABLE } from './invoice-table';
 
 /** The part of a saved bill's discount that staff typed; discounts from pricing rules are not counted. */
 function typedDiscountOf(items: Array<{ discount_amount?: number | null; pricing_snapshot?: unknown }>): number {
@@ -1920,10 +1922,8 @@ export class InvoicesService {
    * - SUPER_ADMIN / ADMIN / SUPERVISOR: all branches (or filtered by branchId).
    * - MANAGER / SALES_EXECUTIVE / CASHIER: strictly scoped to assigned EmployeeBranch(es).
    */
-  async findInvoices(
-    actor: { userId: string; role: string },
-    query: InvoiceQueryDto,
-  ) {
+  /** The bills this person may see, narrowed by branch, customer and status (not by the table's search and filters) */
+  private async invoiceScope(actor: { userId: string; role: string }, query: InvoiceQueryDto) {
     const authorizedBranchIds =
       isGlobalAdmin(actor.role) || actor.role === Role.SUPERVISOR
         ? null
@@ -1945,15 +1945,27 @@ export class InvoicesService {
     if (query.status) {
       where.status = query.status;
     }
-    if (query.search?.trim()) {
-      const s = query.search.trim();
-      where.OR = [
-        { invoice_number: { contains: s, mode: 'insensitive' } },
-        { customer: { phone: { contains: s } } },
-        { customer: { full_name: { contains: s, mode: 'insensitive' } } },
-      ];
-    }
+    return where;
+  }
 
+  /** `scope` plus the search and filters of the CMS table */
+  private invoiceTableQuery(scope: any, query: InvoiceQueryDto) {
+    return buildTableQuery({
+      spec: INVOICE_TABLE,
+      filters: parseTableFilters(query.filters, INVOICE_TABLE),
+      search: query.search,
+      searchBy: INVOICE_SEARCH,
+      base: scope,
+    });
+  }
+
+  async findInvoices(
+    actor: { userId: string; role: string },
+    query: InvoiceQueryDto,
+  ) {
+    const scope = await this.invoiceScope(actor, query);
+    const tableQuery = this.invoiceTableQuery(scope, query);
+    const where = await applyTop(this.prisma.jewelleryInvoice, INVOICE_TABLE, tableQuery);
     const { limit, offset } = listPart(query, { limit: 50, max: 500 });
 
     const [total, invoices] = await Promise.all([
@@ -1962,7 +1974,7 @@ export class InvoicesService {
         where,
         take: limit,
         skip: offset,
-        orderBy: [{ purchased_at: 'desc' }, { id: 'asc' }],
+        orderBy: orderByOf(INVOICE_TABLE, parseSort(query.sort, INVOICE_TABLE), [{ purchased_at: 'desc' }, { id: 'asc' }]),
         include: this.invoiceIncludeClause(),
       }),
     ]);
@@ -1972,6 +1984,66 @@ export class InvoicesService {
       total,
       data: invoices.map((inv) => this.formatInvoice(inv)),
     };
+  }
+
+  /**
+   * Every value of a choice column of the Bills table, with how many bills have it.
+   * The labels are the ones the CMS shows ("Name (CODE)" for a branch).
+   */
+  async invoiceChoices(actor: { userId: string; role: string }, query: InvoiceQueryDto, column: string) {
+    const scope = await this.invoiceScope(actor, query);
+    if (column === 'status') {
+      const rows = await this.prisma.jewelleryInvoice.groupBy({ by: ['status'], where: scope, _count: { _all: true } });
+      return { success: true, data: rows.map((r) => ({ value: r.status, count: r._count._all })) };
+    }
+    if (column === 'branch') {
+      const rows = await this.prisma.jewelleryInvoice.groupBy({ by: ['branch_id'], where: scope, _count: { _all: true } });
+      const branches = await this.prisma.branch.findMany({ where: { id: { in: rows.map((r) => r.branch_id) } }, select: { id: true, name: true, code: true } });
+      const byId = new Map(branches.map((b) => [b.id, b]));
+      return {
+        success: true,
+        data: rows.flatMap((r) => {
+          const b = byId.get(r.branch_id);
+          return b ? [{ value: `${b.name} (${b.code})`, count: r._count._all }] : [];
+        }),
+      };
+    }
+    if (column === 'sales_executive' || column === 'cashier') {
+      const field = column === 'cashier' ? 'cashier_id' : 'sales_executive_id';
+      const rows = await this.prisma.jewelleryInvoice.groupBy({
+        by: [field],
+        where: { AND: [scope, { [field]: { not: null } }] },
+        _count: { _all: true },
+      });
+      const ids = rows.map((r) => r[field] as string);
+      const users = await this.prisma.user.findMany({ where: { id: { in: ids } }, select: { id: true, name: true } });
+      const byId = new Map(users.map((u) => [u.id, u]));
+      return {
+        success: true,
+        data: rows.flatMap((r) => {
+          const u = byId.get(r[field] as string);
+          return u ? [{ value: u.name, count: r._count._all }] : [];
+        }),
+      };
+    }
+    throw new BadRequestException('Unknown column');
+  }
+
+  /** How many bills the table found and what its number columns add up to. The same search and filters as the list. */
+  async invoiceTotals(actor: { userId: string; role: string }, query: InvoiceQueryDto) {
+    const scope = await this.invoiceScope(actor, query);
+    // Cancelled bills are not sales: they are left out of the count and the totals
+    const found = await applyTop(this.prisma.jewelleryInvoice, INVOICE_TABLE, this.invoiceTableQuery(scope, query));
+    const where = { AND: [found, { status: { not: InvoiceStatus.CANCELLED } }] };
+    const columns = Object.entries(INVOICE_TABLE).filter(([, f]) => f.sum);
+    const result = await this.prisma.jewelleryInvoice.aggregate({
+      where,
+      _count: { _all: true },
+      _sum: Object.fromEntries(columns.map(([, f]) => [f.sum!, true])),
+    });
+    const sums: Record<string, number> = {};
+    for (const [id, f] of columns) sums[id] = Math.round(((result._sum as any)[f.sum!] ?? 0) * 1000) / 1000;
+    return { success: true, count: result._count._all, sums };
   }
 
   /**
