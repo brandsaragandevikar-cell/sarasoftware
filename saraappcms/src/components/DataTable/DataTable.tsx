@@ -96,12 +96,16 @@ interface DataTableProps<T extends object> {
   canExport?: boolean;
   /** For a long list: the server searches, sorts, filters and pages it. `data` is then not used. */
   server?: ServerSource<T>;
+  /** Choices for "Show N rows". Default: up to 500. */
+  pageSizes?: number[];
   /** Change this number to load the server list again (after a bill or customer changed) */
   refreshKey?: number;
 }
 
 const MANY = 10;
 const PAGE_SIZES = [10, 25, 50, 100, 500];
+/** For the long lists (Bills, Customers): very large pages, served by the server */
+export const LONG_PAGE_SIZES = [10, 25, 50, 100, 500, 50000, 100000];
 const toolButton = 'flex items-center gap-2 px-3 py-2 bg-surface-3 text-heading border border-fg/10 rounded-lg text-sm font-medium transition hover:bg-fg/10';
 const pageButton = 'px-2 py-2 border border-fg/10 bg-surface-3 text-ink-400 hover:bg-fg/10 disabled:opacity-40 transition';
 const count = (n: number) => n.toLocaleString('en-IN');
@@ -137,6 +141,7 @@ export function DataTable<T extends object>({
   progress,
   canExport = true,
   server,
+  pageSizes = PAGE_SIZES,
   refreshKey = 0,
 }: DataTableProps<T>) {
   const serverOn = Boolean(server);
@@ -547,7 +552,7 @@ export function DataTable<T extends object>({
               onChange={(e) => setPagination({ pageIndex: 0, pageSize: Number(e.target.value) })}
               className="bg-canvas border border-fg/10 text-ink-300 text-sm rounded-lg p-1.5 outline-none focus:ring-1 focus:ring-info-500"
             >
-              {PAGE_SIZES.map((n) => <option key={n} value={n}>Show {n}</option>)}
+              {pageSizes.map((n) => <option key={n} value={n}>Show {n.toLocaleString('en-IN')}</option>)}
             </select>
           </div>
           <nav aria-label="Pages" className="inline-flex -space-x-px">

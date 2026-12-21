@@ -379,7 +379,7 @@ export class CustomersService {
    * Super Admin & Admin: List all customers across all branches with cross-branch spend metrics.
    */
   async findAllAdmin(query: CustomerQueryDto) {
-    const { limit, offset } = listPart(query, { limit: 100, max: 500 });
+    const { limit, offset } = listPart(query, { limit: 100, max: 100000 });
     const ask = await this.adminTableAsk(query);
     const include = {
       preferred_branch: { select: { id: true, code: true, name: true, city: true } },
@@ -774,7 +774,7 @@ export class CustomersService {
     });
     const where = await applyTop(this.prisma.customer, CUSTOMER_TABLE, tableQuery);
 
-    const { limit, offset } = listPart(query, { limit: 100, max: 500 });
+    const { limit, offset } = listPart(query, { limit: 100, max: 100000 });
 
     const total = await this.prisma.customer.count({ where });
     const customers = await this.prisma.customer.findMany({

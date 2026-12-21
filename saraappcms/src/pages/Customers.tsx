@@ -23,7 +23,7 @@ import {
   normalizeIndianPhone,
 } from '../utils/phone';
 import { apiRequest } from '../utils/api';
-import { DataTable, type Column, type ServerSource } from '../components/DataTable/DataTable';
+import { DataTable, LONG_PAGE_SIZES, type Column, type ServerSource } from '../components/DataTable/DataTable';
 import { serverList } from '../components/DataTable/serverSource';
 import { SummaryCards } from '../components/DataTable/SummaryCards';
 import { API_BASE } from '../utils/api';
@@ -815,7 +815,7 @@ export default function Customers() {
         </div>
       )}
 
-      <DataTable name="customers" title="Customers" data={NO_CUSTOMER_ROWS} server={customerServer} refreshKey={tableVersion} columns={columns} actions={rowActions} canExport={isAdminTier} />
+      <DataTable name="customers" title="Customers" data={NO_CUSTOMER_ROWS} server={customerServer} pageSizes={LONG_PAGE_SIZES} refreshKey={tableVersion} columns={columns} actions={rowActions} canExport={isAdminTier} />
 
       {/* Register Customer Modal */}
       {isCreateOpen && (

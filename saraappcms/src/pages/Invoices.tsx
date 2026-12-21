@@ -23,7 +23,7 @@ import {
   normalizeIndianPhone,
 } from '../utils/phone';
 import { loadAll } from '../utils/loadAll';
-import { DataTable, type Column, type ServerSource } from '../components/DataTable/DataTable';
+import { DataTable, LONG_PAGE_SIZES, type Column, type ServerSource } from '../components/DataTable/DataTable';
 import { serverList } from '../components/DataTable/serverSource';
 import { SummaryCards } from '../components/DataTable/SummaryCards';
 import { PurityInput } from '../components/PurityInput';
@@ -1402,7 +1402,7 @@ export default function Invoices() {
         </div>
       )}
 
-      <DataTable name="jewellery-bills" title="Jewellery Bills" data={NO_ROWS} server={invoiceServer} refreshKey={tableVersion} columns={columns} actions={rowActions} />
+      <DataTable name="jewellery-bills" title="Jewellery Bills" data={NO_ROWS} server={invoiceServer} pageSizes={LONG_PAGE_SIZES} refreshKey={tableVersion} columns={columns} actions={rowActions} />
 
       {/* Create Invoice Modal */}
       {isModalOpen && (

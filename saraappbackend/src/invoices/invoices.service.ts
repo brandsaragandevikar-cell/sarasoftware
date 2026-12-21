@@ -1966,7 +1966,7 @@ export class InvoicesService {
     const scope = await this.invoiceScope(actor, query);
     const tableQuery = this.invoiceTableQuery(scope, query);
     const where = await applyTop(this.prisma.jewelleryInvoice, INVOICE_TABLE, tableQuery);
-    const { limit, offset } = listPart(query, { limit: 50, max: 500 });
+    const { limit, offset } = listPart(query, { limit: 50, max: 100000 });
 
     const [total, invoices] = await Promise.all([
       this.prisma.jewelleryInvoice.count({ where }),
