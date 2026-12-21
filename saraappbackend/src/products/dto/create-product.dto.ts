@@ -45,6 +45,51 @@ export class ProductImageDto {
   is_primary?: boolean;
 }
 
+/** Details of the shop's own tag. Kept with the product under the ERP sheet's column names; never shown to customers. */
+export class ProductTagDetailsDto {
+  @ApiPropertyOptional({ example: 'HN143I' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(80)
+  huid?: string;
+
+  @ApiPropertyOptional({ example: 'CHAIN-18CT' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(80)
+  item?: string;
+
+  @ApiPropertyOptional({ example: 'DELICA' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(80)
+  sub_item?: string;
+
+  @ApiPropertyOptional({ example: '22E' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(40)
+  size?: string;
+
+  @ApiPropertyOptional({ example: 'P.S.M' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(80)
+  design_code?: string;
+
+  @ApiPropertyOptional({ example: 'DBG-18CT GOLD' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(80)
+  counter?: string;
+
+  @ApiPropertyOptional({ example: '2024-09-30' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(20)
+  tag_date?: string;
+}
+
 export class CreateProductDto {
   @ApiProperty({ example: 'RG001' })
   @IsString()
@@ -162,4 +207,10 @@ export class CreateProductDto {
   @IsArray()
   @IsString({ each: true })
   recommended_product_ids?: string[];
+
+  @ApiPropertyOptional({ type: () => ProductTagDetailsDto, description: 'HUID, design code and other tag details. An empty text removes that detail.' })
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => ProductTagDetailsDto)
+  tag_details?: ProductTagDetailsDto;
 }

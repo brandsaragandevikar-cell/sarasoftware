@@ -13,6 +13,8 @@ import { serveStoredUploads } from './storage/uploads.middleware';
 
 async function bootstrap() {
   const app = await NestFactory.create<NestExpressApplication>(AppModule, { rawBody: true });
+  // A full table of 100 products with their price rows is larger than the 100 KB default
+  app.useBodyParser('json', { limit: '2mb' });
 
   // Serve public folder for image uploads with aggressive disk caching
   app.useStaticAssets(join(__dirname, '..', 'public'), {
