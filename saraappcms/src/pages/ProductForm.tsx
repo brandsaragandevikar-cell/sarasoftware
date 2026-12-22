@@ -54,6 +54,9 @@ const TAG_FIELDS = [
   { key: 'tag_date', label: 'Tag Date', column: 'Tag Gen. Date' },
 ] as const;
 
+const fieldClass = 'w-full bg-canvas border border-fg/10 rounded-lg px-3 text-[14px] text-heading focus:border-info-500';
+const inputClass = `${fieldClass} h-[42px]`;
+
 interface CatalogOption {
   id: string;
   name: string;
@@ -505,7 +508,7 @@ export default function ProductForm() {
         )}
       </div>
 
-      <form onSubmit={handleSave} className="space-y-8">
+      <form onSubmit={handleSave} className="space-y-6">
         {linkedPieces.length > 0 && (
           <div className="bg-warning-500/10 border border-warning-500/30 rounded-2xl p-6 space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -523,7 +526,7 @@ export default function ProductForm() {
                 </span>
               )}
             </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+            <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4 gap-3 text-xs">
               {linkedPieces.map((lp) => (
                 <div key={lp.id} className="bg-canvas border border-fg/10 rounded-xl px-4 py-3 space-y-1">
                   <div className="font-mono font-bold text-cyan-300">
@@ -551,22 +554,18 @@ export default function ProductForm() {
         )}
 
         {/* Basic Info */}
-        <div className="bg-surface border border-fg/5 rounded-2xl p-8 shadow-2xl">
-          <h3 className="text-lg font-bold text-heading mb-6">Basic Information</h3>
-          <div className="grid grid-cols-2 gap-6">
-            <div>
+        <div className="bg-surface border border-fg/5 rounded-2xl p-6 shadow-2xl">
+          <h3 className="text-lg font-bold text-heading mb-5">Basic Information</h3>
+          {/* In this order every row is full with 6, 4 and 2 columns */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 2xl:grid-cols-6 gap-4">
+            <div className="sm:col-span-2">
               <label className="block text-sm font-medium text-ink-400 mb-2">Product Name *</label>
-              <input type="text" required value={formData.name} onChange={e => setFormData({ ...formData, name: e.target.value })} className="w-full bg-canvas border border-fg/10 rounded-lg px-3 py-2 text-[14px] text-heading focus:border-info-500" />
+              <input type="text" required value={formData.name} onChange={e => setFormData({ ...formData, name: e.target.value })} className={inputClass} />
             </div>
             <div>
               <label className="block text-sm font-medium text-ink-400 mb-2">SKU *</label>
-              <input type="text" required value={formData.sku} onChange={e => setFormData({ ...formData, sku: e.target.value })} className="w-full bg-canvas border border-fg/10 rounded-lg px-3 py-2 text-[14px] text-heading focus:border-info-500 font-mono" />
+              <input type="text" required value={formData.sku} onChange={e => setFormData({ ...formData, sku: e.target.value })} className={`${inputClass} font-mono`} />
             </div>
-            <div className="col-span-2">
-              <label className="block text-sm font-medium text-ink-400 mb-2">Short Description</label>
-              <input type="text" value={formData.short_description} onChange={e => setFormData({ ...formData, short_description: e.target.value })} className="w-full bg-canvas border border-fg/10 rounded-lg px-3 py-2 text-[14px] text-heading focus:border-info-500" />
-            </div>
-
             <div>
               <label className="block text-sm font-medium text-ink-400 mb-2">Category</label>
               <SearchableMultiSelect
@@ -589,24 +588,9 @@ export default function ProductForm() {
                 multiSelect={true}
               />
             </div>
-
-            <div className="col-span-2">
-              <label className="block text-sm font-medium text-ink-400 mb-2">
-                Recommended Products (You May Also Like)
-              </label>
-              <SearchableMultiSelect
-                options={recommendationOptions}
-                selectedIds={selectedRecommendationIds}
-                onChange={setSelectedRecommendationIds}
-                placeholder="Select specific complementary jewellery recommendations..."
-                label="Recommended Products"
-                multiSelect={true}
-              />
-            </div>
-
             <div>
               <label className="block text-sm font-medium text-ink-400 mb-2">Status</label>
-              <select value={formData.status} onChange={e => setFormData({ ...formData, status: e.target.value })} className="w-full bg-canvas border border-fg/10 rounded-lg px-3 py-2 text-[14px] text-heading focus:border-info-500">
+              <select value={formData.status} onChange={e => setFormData({ ...formData, status: e.target.value })} className={inputClass}>
                 <option value="ACTIVE">Active</option>
                 <option value="INACTIVE">Inactive</option>
                 <option value="DRAFT">Draft</option>
@@ -622,10 +606,9 @@ export default function ProductForm() {
                 placeholder="e.g. 5.50"
                 value={formData.gross_weight}
                 onChange={e => setFormData({ ...formData, gross_weight: e.target.value })}
-                className="w-full bg-canvas border border-fg/10 rounded-lg px-3 py-2 text-[14px] text-heading focus:border-info-500"
+                className={inputClass}
               />
             </div>
-
             <div>
               <label className="block text-sm font-medium text-ink-400 mb-2">Net Weight (g)</label>
               <input
@@ -635,46 +618,43 @@ export default function ProductForm() {
                 placeholder="e.g. 4.80"
                 value={formData.net_weight}
                 onChange={e => setFormData({ ...formData, net_weight: e.target.value })}
-                className="w-full bg-canvas border border-fg/10 rounded-lg px-3 py-2 text-[14px] text-heading focus:border-info-500"
+                className={inputClass}
               />
             </div>
-
             <div>
               <label htmlFor="product-type" className="block text-sm font-medium text-ink-400 mb-2">Product Type</label>
-              <select id="product-type" value={formData.product_type} onChange={e => setFormData({ ...formData, product_type: e.target.value })} className="w-full bg-canvas border border-fg/10 rounded-lg px-3 py-2 text-[14px] text-heading focus:border-info-500">
+              <select id="product-type" value={formData.product_type} onChange={e => setFormData({ ...formData, product_type: e.target.value })} className={inputClass}>
                 {PRODUCT_TYPES.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}
               </select>
               <p className="mt-1 text-xs text-ink-500">Coins do not appear under the Gold and Silver jewellery filters.</p>
             </div>
-
             <div>
               <label htmlFor="product-brand" className="block text-sm font-medium text-ink-400 mb-2">Brand</label>
-              <input id="product-brand" type="text" maxLength={80} value={formData.brand} onChange={e => setFormData({ ...formData, brand: e.target.value })} className="w-full bg-canvas border border-fg/10 rounded-lg px-3 py-2 text-[14px] text-heading focus:border-info-500" />
+              <input id="product-brand" type="text" maxLength={80} value={formData.brand} onChange={e => setFormData({ ...formData, brand: e.target.value })} className={inputClass} />
             </div>
-
-            <div className="col-span-2">
+            <div className="sm:col-span-2">
               <label htmlFor="product-keywords" className="block text-sm font-medium text-ink-400 mb-2">Search Keywords</label>
-              <input id="product-keywords" type="text" placeholder="temple, kangan, daily wear" value={formData.keywords} onChange={e => setFormData({ ...formData, keywords: e.target.value })} className="w-full bg-canvas border border-fg/10 rounded-lg px-3 py-2 text-[14px] text-heading focus:border-info-500" />
+              <input id="product-keywords" type="text" placeholder="temple, kangan, daily wear" value={formData.keywords} onChange={e => setFormData({ ...formData, keywords: e.target.value })} className={inputClass} />
               <p className="mt-1 text-xs text-ink-500">Other words customers may search for, separated by commas.</p>
             </div>
 
-            <div className="col-span-2">
-              <p className="text-sm font-medium text-ink-400 mb-2">Tag Details (not shown to customers)</p>
-              <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-                {TAG_FIELDS.map((t) => (
-                  <div key={t.key}>
-                    <label htmlFor={`tag-${t.key}`} className="block text-xs text-ink-500 mb-1">{t.label}</label>
-                    <input
-                      id={`tag-${t.key}`}
-                      type="text"
-                      maxLength={t.key === 'tag_date' ? 20 : t.key === 'size' ? 40 : 80}
-                      value={changedTags[t.key] ?? String(savedTags[t.column] ?? '')}
-                      onChange={(e) => setChangedTags({ ...changedTags, [t.key]: e.target.value })}
-                      className="w-full bg-canvas border border-fg/10 rounded-lg px-3 py-2 text-[14px] text-heading focus:border-info-500"
-                    />
-                  </div>
-                ))}
-              </div>
+            <div className="sm:col-span-2 2xl:col-span-3">
+              <label htmlFor="product-short-description" className="block text-sm font-medium text-ink-400 mb-2">Short Description</label>
+              {/* Grows with the text, so all of it can be read */}
+              <textarea id="product-short-description" rows={3} value={formData.short_description} onChange={e => setFormData({ ...formData, short_description: e.target.value })} className={`${fieldClass} block py-2 min-h-[82px] field-sizing-content`} />
+            </div>
+            <div className="sm:col-span-2 2xl:col-span-3">
+              <label className="block text-sm font-medium text-ink-400 mb-2">
+                Recommended Products (You May Also Like)
+              </label>
+              <SearchableMultiSelect
+                options={recommendationOptions}
+                selectedIds={selectedRecommendationIds}
+                onChange={setSelectedRecommendationIds}
+                placeholder="Select specific complementary jewellery recommendations..."
+                label="Recommended Products"
+                multiSelect={true}
+              />
             </div>
 
             {categoryAttributes.map((a) => (
@@ -686,13 +666,62 @@ export default function ProductForm() {
                   maxLength={80}
                   value={formData.attributes[a.key] ?? ''}
                   onChange={e => setFormData({ ...formData, attributes: { ...formData.attributes, [a.key]: e.target.value } })}
-                  className="w-full bg-canvas border border-fg/10 rounded-lg px-3 py-2 text-[14px] text-heading focus:border-info-500"
+                  className={inputClass}
                 />
               </div>
             ))}
+          </div>
 
-            <div className="flex items-center mt-8">
-              <label className="flex items-center space-x-3 cursor-pointer">
+          <div className="mt-6 pt-6 border-t border-fg/5">
+            <p className="text-sm font-bold text-heading mb-4">Tag Details <span className="font-normal text-ink-500">(not shown to customers)</span></p>
+            <div className="grid grid-cols-2 lg:grid-cols-4 2xl:grid-cols-7 gap-4">
+              {TAG_FIELDS.map((t) => (
+                <div key={t.key}>
+                  <label htmlFor={`tag-${t.key}`} className="block text-sm font-medium text-ink-400 mb-2">{t.label}</label>
+                  <input
+                    id={`tag-${t.key}`}
+                    type="text"
+                    maxLength={t.key === 'tag_date' ? 20 : t.key === 'size' ? 40 : 80}
+                    value={changedTags[t.key] ?? String(savedTags[t.column] ?? '')}
+                    onChange={(e) => setChangedTags({ ...changedTags, [t.key]: e.target.value })}
+                    className={inputClass}
+                  />
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <div className="mt-6 pt-6 border-t border-fg/5 grid grid-cols-[repeat(auto-fill,minmax(min(250px,100%),1fr))] gap-4">
+            {/* Same names and choices as the bulk edit popup on the Products page */}
+            <div>
+              <label htmlFor="product-website" className="block text-sm font-medium text-ink-400 mb-2">Website and mobile app</label>
+              <select
+                id="product-website"
+                value={formData.on_website_app ? 'SHOW' : 'HIDE'}
+                onChange={(e) => setFormData({ ...formData, on_website_app: e.target.value === 'SHOW' })}
+                className={inputClass}
+              >
+                <option value="SHOW">Show on website and app</option>
+                <option value="HIDE">{isEditing ? 'Remove from website and app' : 'Do not show'}</option>
+              </select>
+            </div>
+            <div>
+              <label htmlFor="product-sold-out" className="block text-sm font-medium text-ink-400 mb-2">When sold out (tagged products)</label>
+              <select
+                id="product-sold-out"
+                value={formData.sold_out_display}
+                onChange={(e) => setFormData({ ...formData, sold_out_display: e.target.value })}
+                className={inputClass}
+              >
+                <option value="">Use the website setting</option>
+                <option value="SHOW_UNAVAILABLE">Show as unavailable</option>
+                <option value="HIDE">Hide from website and app</option>
+              </select>
+              <p className="mt-1 text-xs text-ink-500">Used only while the product is shown on the website and app.</p>
+            </div>
+            <div>
+              <p className="block text-sm font-medium text-ink-400 mb-2">Homepage</p>
+              <label className={`${inputClass} flex items-center space-x-3 cursor-pointer`}>
                 <input
                   type="checkbox"
                   checked={formData.is_featured}
@@ -722,46 +751,16 @@ export default function ProductForm() {
                   }}
                   className="w-5 h-5 rounded border-ink-600 bg-canvas text-info-500 focus:ring-info-500"
                 />
-                <span className="text-heading font-medium">Feature this product on homepage</span>
+                <span className="font-medium">Feature this product</span>
               </label>
-            </div>
-
-            <div className="mt-6 space-y-4">
-              {/* Same names and choices as the bulk edit popup on the Products page */}
-              <div>
-                <label htmlFor="product-website" className="block text-sm font-medium text-ink-400 mb-1">Website and mobile app</label>
-                <select
-                  id="product-website"
-                  value={formData.on_website_app ? 'SHOW' : 'HIDE'}
-                  onChange={(e) => setFormData({ ...formData, on_website_app: e.target.value === 'SHOW' })}
-                  className="w-full max-w-md bg-canvas border border-fg/10 rounded-lg px-3 py-2 text-heading"
-                >
-                  <option value="SHOW">Show on website and app</option>
-                  <option value="HIDE">{isEditing ? 'Remove from website and app' : 'Do not show on website and app'}</option>
-                </select>
-              </div>
-              <div>
-                <label htmlFor="product-sold-out" className="block text-sm font-medium text-ink-400 mb-1">When sold out (tagged products)</label>
-                <select
-                  id="product-sold-out"
-                  value={formData.sold_out_display}
-                  onChange={(e) => setFormData({ ...formData, sold_out_display: e.target.value })}
-                  className="w-full max-w-md bg-canvas border border-fg/10 rounded-lg px-3 py-2 text-heading"
-                >
-                  <option value="">Use the website setting</option>
-                  <option value="SHOW_UNAVAILABLE">Show as unavailable</option>
-                  <option value="HIDE">Hide from website and app</option>
-                </select>
-                <p className="mt-1 text-xs text-ink-500">Used only while the product is shown on the website and app.</p>
-              </div>
             </div>
           </div>
 
-          <div className="mt-8 pt-8 border-t border-fg/5">
+          <div className="mt-6 pt-6 border-t border-fg/5">
             <label className="block text-sm font-bold text-heading mb-4">Store Availability</label>
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+            <div className="grid grid-cols-[repeat(auto-fill,minmax(min(220px,100%),1fr))] gap-4">
               {branches.map(b => (
-                <label key={b.id} className="flex items-start space-x-3 cursor-pointer p-4 rounded-xl border border-fg/5 bg-canvas hover:bg-fg/5 transition">
+                <label key={b.id} className="flex items-start space-x-3 cursor-pointer p-3 rounded-lg border border-fg/5 bg-canvas hover:bg-fg/5 transition">
                   <input
                     type="checkbox"
                     className="w-5 h-5 rounded border-ink-600 bg-surface text-info-500 focus:ring-info-500 mt-0.5"
@@ -787,7 +786,7 @@ export default function ProductForm() {
         </div>
 
         {/* Images */}
-        <div className="bg-surface border border-fg/5 rounded-2xl p-8 shadow-2xl">
+        <div className="bg-surface border border-fg/5 rounded-2xl p-6 shadow-2xl">
           <div className="flex justify-between items-center mb-6">
             <h3 className="text-lg font-bold text-heading">Product Images</h3>
             <div className="flex space-x-4">
@@ -801,13 +800,13 @@ export default function ProductForm() {
             </div>
           </div>
 
-          <div className="space-y-4">
+          <div className="grid grid-cols-[repeat(auto-fill,minmax(min(420px,100%),1fr))] gap-4">
             {formData.images.map((img: any, i: number) => (
-              <div key={i} className="flex items-start space-x-4 bg-canvas p-4 rounded-xl border border-fg/5">
+              <div key={i} className="flex items-start space-x-3 bg-canvas p-3 rounded-xl border border-fg/5">
                 <div className="w-16 h-16 shrink-0 bg-surface-2 rounded-lg flex items-center justify-center border border-fg/10 overflow-hidden">
                   {img.image_url ? <img src={img.image_url?.startsWith('/') ? `${BACKEND_ORIGIN}${img.image_url}` : img.image_url} alt="" className="w-full h-full object-cover" /> : <ImageIcon className="w-6 h-6 text-ink-600" />}
                 </div>
-                <div className="flex-1 space-y-3">
+                <div className="flex-1 min-w-0 space-y-3">
                   <input type="text" placeholder="Image URL or Path (e.g. /uploads/... or https://...)" required value={img.image_url} onChange={e => updateImage(i, 'image_url', e.target.value)} className="w-full bg-transparent border-b border-fg/10 px-2 py-1 text-heading focus:outline-none focus:border-info-500" />
                   <div className="flex space-x-4 px-2">
                     <label className="flex items-center space-x-2 text-sm text-ink-400">
@@ -825,12 +824,12 @@ export default function ProductForm() {
                 </button>
               </div>
             ))}
-            {formData.images.length === 0 && <div className="text-center py-6 text-ink-500 text-sm border border-dashed border-fg/10 rounded-xl">No images added.</div>}
+            {formData.images.length === 0 && <div className="col-span-full text-center py-6 text-ink-500 text-sm border border-dashed border-fg/10 rounded-xl">No images added.</div>}
           </div>
         </div>
 
         {/* Components */}
-        <div className="bg-surface border border-fg/5 rounded-2xl p-8 shadow-2xl">
+        <div className="bg-surface border border-fg/5 rounded-2xl p-6 shadow-2xl">
           <div className="flex justify-between items-center mb-6">
             <div>
               <h3 className="text-lg font-bold text-heading mb-1">Pricing Components</h3>
@@ -842,19 +841,19 @@ export default function ProductForm() {
           </div>
 
           <div className="overflow-x-auto rounded-xl border border-fg/5">
-            <table className="w-full min-w-[1040px] text-sm">
+            <table className="w-full min-w-[1040px] table-fixed text-[13px]">
               <thead className="bg-surface text-xs uppercase tracking-wider text-ink-500">
                 <tr>
-                  <th className="px-2 py-2 text-left font-medium">Item</th>
-                  <th className="px-2 py-2 text-left font-medium">Type</th>
-                  <th className="px-2 py-2 text-left font-medium">Material</th>
-                  <th className="px-2 py-2 text-left font-medium">Purity</th>
-                  <th className="px-2 py-2 text-left font-medium">Rate link</th>
-                  <th className="px-2 py-2 text-right font-medium">Weight</th>
-                  <th className="px-2 py-2 text-left font-medium">Unit</th>
-                  <th className="px-2 py-2 text-left font-medium">Labour</th>
-                  <th className="px-2 py-2 text-right font-medium">Stone / Other ₹</th>
-                  <th className="px-2 py-2" />
+                  <th className="px-1 first:pl-2 last:pr-2 py-2 text-left font-medium">Item</th>
+                  <th className="px-1 first:pl-2 last:pr-2 py-2 text-left font-medium w-[142px]">Type</th>
+                  <th className="px-1 first:pl-2 last:pr-2 py-2 text-left font-medium">Material</th>
+                  <th className="px-1 first:pl-2 last:pr-2 py-2 text-left font-medium">Purity</th>
+                  <th className="px-1 first:pl-2 last:pr-2 py-2 text-left font-medium">Rate link</th>
+                  <th className="px-1 first:pl-2 last:pr-2 py-2 text-right font-medium w-[98px]">Weight</th>
+                  <th className="px-1 first:pl-2 last:pr-2 py-2 text-left font-medium w-[58px]">Unit</th>
+                  <th className="px-1 first:pl-2 last:pr-2 py-2 text-left font-medium w-[198px]">Labour</th>
+                  <th className="px-1 first:pl-2 last:pr-2 py-2 text-right font-medium w-[106px]">Stone / Other ₹</th>
+                  <th className="px-1 first:pl-2 last:pr-2 py-2 w-[44px]" />
                 </tr>
               </thead>
               <tbody>
@@ -863,13 +862,13 @@ export default function ProductForm() {
                   const isMaking = comp.component_type === 'MAKING' || comp.component_type === 'MAKING_CHARGE';
                   const isStone = comp.component_type === 'STONE' || comp.component_type === 'OTHER';
                   const labourMode = comp.labour_type || (isMetal ? 'PERCENT' : 'FIXED');
-                  const cell = 'w-full bg-surface border border-fg/10 rounded px-2 py-1 text-heading disabled:opacity-40 disabled:cursor-not-allowed';
+                  const cell = 'w-full bg-surface border border-fg/10 rounded px-1.5 py-1 text-heading disabled:opacity-40 disabled:cursor-not-allowed';
                   return (
                     <tr key={i} className="border-t border-fg/5">
-                      <td className="px-2 py-1">
+                      <td className="px-1 first:pl-2 last:pr-2 py-1">
                         <input type="text" placeholder="e.g. SPRING" value={comp.metadata?.label || ''} onChange={e => updateComponent(i, 'metadata', { ...(comp.metadata || {}), label: e.target.value })} className={cell} />
                       </td>
-                      <td className="px-2 py-1">
+                      <td className="px-1 first:pl-2 last:pr-2 py-1">
                         <select value={comp.component_type} onChange={e => updateComponent(i, 'component_type', e.target.value)} className={cell}>
                           <option value="METAL">Metal</option>
                           <option value="DIAMOND">Diamond</option>
@@ -878,27 +877,27 @@ export default function ProductForm() {
                           <option value="MAKING">Making Charge</option>
                         </select>
                       </td>
-                      <td className="px-2 py-1">
+                      <td className="px-1 first:pl-2 last:pr-2 py-1">
                         <input type="text" placeholder="e.g. GOLD" value={comp.material || ''} onChange={e => updateComponent(i, 'material', e.target.value)} className={cell} />
                       </td>
-                      <td className="px-2 py-1">
+                      <td className="px-1 first:pl-2 last:pr-2 py-1">
                         <PurityInput material={comp.material} placeholder="e.g. 22K" value={comp.purity || ''} onChange={v => updateComponent(i, 'purity', v)} className={cell} />
                       </td>
-                      <td className="px-2 py-1">
+                      <td className="px-1 first:pl-2 last:pr-2 py-1">
                         <input type="text" placeholder="e.g. GOLD_22K" value={comp.rate_source || ''} onChange={e => updateComponent(i, 'rate_source', e.target.value)} className={cell} />
                       </td>
-                      <td className="px-2 py-1">
+                      <td className="px-1 first:pl-2 last:pr-2 py-1">
                         <input type="number" step="0.001" placeholder={isMetal && formData.net_weight ? `Net ${formData.net_weight}` : ''} value={comp.weight ?? ''} onChange={e => updateComponent(i, 'weight', e.target.value)} className={`${cell} text-right`} />
                       </td>
-                      <td className="px-2 py-1">
+                      <td className="px-1 first:pl-2 last:pr-2 py-1">
                         <input type="text" placeholder="GM / CT" value={comp.weight_unit || ''} onChange={e => updateComponent(i, 'weight_unit', e.target.value)} className={cell} />
                       </td>
-                      <td className="px-2 py-1">
+                      <td className="px-1 first:pl-2 last:pr-2 py-1">
                         {isMaking ? (
                           <input type="number" step="0.01" title="Making charge %" value={comp.percentage_charge ?? ''} onChange={e => updateComponent(i, 'percentage_charge', e.target.value)} className={`${cell} text-right`} />
                         ) : (
                           <div className="flex gap-1">
-                            <select value={labourMode} onChange={e => updateComponent(i, 'labour_type', e.target.value)} className={`${cell} w-28`} title="How labour is taken on this row">
+                            <select value={labourMode} onChange={e => updateComponent(i, 'labour_type', e.target.value)} className={`${cell} min-w-[122px]`} title="How labour is taken on this row">
                               <option value="PERCENT">% of Amount</option>
                               <option value="FIXED">Fixed</option>
                             </select>
@@ -906,10 +905,10 @@ export default function ProductForm() {
                           </div>
                         )}
                       </td>
-                      <td className="px-2 py-1">
+                      <td className="px-1 first:pl-2 last:pr-2 py-1">
                         <input type="number" step="0.01" disabled={!isStone} title="Value of this stone or other item" value={comp.fixed_charge ?? ''} onChange={e => updateComponent(i, 'fixed_charge', e.target.value)} className={`${cell} text-right`} />
                       </td>
-                      <td className="px-2 py-1 text-right">
+                      <td className="px-1 first:pl-2 last:pr-2 py-1 text-right">
                         <button type="button" onClick={() => removeComponent(i)} className="p-1.5 bg-danger-500/10 text-danger-400 rounded hover:bg-danger-500/20" title="Remove row">
                           <Trash2 className="w-4 h-4" />
                         </button>

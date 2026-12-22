@@ -102,16 +102,16 @@ export function SearchableMultiSelect({
         aria-label={label}
         onClick={() => setIsOpen((prev) => !prev)}
         className={`
-          w-full min-h-[42px] flex items-center flex-wrap gap-1.5
+          w-full min-h-[42px] flex items-center gap-1.5
           bg-canvas border rounded-lg px-3 py-2 text-left
           transition-colors duration-150 cursor-pointer
           ${isOpen ? 'border-info-500 ring-1 ring-info-500/30' : 'border-fg/10 hover:border-fg/20'}
         `}
       >
         {selectedOptions.length === 0 ? (
-          <span className="text-ink-500 text-sm flex-1">{placeholder}</span>
+          <span className="text-ink-500 text-sm flex-1 min-w-0 truncate">{placeholder}</span>
         ) : (
-          <>
+          <span className="flex flex-1 flex-wrap gap-1.5 min-w-0">
             {selectedOptions.map((opt) => (
               <span
                 key={opt.id}
@@ -128,11 +128,11 @@ export function SearchableMultiSelect({
                 </button>
               </span>
             ))}
-          </>
+          </span>
         )}
 
         <span className="ml-auto flex items-center gap-2 shrink-0 pl-1">
-          {selectedOptions.length > 0 && (
+          {multiSelect && selectedOptions.length > 0 && (
             <button
               type="button"
               onClick={clearAll}
@@ -161,7 +161,7 @@ export function SearchableMultiSelect({
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="Search..."
-                className="flex-1 bg-transparent text-sm text-heading placeholder-ink-600 outline-none"
+                className="flex-1 min-w-0 bg-transparent text-sm text-heading placeholder-ink-600 outline-none"
                 aria-label={`Search ${label || 'options'}`}
               />
               {search && (

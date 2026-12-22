@@ -27,7 +27,7 @@ export function PriceHistoryPanel({ productId }: { productId: string }) {
 
   if (!history || history.changes.length === 0) return null;
   return (
-    <section className="bg-surface border border-fg/5 rounded-2xl p-8 shadow-2xl">
+    <section className="bg-surface border border-fg/5 rounded-2xl p-6 shadow-2xl">
       <h3 className="text-lg font-bold text-heading mb-1">Price History</h3>
       {history.last_7_days && (
         <p className="text-sm text-ink-300 mb-4">
