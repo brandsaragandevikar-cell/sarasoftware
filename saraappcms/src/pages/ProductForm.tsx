@@ -8,25 +8,20 @@ import {
   Trash2,
   Save,
   Loader2,
-  Image as ImageIcon,
   UploadCloud,
   Barcode,
   CheckCircle2,
 } from 'lucide-react';
 import { SearchableMultiSelect } from '../components/SearchableMultiSelect';
-import { API_BASE, BACKEND_ORIGIN } from '../utils/api';
+import { API_BASE } from '../utils/api';
 import { PriceHistoryPanel } from '../components/PriceHistoryPanel';
+import { ProductPhotos } from '../components/ProductPhotos';
 import { PurityInput } from '../components/PurityInput';
 import { purityForMaterial, purityLabel } from '../utils/liveRates';
 import type { CategoryAttribute } from '../utils/categoryAttributes';
-
-const PRODUCT_TYPES = [
-  { value: 'JEWELLERY', label: 'Jewellery' },
-  { value: 'COIN', label: 'Coin or bar' },
-  { value: 'ACCESSORY', label: 'Accessory' },
-  { value: 'WATCH', label: 'Watch' },
-  { value: 'MURTI', label: 'Murti or frame' },
-];
+import { linksMainFirst } from '../utils/photoList';
+import { PRODUCT_TYPES, SOLD_OUT_CHOICES } from '../utils/productOptions';
+import { storedPhotoUrl } from '../utils/productPhoto';
 
 interface LinkedPieceSummary {
   id: string;
@@ -90,6 +85,7 @@ export default function ProductForm() {
 
   const [loading, setLoading] = useState(isEditing);
   const [saving, setSaving] = useState(false);
+  const [uploading, setUploading] = useState(0);
   const [pricePreview, setPricePreview] = useState<ProductPricePreview | null>(null);
   const [previewLoading, setPreviewLoading] = useState(false);
 
@@ -128,6 +124,7 @@ export default function ProductForm() {
     attributes: {},
     branch_ids: [],
     components: [],
+    system_images: [],
     images: []
   });
   /** Website filters of the chosen category, e.g. ring size */
@@ -195,6 +192,7 @@ export default function ProductForm() {
               ...comp,
               component_type: comp.component_type === 'MAKING_CHARGE' ? 'MAKING' : comp.component_type,
             })),
+            system_images: (product.system_photos || []).map((image_url: string, i: number) => ({ image_url, is_primary: i === 0 })),
             images: product.images || []
           });
           setSavedTags(product.metadata || {});
@@ -335,13 +333,21 @@ export default function ProductForm() {
     });
 
     // Clean up images array to remove db fields
-    payload.images = payload.images.map((img: any) => ({
+    payload.images = payload.images.map((img: any, i: number) => ({
       image_url: img.image_url,
       is_primary: Boolean(img.is_primary),
-      sort_order: Number(img.sort_order) || 0
+      sort_order: i
     }));
+    payload.system_photos = linksMainFirst(payload.system_images);
+    delete payload.system_images;
 
     try {
+      for (const [i, img] of payload.images.entries()) {
+        img.image_url = await storedPhotoUrl(img.image_url, token).catch((err: Error) => {
+          throw new Error(`Photo ${i + 1}: ${err.message}`);
+        });
+      }
+
       const url = isEditing
         ? `${API_BASE}/admin/products/${id}`
         : `${API_BASE}/admin/products`;
@@ -398,78 +404,6 @@ export default function ProductForm() {
       newComps[index].purity = purityForMaterial(String(value), newComps[index].purity || '');
     }
     setFormData({ ...formData, components: newComps });
-  };
-
-  const addImage = () => {
-    setFormData({
-      ...formData,
-      images: [
-        ...formData.images,
-        { image_url: '', is_primary: formData.images.length === 0, sort_order: formData.images.length }
-      ]
-    });
-  };
-
-  const removeImage = (index: number) => {
-    const newImgs = [...formData.images];
-    newImgs.splice(index, 1);
-    setFormData({ ...formData, images: newImgs });
-  };
-
-  const updateImage = (index: number, field: string, value: any) => {
-    const newImgs = [...formData.images];
-    newImgs[index][field] = value;
-    setFormData({ ...formData, images: newImgs });
-  };
-
-  const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const files = Array.from(e.target.files || []);
-    if (files.length === 0) return;
-
-    const uploadedImages: any[] = [];
-
-    for (const file of files) {
-      const uploadData = new FormData();
-      uploadData.append('file', file);
-
-      try {
-        const res = await fetch(`${API_BASE}/admin/products/upload-image`, {
-          method: 'POST',
-          headers: {
-            'Authorization': `Bearer ${token}`
-          },
-          body: uploadData
-        });
-
-        if (!res.ok) throw new Error(`Upload failed for ${file.name}`);
-        const data = await res.json();
-
-        const payload = data.data || data;
-        // Save relative path exactly as backend returned it
-        uploadedImages.push({ image_url: payload.url });
-      } catch (err: any) {
-        alert(err.message);
-      }
-    }
-
-    if (uploadedImages.length > 0) {
-      setFormData((prev: any) => {
-        const newImages = [...prev.images];
-        const currentLength = newImages.length;
-
-        uploadedImages.forEach((img, idx) => {
-          newImages.push({
-            image_url: img.image_url,
-            is_primary: currentLength === 0 && idx === 0,
-            sort_order: currentLength + idx
-          });
-        });
-
-        return { ...prev, images: newImages };
-      });
-    }
-
-    e.target.value = ''; // reset input
   };
 
   if (loading) {
@@ -704,6 +638,9 @@ export default function ProductForm() {
                 <option value="SHOW">Show on website and app</option>
                 <option value="HIDE">{isEditing ? 'Remove from website and app' : 'Do not show'}</option>
               </select>
+              {formData.on_website_app && formData.images.length === 0 && (
+                <p className="mt-1 text-xs text-warning-400">No website photo yet. The product is shown there only after you add one.</p>
+              )}
             </div>
             <div>
               <label htmlFor="product-sold-out" className="block text-sm font-medium text-ink-400 mb-2">When sold out (tagged products)</label>
@@ -713,9 +650,7 @@ export default function ProductForm() {
                 onChange={(e) => setFormData({ ...formData, sold_out_display: e.target.value })}
                 className={inputClass}
               >
-                <option value="">Use the website setting</option>
-                <option value="SHOW_UNAVAILABLE">Show as unavailable</option>
-                <option value="HIDE">Hide from website and app</option>
+                {SOLD_OUT_CHOICES.map((c) => <option key={c.value} value={c.value}>{c.label}</option>)}
               </select>
               <p className="mt-1 text-xs text-ink-500">Used only while the product is shown on the website and app.</p>
             </div>
@@ -787,45 +722,13 @@ export default function ProductForm() {
 
         {/* Images */}
         <div className="bg-surface border border-fg/5 rounded-2xl p-6 shadow-2xl">
-          <div className="flex justify-between items-center mb-6">
-            <h3 className="text-lg font-bold text-heading">Product Images</h3>
-            <div className="flex space-x-4">
-              <label className="flex items-center space-x-2 text-sm text-info-400 hover:text-info-300 cursor-pointer">
-                <UploadCloud className="w-4 h-4" /> <span>Upload Image(s)</span>
-                <input type="file" accept="image/*" multiple className="hidden" onChange={handleImageUpload} />
-              </label>
-              <button type="button" onClick={addImage} className="flex items-center space-x-2 text-sm text-info-400 hover:text-info-300">
-                <Plus className="w-4 h-4" /> <span>Add URL</span>
-              </button>
-            </div>
-          </div>
-
-          <div className="grid grid-cols-[repeat(auto-fill,minmax(min(420px,100%),1fr))] gap-4">
-            {formData.images.map((img: any, i: number) => (
-              <div key={i} className="flex items-start space-x-3 bg-canvas p-3 rounded-xl border border-fg/5">
-                <div className="w-16 h-16 shrink-0 bg-surface-2 rounded-lg flex items-center justify-center border border-fg/10 overflow-hidden">
-                  {img.image_url ? <img src={img.image_url?.startsWith('/') ? `${BACKEND_ORIGIN}${img.image_url}` : img.image_url} alt="" className="w-full h-full object-cover" /> : <ImageIcon className="w-6 h-6 text-ink-600" />}
-                </div>
-                <div className="flex-1 min-w-0 space-y-3">
-                  <input type="text" placeholder="Image URL or Path (e.g. /uploads/... or https://...)" required value={img.image_url} onChange={e => updateImage(i, 'image_url', e.target.value)} className="w-full bg-transparent border-b border-fg/10 px-2 py-1 text-heading focus:outline-none focus:border-info-500" />
-                  <div className="flex space-x-4 px-2">
-                    <label className="flex items-center space-x-2 text-sm text-ink-400">
-                      <input type="radio" name="primary_image" checked={img.is_primary} onChange={() => {
-                        const newImgs = formData.images.map((img: any) => ({ ...img, is_primary: false }));
-                        newImgs[i].is_primary = true;
-                        setFormData({ ...formData, images: newImgs });
-                      }} />
-                      <span>Primary</span>
-                    </label>
-                  </div>
-                </div>
-                <button type="button" onClick={() => removeImage(i)} className="p-2 text-ink-500 hover:text-danger-400 mt-2">
-                  <Trash2 className="w-4 h-4" />
-                </button>
-              </div>
-            ))}
-            {formData.images.length === 0 && <div className="col-span-full text-center py-6 text-ink-500 text-sm border border-dashed border-fg/10 rounded-xl">No images added.</div>}
-          </div>
+          <h3 className="text-lg font-bold text-heading mb-5">Product Photos</h3>
+          <ProductPhotos
+            photos={formData}
+            onChange={(group, change) => setFormData((prev: any) => ({ ...prev, [group]: change(prev[group]) }))}
+            onBusy={(step) => setUploading((n) => n + step)}
+            onError={(message) => alert(message)}
+          />
         </div>
 
         {/* Components */}
@@ -981,14 +884,14 @@ export default function ProductForm() {
 
         <div className="flex flex-wrap justify-end gap-4">
           <button type="button" onClick={() => navigate('/products')} className="px-6 py-3 rounded-xl text-ink-400 font-medium hover:text-heading transition">Cancel</button>
-          <button type="submit" disabled={saving} className="px-8 py-3 rounded-xl bg-info-600 hover:bg-info-700 text-on-color font-bold transition flex items-center space-x-2 disabled:opacity-50">
+          <button type="submit" disabled={saving || uploading > 0} className="px-8 py-3 rounded-xl bg-info-600 hover:bg-info-700 text-on-color font-bold transition flex items-center space-x-2 disabled:opacity-50">
             {saving ? <Loader2 className="w-5 h-5 animate-spin" /> : <Save className="w-5 h-5" />}
             <span>Save Product</span>
           </button>
           {isEditing && (linkedPieces.some((p) => !p.is_catalog_ready) || formData.status !== 'ACTIVE') && (
             <button
               type="button"
-              disabled={saving}
+              disabled={saving || uploading > 0}
               onClick={() => void submitProduct(true)}
               className="px-8 py-3 rounded-xl bg-success-600 hover:bg-success-700 text-on-color font-bold transition flex items-center space-x-2 disabled:opacity-50"
             >

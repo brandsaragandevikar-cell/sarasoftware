@@ -6,6 +6,7 @@ describe('toPublicProduct', () => {
   const safe = toPublicProduct({
     id: 'p1',
     name: 'Bangles',
+    system_photos: ['/uploads/products/counter.jpg'],
     metadata: { Item: 'BANGLES', 'Cntr Name': 'DBG-1', 'Gross Wt': '60.37', 'Net Wt': '52.63', 'Labour Rate': 27180, 'Labour Amt': 112428, 'Oth. Amt': 18900, 'Tag No': 'T1', HUID: 'Q717JL', 'To Day Tot. Sales Amt': '1' },
     jewelleryPieces: [{ id: 'pc', material: 'GOLD', purity: '22K', purchase_inward_id: 'v1', is_blocked_for_dispatch: true, design_code: 'D' }],
   });
@@ -13,6 +14,10 @@ describe('toPublicProduct', () => {
   it('never exposes labour charges, vouchers or other internal data', () => {
     const json = JSON.stringify(safe);
     for (const secret of ['Labour', 'Oth. Amt', 'Tag No', 'HUID', 'purchase_inward_id', 'is_blocked_for_dispatch', 'design_code']) expect(json).not.toContain(secret);
+  });
+  it('never sends the photos that are only for the CMS', () => {
+    expect(safe).not.toHaveProperty('system_photos');
+    expect(JSON.stringify(safe)).not.toContain('counter.jpg');
   });
   it('keeps what the mobile app reads and adds the customer facts', () => {
     expect(Object.keys(safe.metadata!)).toEqual(['Item', 'Cntr Name', 'Gross Wt', 'Net Wt', 'To Day Tot. Sales Amt']);

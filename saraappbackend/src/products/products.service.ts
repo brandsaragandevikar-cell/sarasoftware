@@ -10,6 +10,7 @@ import { PricingEngineService } from '../pricing-engine/pricing-engine.service';
 import { StockLedgerService } from '../stock-ledger/stock-ledger.service';
 import { ImageStorageService } from '../storage/image-storage.service';
 import { optimizeProductImage } from '../storage/product-image.util';
+import { imageFromAddress } from '../storage/remote-image.util';
 import { ComponentType, PieceStatus, Prisma, SoldOutDisplay, Status } from '@prisma/client';
 import { CreateProductDto, ProductTagDetailsDto } from './dto/create-product.dto';
 import { UpdateProductDto } from './dto/update-product.dto';
@@ -1058,6 +1059,11 @@ export class ProductsService {
   async uploadImage(file: Express.Multer.File): Promise<{ url: string }> {
     const image = await optimizeProductImage(file.originalname, file.buffer);
     return { url: await this.imageStorage.save('products', file.originalname, image.data, image.extension) };
+  }
+
+  async imageFromUrl(address: string): Promise<{ url: string }> {
+    const image = await imageFromAddress(address);
+    return { url: await this.imageStorage.save('products', image.name, image.data, image.extension) };
   }
 
   /** Lists or unlists many products on the website and app, and sets their sold-out rule. */

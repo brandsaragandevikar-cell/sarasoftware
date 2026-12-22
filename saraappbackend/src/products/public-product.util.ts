@@ -26,9 +26,10 @@ const pick = (source: unknown, keys: string[]): Record<string, unknown> | null =
 
 /** A product as the public API returns it: internal fields removed, customer-facing `facts` added. */
 export function toPublicProduct<T extends object>(product: T) {
+  const { system_photos: _internal, ...shown } = product as T & { system_photos?: string[] };
   const p = product as T & ProductForFacts;
   return {
-    ...product,
+    ...shown,
     metadata: pick(p.metadata, PUBLIC_SHEET_COLUMNS),
     ...(p.jewelleryPieces ? { jewelleryPieces: p.jewelleryPieces.map((piece) => pick(piece, PUBLIC_PIECE_FIELDS)) } : {}),
     facts: productFacts(p),

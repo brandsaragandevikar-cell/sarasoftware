@@ -189,12 +189,18 @@ export class CreateProductDto {
   @Type(() => CreateProductComponentDto)
   components?: CreateProductComponentDto[];
 
-  @ApiPropertyOptional({ type: () => [ProductImageDto] })
+  @ApiPropertyOptional({ type: () => [ProductImageDto], description: 'Photos for the website and mobile app' })
   @IsOptional()
   @IsArray()
   @ValidateNested({ each: true })
   @Type(() => ProductImageDto)
   images?: ProductImageDto[];
+
+  @ApiPropertyOptional({ type: [String], description: 'Photo links for the CMS only, the main one first. Never sent to the website or app.' })
+  @IsOptional()
+  @IsArray()
+  @IsString({ each: true })
+  system_photos?: string[];
 
   @ApiPropertyOptional({ type: [String], description: 'Array of Branch UUIDs to associate with this product' })
   @IsOptional()

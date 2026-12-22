@@ -74,6 +74,13 @@ export class ProductsController {
     return this.productsService.uploadImage(file);
   }
 
+  @Post('image-from-url')
+  @ApiOperation({ summary: 'Copy a photo from a web address into our own image storage; answers with the link to save on the product' })
+  @ApiBody({ schema: { type: 'object', properties: { url: { type: 'string', example: 'https://example.com/ring.jpg' } } } })
+  imageFromUrl(@Body('url') url: string) {
+    return this.productsService.imageFromUrl(url);
+  }
+
   @Patch('bulk-update')
   @ApiOperation({ summary: 'Bulk update products (e.g. change category/collection)' })
   @ApiBody({

@@ -44,6 +44,25 @@ describe('createMany (Add Multiple Products)', () => {
     expect(second).toMatchObject({ sku: 'GC18-513', slug: 'chain-18ct-delica-gc18-513' });
   });
 
+  it('saves the other details of the product form for each row', async () => {
+    const details = {
+      product_type: 'COIN',
+      brand: 'SARA',
+      keywords: ['temple'],
+      short_description: 'A gold coin',
+      sold_out_display: 'HIDE' as const,
+      is_featured: true,
+      collection_id: 'col-1',
+      images: [{ image_url: '/uploads/products/a.jpg', is_primary: true }],
+      system_photos: ['/uploads/products/counter.jpg'],
+    };
+    await service.createMany([item('A', details), item('B')]);
+    const [first, second] = create.mock.calls.map(([args]) => args.data);
+    const { images, ...columns } = details;
+    expect(first).toMatchObject({ ...columns, images: { create: images } });
+    expect(second.brand).toBeUndefined();
+  });
+
   it('saves nothing when a tag number is used twice or already exists', async () => {
     findMany.mockResolvedValueOnce([{ sku: 'GC18-600', is_deleted: false }]);
     const rows = await rowsOf([item('GC18-512'), item('gc18-512'), item('gc18-600')]);

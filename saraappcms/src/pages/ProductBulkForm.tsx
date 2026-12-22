@@ -1,13 +1,17 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ArrowLeft, Copy, Loader2, Plus, Save, Trash2, UploadCloud } from 'lucide-react';
+import { ArrowLeft, Copy, Loader2, Plus, Save, Trash2 } from 'lucide-react';
+import { ProductPhotos, type PhotoGroup } from '../components/ProductPhotos';
 import { PurityInput } from '../components/PurityInput';
 import { SearchableMultiSelect } from '../components/SearchableMultiSelect';
 import { useAuthStore } from '../store/authStore';
 import { useSyncedBranches } from '../store/branchStore';
-import { API_BASE, BACKEND_ORIGIN, apiRequest } from '../utils/api';
+import { API_BASE, apiRequest } from '../utils/api';
 import { DIAMOND_QUALITIES, purityForMaterial } from '../utils/liveRates';
+import type { Photo } from '../utils/photoList';
+import { PRODUCT_TYPES, SOLD_OUT_CHOICES } from '../utils/productOptions';
 import {
+  MAX_FEATURED,
   MAX_ROWS,
   blankRow,
   blankSubItem,
@@ -16,8 +20,10 @@ import {
   isBlank,
   labourAtTodaysRate,
   lessWeight,
+  needsPhoto,
   netWeight,
   previewBody,
+  restoreRow,
   rowName,
   rowPayload,
   type BulkRow,
@@ -41,30 +47,48 @@ interface Option {
   name: string;
 }
 
+interface SavedProduct extends Option {
+  sku: string;
+  status: string;
+  is_featured: boolean;
+}
+
 const DRAFT_KEY = 'sara-bulk-products-draft';
 const STATUSES = [
   { value: 'ACTIVE', label: 'Active' },
   { value: 'DRAFT', label: 'Draft' },
   { value: 'INACTIVE', label: 'Inactive' },
 ];
-const START_SETTINGS: SharedSettings = { category_id: '', collection_id: '', status: 'ACTIVE', on_website_app: false, branch_ids: [] };
+const START_SETTINGS: SharedSettings = {
+  category_id: '',
+  collection_id: '',
+  status: 'ACTIVE',
+  on_website_app: false,
+  branch_ids: [],
+  product_type: 'JEWELLERY',
+  brand: '',
+  sold_out_display: '',
+};
 
 const cell =
   'w-full h-8 bg-canvas border border-fg/10 rounded px-2 text-[13px] text-heading focus:border-info-500 focus:outline-none disabled:opacity-40 disabled:cursor-not-allowed';
+/** Looks like the dropdowns with search */
+const tallCell = `${cell} !h-[42px] !rounded-lg`;
 const amount = 'px-2 py-1 text-right whitespace-nowrap tabular-nums';
 const head = 'px-2 py-2 text-left font-medium whitespace-nowrap';
 const headRight = 'px-2 py-2 text-right font-medium whitespace-nowrap';
 const inr = (value: number) => value.toLocaleString('en-IN', { maximumFractionDigits: 2 });
-const listOf = (json: unknown): Option[] => {
-  const data = (json as { data?: unknown })?.data ?? json;
-  return Array.isArray(data) ? (data as Option[]) : [];
+const listOf = <T extends Option = Option>(json: unknown): T[] => {
+  let data = json;
+  while (data && !Array.isArray(data)) data = (data as { data?: unknown }).data;
+  return (data as T[]) ?? [];
 };
 
 /** An unfinished table is kept in this browser, so leaving the page by mistake loses nothing. */
 function readDraft(): { rows: BulkRow[]; shared: SharedSettings } | null {
   try {
     const draft = JSON.parse(localStorage.getItem(DRAFT_KEY) || 'null');
-    return Array.isArray(draft?.rows) && draft.rows.length > 0 && draft.shared ? draft : null;
+    return Array.isArray(draft?.rows) && draft.rows.length > 0 && draft.shared ? { rows: draft.rows.map(restoreRow), shared: draft.shared } : null;
   } catch {
     return null;
   }
@@ -253,12 +277,31 @@ export default function ProductBulkForm() {
   const [uploading, setUploading] = useState(0);
   const [categories, setCategories] = useState<Option[]>([]);
   const [collections, setCollections] = useState<Option[]>([]);
+  const [products, setProducts] = useState<SavedProduct[]>([]);
   const tableRef = useRef<HTMLTableElement>(null);
   const focusCell = useRef<{ row: number; col: string } | null>(null);
 
   const selected = rows.find((r) => r.key === selectedKey) ?? rows[0];
   const selectedIndex = rows.indexOf(selected);
   const filled = useMemo(() => rows.filter((r) => !isBlank(r)), [rows]);
+  const featuredNow = products.filter((p) => p.is_featured).length;
+  const homepageFull = featuredNow + rows.filter((r) => r.is_featured).length >= MAX_FEATURED;
+  const recommendable = useMemo(() => products.filter((p) => p.status === 'ACTIVE').map((p) => ({ id: p.id, name: `${p.name} (${p.sku})` })), [products]);
+
+  /** For the recommended products and the number of products on the homepage */
+  const loadProducts = useCallback(async () => {
+    if (!token) return;
+    try {
+      setProducts(listOf<SavedProduct>(await apiRequest('/admin/products?limit=10000', token)));
+    } catch {
+      setMessage({ text: 'The saved products could not be loaded. Please refresh the page.', ok: false });
+    }
+  }, [token]);
+
+  useEffect(() => {
+    const timer = setTimeout(() => void loadProducts(), 0);
+    return () => clearTimeout(timer);
+  }, [loadProducts]);
 
   useEffect(() => {
     if (!token) return;
@@ -355,31 +398,16 @@ export default function ProductBulkForm() {
   const changeSub = (sub: SubItem, patch: Partial<SubItem>) =>
     changeRow(selected.key, { subItems: selected.subItems.map((s) => (s.key === sub.key ? { ...s, ...patch } : s)) });
 
-  const uploadImages = async (files: File[]) => {
-    const { key } = selected; // the photos belong to this row, even if another row is chosen meanwhile
-    setUploading((n) => n + 1);
-    for (const file of files) {
-      const body = new FormData();
-      body.append('file', file);
-      try {
-        const res = await fetch(`${API_BASE}/admin/products/upload-image`, { method: 'POST', headers: { Authorization: `Bearer ${token}` }, body });
-        const json = await res.json().catch(() => ({}));
-        const url = json?.data?.url ?? json?.url;
-        if (!res.ok || !url) throw new Error(json?.message || 'upload failed');
-        setRows((prev) => prev.map((r) => (r.key === key ? { ...r, images: [...r.images, { image_url: url, is_primary: r.images.length === 0 }] } : r)));
-      } catch (err) {
-        setMessage({ text: `Photo ${file.name}: ${(err as Error).message}`, ok: false });
-      }
-    }
-    setUploading((n) => n - 1);
-  };
+  /** Photos belong to the row they were added for, even if another row is chosen meanwhile. */
+  const changePhotos = (key: string, group: PhotoGroup, change: (photos: Photo[]) => Photo[]) =>
+    setRows((prev) => prev.map((r) => (r.key === key ? { ...r, [group]: change(r[group]) } : r)));
 
   const save = async () => {
     if (!filled.length) {
       setMessage({ text: 'Please fill at least one row.', ok: false });
       return;
     }
-    const found = checkRows(rows);
+    const found = checkRows(rows, featuredNow);
     setProblems(found);
     const wrong = Object.keys(found).length;
     if (wrong) {
@@ -406,10 +434,15 @@ export default function ProductBulkForm() {
         return;
       }
       const row = blankRow(rows[rows.length - 1]);
+      const waiting = filled.filter((r) => needsPhoto(r, shared)).length;
       setRows([row]);
       setSelectedKey(row.key);
       setPreviews({});
-      setMessage({ text: `${filled.length} ${filled.length === 1 ? 'product' : 'products'} saved. You can add the next items now.`, ok: true });
+      setMessage({
+        text: `${filled.length} ${filled.length === 1 ? 'product' : 'products'} saved.${waiting ? ` ${waiting} without a website photo: not on the website and app until you add one.` : ''} You can add the next items now.`,
+        ok: true,
+      });
+      void loadProducts();
     } catch {
       setMessage({ text: 'The server could not be reached. Your table is still here; please try again.', ok: false });
     } finally {
@@ -438,7 +471,7 @@ export default function ProductBulkForm() {
       <fieldset disabled={saving} className="space-y-6 min-w-0">
         <section className="bg-surface border border-fg/5 rounded-2xl p-5">
           <h3 className="text-sm font-bold text-heading mb-3">Same for all rows</h3>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 min-[100rem]:grid-cols-6 gap-4">
             <div>
               <span className="block text-xs text-ink-400 mb-1">Category</span>
               <SearchableMultiSelect options={categories} selectedIds={shared.category_id ? [shared.category_id] : []} onChange={(ids) => setShared({ ...shared, category_id: ids[0] ?? '' })} placeholder="Select Category..." label="Category" multiSelect={false} />
@@ -447,25 +480,39 @@ export default function ProductBulkForm() {
               <span className="block text-xs text-ink-400 mb-1">Collection</span>
               <SearchableMultiSelect options={collections} selectedIds={shared.collection_id ? [shared.collection_id] : []} onChange={(ids) => setShared({ ...shared, collection_id: ids[0] ?? '' })} placeholder="Select Collection..." label="Collection" multiSelect={false} />
             </div>
-            <div>
+            <div className="sm:col-span-2">
               <span className="block text-xs text-ink-400 mb-1">Stores</span>
               <SearchableMultiSelect options={branches} selectedIds={shared.branch_ids} onChange={(branch_ids) => setShared({ ...shared, branch_ids })} placeholder="Select Stores..." label="Stores" />
             </div>
-            <div className="grid grid-cols-2 gap-3">
-              <label className="block text-xs text-ink-400">
-                <span className="block mb-1">Status</span>
-                <select value={shared.status} onChange={(e) => setShared({ ...shared, status: e.target.value })} className={`${cell} !h-[42px]`}>
-                  {STATUSES.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}
-                </select>
-              </label>
-              <label className="block text-xs text-ink-400">
-                <span className="block mb-1">Show on website / app</span>
-                <select value={shared.on_website_app ? 'YES' : 'NO'} onChange={(e) => setShared({ ...shared, on_website_app: e.target.value === 'YES' })} className={`${cell} !h-[42px]`}>
-                  <option value="NO">No</option>
-                  <option value="YES">Yes</option>
-                </select>
-              </label>
-            </div>
+            <label className="block text-xs text-ink-400">
+              <span className="block mb-1">Status</span>
+              <select value={shared.status} onChange={(e) => setShared({ ...shared, status: e.target.value })} className={tallCell}>
+                {STATUSES.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}
+              </select>
+            </label>
+            <label className="block text-xs text-ink-400">
+              <span className="block mb-1">Show on website / app</span>
+              <select value={shared.on_website_app ? 'YES' : 'NO'} onChange={(e) => setShared({ ...shared, on_website_app: e.target.value === 'YES' })} className={tallCell}>
+                <option value="NO">No</option>
+                <option value="YES">Yes</option>
+              </select>
+            </label>
+            <label className="block text-xs text-ink-400">
+              <span className="block mb-1">Product Type</span>
+              <select value={shared.product_type} onChange={(e) => setShared({ ...shared, product_type: e.target.value })} className={tallCell}>
+                {PRODUCT_TYPES.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}
+              </select>
+            </label>
+            <label className="block text-xs text-ink-400">
+              <span className="block mb-1">Brand</span>
+              <input type="text" maxLength={80} value={shared.brand} onChange={(e) => setShared({ ...shared, brand: e.target.value })} className={tallCell} />
+            </label>
+            <label className="block text-xs text-ink-400">
+              <span className="block mb-1">When sold out (tagged products)</span>
+              <select value={shared.sold_out_display} onChange={(e) => setShared({ ...shared, sold_out_display: e.target.value })} className={tallCell}>
+                {SOLD_OUT_CHOICES.map((c) => <option key={c.value} value={c.value}>{c.label}</option>)}
+              </select>
+            </label>
           </div>
         </section>
 
@@ -618,65 +665,57 @@ export default function ProductBulkForm() {
 
           <div className="pt-4 border-t border-fg/5">
             <h3 className="text-sm font-bold text-heading mb-3">Photos and other details of row {selectedIndex + 1}</h3>
-            <div className="flex flex-wrap items-center gap-3 mb-4">
-              {selected.images.map((img, i) => (
-                <div key={img.image_url} className="relative">
-                  <button
-                    type="button"
-                    aria-pressed={img.is_primary}
-                    title={img.is_primary ? 'Main photo' : 'Make this the main photo'}
-                    onClick={() => changeRow(selected.key, { images: selected.images.map((x, j) => ({ ...x, is_primary: i === j })) })}
-                    className={`block w-16 h-16 rounded-lg overflow-hidden border-2 ${img.is_primary ? 'border-gold-500' : 'border-fg/10'}`}
-                  >
-                    <img src={img.image_url.startsWith('/') ? `${BACKEND_ORIGIN}${img.image_url}` : img.image_url} alt={`Photo ${i + 1}`} className="w-full h-full object-cover" />
-                  </button>
-                  <button
-                    type="button"
-                    aria-label={`Remove photo ${i + 1}`}
-                    onClick={() => {
-                      const rest = selected.images.filter((_, j) => j !== i);
-                      changeRow(selected.key, { images: rest.some((x) => x.is_primary) ? rest : rest.map((x, j) => ({ ...x, is_primary: j === 0 })) });
-                    }}
-                    className="absolute -top-2 -right-2 p-1 rounded-full bg-surface-2 border border-fg/10 text-danger-400"
-                  >
-                    <Trash2 className="w-3 h-3" />
-                  </button>
-                </div>
-              ))}
-              <label className="flex items-center gap-2 px-3 py-2 border border-dashed border-fg/20 rounded-lg text-sm text-info-400 hover:text-info-300 cursor-pointer">
-                {uploading ? <Loader2 className="w-4 h-4 animate-spin" /> : <UploadCloud className="w-4 h-4" />}
-                {uploading ? 'Uploading...' : 'Upload photos'}
-                <input
-                  type="file"
-                  accept="image/*"
-                  multiple
-                  className="sr-only"
-                  onChange={(e) => {
-                    const files = Array.from(e.target.files ?? []);
-                    e.target.value = '';
-                    if (files.length) void uploadImages(files);
-                  }}
-                />
-              </label>
+            <div className="mb-5">
+              <ProductPhotos
+                key={selected.key}
+                photos={selected}
+                onChange={(group, change) => changePhotos(selected.key, group, change)}
+                onBusy={(step) => {
+                  setUploading((n) => n + step);
+                  if (step > 0) setMessage(null);
+                }}
+                onError={(text) => setMessage({ text, ok: false })}
+                websiteNote={!isBlank(selected) && needsPhoto(selected, shared) && 'No photo yet. This product is shown on the website and app only after you add one.'}
+              />
             </div>
-            <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 text-xs text-ink-400">
-              <label>
+            {/* In this order every row is full with 6, 4 and 2 columns */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 min-[100rem]:grid-cols-6 gap-4 text-xs text-ink-400">
+              <label className="sm:col-span-2">
                 <span className="block mb-1">Name on website</span>
-                <input type="text" placeholder={rowName({ ...selected, name: '' })} value={selected.name} onChange={(e) => changeRow(selected.key, { name: e.target.value })} className={cell} />
-              </label>
-              <label>
-                <span className="block mb-1">Tag Date</span>
-                <input type="date" value={selected.tag_date} onChange={(e) => changeRow(selected.key, { tag_date: e.target.value })} className={cell} />
+                <input type="text" placeholder={rowName({ ...selected, name: '' })} value={selected.name} onChange={(e) => changeRow(selected.key, { name: e.target.value })} className={tallCell} />
               </label>
               <label>
                 <span className="block mb-1">Counter Name</span>
-                <input type="text" value={selected.counter} onChange={(e) => changeRow(selected.key, { counter: e.target.value })} className={cell} />
+                <input type="text" value={selected.counter} onChange={(e) => changeRow(selected.key, { counter: e.target.value })} className={tallCell} />
               </label>
               <label>
+                <span className="block mb-1">Tag Date</span>
+                <input type="date" value={selected.tag_date} onChange={(e) => changeRow(selected.key, { tag_date: e.target.value })} className={tallCell} />
+              </label>
+              <label>
+                <span className="block mb-1">Product Type</span>
+                <select value={selected.product_type ?? ''} onChange={(e) => changeRow(selected.key, { product_type: e.target.value || null })} className={tallCell}>
+                  <option value="">Same for all</option>
+                  {PRODUCT_TYPES.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}
+                </select>
+              </label>
+              <label>
+                <span className="block mb-1">Brand</span>
+                <input type="text" maxLength={80} placeholder={shared.brand || 'Same for all'} value={selected.brand} onChange={(e) => changeRow(selected.key, { brand: e.target.value })} className={tallCell} />
+              </label>
+
+              <label>
                 <span className="block mb-1">Category</span>
-                <select value={selected.category_id ?? ''} onChange={(e) => changeRow(selected.key, { category_id: e.target.value || null })} className={cell}>
+                <select value={selected.category_id ?? ''} onChange={(e) => changeRow(selected.key, { category_id: e.target.value || null })} className={tallCell}>
                   <option value="">Same for all</option>
                   {categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+                </select>
+              </label>
+              <label>
+                <span className="block mb-1">Collection</span>
+                <select value={selected.collection_id ?? ''} onChange={(e) => changeRow(selected.key, { collection_id: e.target.value || null })} className={tallCell}>
+                  <option value="">Same for all</option>
+                  {collections.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
                 </select>
               </label>
               <label>
@@ -684,7 +723,7 @@ export default function ProductBulkForm() {
                 <select
                   value={selected.branch_ids?.[0] ?? ''}
                   onChange={(e) => changeRow(selected.key, { branch_ids: e.target.value ? [e.target.value] : null })}
-                  className={cell}
+                  className={tallCell}
                 >
                   <option value="">Same for all</option>
                   {branches.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
@@ -692,7 +731,7 @@ export default function ProductBulkForm() {
               </label>
               <label>
                 <span className="block mb-1">Status</span>
-                <select value={selected.status ?? ''} onChange={(e) => changeRow(selected.key, { status: e.target.value || null })} className={cell}>
+                <select value={selected.status ?? ''} onChange={(e) => changeRow(selected.key, { status: e.target.value || null })} className={tallCell}>
                   <option value="">Same for all</option>
                   {STATUSES.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}
                 </select>
@@ -702,13 +741,51 @@ export default function ProductBulkForm() {
                 <select
                   value={selected.on_website_app === null ? '' : selected.on_website_app ? 'YES' : 'NO'}
                   onChange={(e) => changeRow(selected.key, { on_website_app: e.target.value === '' ? null : e.target.value === 'YES' })}
-                  className={cell}
+                  className={tallCell}
                 >
                   <option value="">Same for all</option>
                   <option value="YES">Yes</option>
                   <option value="NO">No</option>
                 </select>
               </label>
+              <label>
+                <span className="block mb-1">When sold out (tagged products)</span>
+                <select
+                  value={selected.sold_out_display ?? 'SAME'}
+                  onChange={(e) => changeRow(selected.key, { sold_out_display: e.target.value === 'SAME' ? null : e.target.value })}
+                  className={tallCell}
+                >
+                  <option value="SAME">Same for all</option>
+                  {SOLD_OUT_CHOICES.map((c) => <option key={c.value} value={c.value}>{c.label}</option>)}
+                </select>
+              </label>
+
+              <label className="sm:col-span-2">
+                <span className="block mb-1">Short Description</span>
+                <textarea rows={2} value={selected.short_description} onChange={(e) => changeRow(selected.key, { short_description: e.target.value })} className={`${cell} block py-2 !h-auto !rounded-lg min-h-[42px] field-sizing-content`} />
+              </label>
+              <label>
+                <span className="block mb-1">Search Keywords</span>
+                <input type="text" placeholder="temple, kangan, daily wear" value={selected.keywords} onChange={(e) => changeRow(selected.key, { keywords: e.target.value })} className={tallCell} />
+              </label>
+              <div>
+                <span className="block mb-1">Homepage</span>
+                <label className={`${tallCell} flex items-center gap-3 cursor-pointer`}>
+                  <input type="checkbox" checked={selected.is_featured} disabled={homepageFull && !selected.is_featured} onChange={(e) => changeRow(selected.key, { is_featured: e.target.checked })} className="w-4 h-4" />
+                  Feature this product
+                </label>
+                {homepageFull && !selected.is_featured && <span className="block mt-1 text-warning-400">The homepage already has {MAX_FEATURED}. Remove one there first.</span>}
+              </div>
+              <div className="sm:col-span-2 xl:col-span-4 min-[100rem]:col-span-2">
+                <span className="block mb-1">Recommended Products (You May Also Like)</span>
+                <SearchableMultiSelect
+                  options={recommendable}
+                  selectedIds={selected.recommended_product_ids}
+                  onChange={(recommended_product_ids) => changeRow(selected.key, { recommended_product_ids })}
+                  placeholder="Select products..."
+                  label="Recommended Products"
+                />
+              </div>
             </div>
           </div>
         </section>
@@ -719,7 +796,7 @@ export default function ProductBulkForm() {
         <button type="button" onClick={() => navigate('/products')} className="px-6 py-3 rounded-xl text-ink-400 font-medium hover:text-heading transition">Back to products</button>
         <button type="button" onClick={() => void save()} disabled={saving || uploading > 0} className="px-8 py-3 rounded-xl bg-info-600 hover:bg-info-700 text-on-color font-bold transition flex items-center gap-2 disabled:opacity-50">
           {saving ? <Loader2 className="w-5 h-5 animate-spin" /> : <Save className="w-5 h-5" />}
-          <span>Save all ({filled.length})</span>
+          <span>{uploading > 0 ? 'Photos are uploading...' : `Save all (${filled.length})`}</span>
         </button>
       </div>
     </div>

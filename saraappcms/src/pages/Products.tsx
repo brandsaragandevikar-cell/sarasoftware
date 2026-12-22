@@ -15,9 +15,10 @@ import { useNavigate } from 'react-router-dom';
 import { deleteMany } from '../utils/deleteMany';
 import { DataTable, type Column } from '../components/DataTable/DataTable';
 import { SummaryCards } from '../components/DataTable/SummaryCards';
-import { apiRequest, API_BASE, BACKEND_ORIGIN } from '../utils/api';
+import { apiRequest, API_BASE } from '../utils/api';
 import { purityLabel } from '../utils/liveRates';
 import { bulkEditChanges, savedBulkValues, type BulkEditProduct } from '../utils/bulkEdit';
+import { previewUrl } from './website/websiteApi';
 
 interface Product extends BulkEditProduct {
   id: string;
@@ -38,6 +39,8 @@ interface Product extends BulkEditProduct {
     total: number;
   };
   images: { image_url: string; is_primary: boolean }[];
+  /** Photos for the CMS only, the main one first */
+  system_photos?: string[];
   category?: { name: string };
   collection?: { name: string };
   created_at?: string;
@@ -280,13 +283,13 @@ export default function Products() {
         value: (p) => p.name,
         cell: (row) => {
           const product = row;
-          const primaryImage = product.images?.find((img) => img.is_primary) || product.images?.[0];
+          const photo = product.system_photos?.[0] ?? (product.images?.find((img) => img.is_primary) || product.images?.[0])?.image_url;
 
           return (
             <div className="flex items-center space-x-4">
-              {primaryImage ? (
+              {photo ? (
                 <img
-                  src={primaryImage.image_url?.startsWith('/') ? `${BACKEND_ORIGIN}${primaryImage.image_url}` : primaryImage.image_url}
+                  src={previewUrl(photo)}
                   alt={product.name}
                   className="w-12 h-12 rounded-lg object-cover bg-canvas"
                 />
@@ -366,7 +369,7 @@ export default function Products() {
       },
       { id: 'featured', header: 'Featured', type: 'choice', value: (p) => (p.is_featured ? 'Yes' : 'No'), hidden: true },
       { id: 'barcode', header: 'Barcode', type: 'text', value: (p) => p.jewelleryPieces?.map((x) => x.barcode || x.piece_code), hidden: true },
-      { id: 'photos', header: 'Photos', type: 'number', value: (p) => p.images?.length ?? 0, hidden: true },
+      { id: 'photos', header: 'Website Photos', type: 'number', value: (p) => p.images?.length ?? 0, hidden: true },
       { id: 'created', header: 'Added on', type: 'date', value: (p) => p.created_at, hidden: true },
     ],
     [],

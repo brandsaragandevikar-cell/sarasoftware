@@ -352,6 +352,8 @@ model Product {
   on_website_app    Boolean  @default(false)
   /// Per-product rule for sold-out stock. Null follows the website-wide setting in WebsiteSettings.
   sold_out_display  SoldOutDisplay?
+  /// Photo links for the CMS only, the main one first. Customers see `images`, never these.
+  system_photos     String[] @default([])
 
   @@index([on_website_app, status, is_deleted])
   brand             String?
