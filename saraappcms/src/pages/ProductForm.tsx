@@ -727,18 +727,23 @@ export default function ProductForm() {
             </div>
 
             <div className="mt-6 space-y-4">
-              <label className="flex items-center space-x-3 cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={formData.on_website_app}
-                  onChange={(e) => setFormData({ ...formData, on_website_app: e.target.checked })}
-                  className="w-5 h-5 rounded border-ink-600 bg-canvas text-info-500 focus:ring-info-500"
-                />
-                <span className="text-heading font-medium">Show this product on the website and mobile app</span>
-              </label>
+              {/* Same names and choices as the bulk edit popup on the Products page */}
               <div>
-                <label className="block text-sm font-medium text-ink-400 mb-1">When this tagged product is sold out</label>
+                <label htmlFor="product-website" className="block text-sm font-medium text-ink-400 mb-1">Website and mobile app</label>
                 <select
+                  id="product-website"
+                  value={formData.on_website_app ? 'SHOW' : 'HIDE'}
+                  onChange={(e) => setFormData({ ...formData, on_website_app: e.target.value === 'SHOW' })}
+                  className="w-full max-w-md bg-canvas border border-fg/10 rounded-lg px-3 py-2 text-heading"
+                >
+                  <option value="SHOW">Show on website and app</option>
+                  <option value="HIDE">{isEditing ? 'Remove from website and app' : 'Do not show on website and app'}</option>
+                </select>
+              </div>
+              <div>
+                <label htmlFor="product-sold-out" className="block text-sm font-medium text-ink-400 mb-1">When sold out (tagged products)</label>
+                <select
+                  id="product-sold-out"
                   value={formData.sold_out_display}
                   onChange={(e) => setFormData({ ...formData, sold_out_display: e.target.value })}
                   className="w-full max-w-md bg-canvas border border-fg/10 rounded-lg px-3 py-2 text-heading"
@@ -747,6 +752,7 @@ export default function ProductForm() {
                   <option value="SHOW_UNAVAILABLE">Show as unavailable</option>
                   <option value="HIDE">Hide from website and app</option>
                 </select>
+                <p className="mt-1 text-xs text-ink-500">Used only while the product is shown on the website and app.</p>
               </div>
             </div>
           </div>

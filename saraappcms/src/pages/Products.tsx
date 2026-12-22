@@ -17,8 +17,9 @@ import { DataTable, type Column } from '../components/DataTable/DataTable';
 import { SummaryCards } from '../components/DataTable/SummaryCards';
 import { apiRequest, API_BASE, BACKEND_ORIGIN } from '../utils/api';
 import { purityLabel } from '../utils/liveRates';
+import { bulkEditChanges, savedBulkValues, type BulkEditProduct } from '../utils/bulkEdit';
 
-interface Product {
+interface Product extends BulkEditProduct {
   id: string;
   sku: string;
   name: string;
@@ -210,12 +211,17 @@ export default function Products() {
     void fetchProducts();
   };
 
+  const bulkEditProducts = products.filter((p) => bulkEditIds.includes(p.id));
+  const bulkShownCount = bulkEditProducts.filter((p) => p.on_website_app).length;
+
+  /** Opens with what is saved now, so earlier changes can be seen. */
   const openBulkEdit = (ids: string[]) => {
+    const saved = savedBulkValues(products.filter((p) => ids.includes(p.id)));
     setBulkEditIds(ids);
-    setBulkEditCategory('');
-    setBulkEditCollection('');
-    setBulkWebsite('');
-    setBulkSoldOut('');
+    setBulkEditCategory(saved.category);
+    setBulkEditCollection(saved.collection);
+    setBulkWebsite(saved.website);
+    setBulkSoldOut(saved.soldOut);
     setIsBulkEditModalOpen(true);
   };
 
@@ -224,35 +230,17 @@ export default function Products() {
     setLoading(true);
     setIsBulkEditModalOpen(false);
 
-    const payload: any = { productIds: bulkEditIds };
-    if (bulkEditCategory === 'CLEAR') payload.category_id = null;
-    else if (bulkEditCategory !== '') payload.category_id = bulkEditCategory;
-    
-    if (bulkEditCollection === 'CLEAR') payload.collection_id = null;
-    else if (bulkEditCollection !== '') payload.collection_id = bulkEditCollection;
+    const changes = bulkEditChanges(
+      { category: bulkEditCategory, collection: bulkEditCollection, website: bulkWebsite, soldOut: bulkSoldOut },
+      savedBulkValues(bulkEditProducts),
+    );
+    const send = (path: string, change: object) =>
+      apiRequest(`/admin/products/${path}`, token, { method: 'PATCH', body: JSON.stringify({ productIds: bulkEditIds, ...change }) });
 
     try {
-      const res = await fetch(`${API_BASE}/admin/products/bulk-update`, {
-        method: 'PATCH',
-        headers: { 'Authorization': `Bearer ${token}`, 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload)
-      });
-      if (!res.ok) throw new Error('Bulk update failed');
+      if (Object.keys(changes.product).length > 0) await send('bulk-update', changes.product);
+      if (Object.keys(changes.listing).length > 0) await send('website-listing', changes.listing);
 
-      const listing: Record<string, unknown> = {};
-      if (bulkWebsite === 'SHOW') listing.on_website_app = true;
-      if (bulkWebsite === 'HIDE') listing.on_website_app = false;
-      if (bulkSoldOut === 'CLEAR') listing.sold_out_display = null;
-      else if (bulkSoldOut !== '') listing.sold_out_display = bulkSoldOut;
-      if (Object.keys(listing).length > 0) {
-        const listRes = await fetch(`${API_BASE}/admin/products/website-listing`, {
-          method: 'PATCH',
-          headers: { 'Authorization': `Bearer ${token}`, 'Content-Type': 'application/json' },
-          body: JSON.stringify({ productIds: bulkEditIds, ...listing })
-        });
-        if (!listRes.ok) throw new Error('Website listing update failed');
-      }
-      
       setBulkEditIds([]);
       setBulkEditCategory('');
       setBulkEditCollection('');
@@ -658,6 +646,9 @@ export default function Products() {
                   <option value="SHOW">Show on website and app</option>
                   <option value="HIDE">Remove from website and app</option>
                 </select>
+                {bulkShownCount > 0 && bulkShownCount < bulkEditProducts.length && (
+                  <p className="mt-1 text-xs text-ink-500">Now: {bulkShownCount} shown, {bulkEditProducts.length - bulkShownCount} removed.</p>
+                )}
               </div>
               <div>
                 <label className="block text-sm font-medium text-ink-400 mb-1">When sold out (tagged products)</label>
