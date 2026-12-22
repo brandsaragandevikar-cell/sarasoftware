@@ -8,7 +8,6 @@ import {
   Trash2,
   Save,
   Loader2,
-  UploadCloud,
   Barcode,
   CheckCircle2,
 } from 'lucide-react';
@@ -78,12 +77,11 @@ interface ProductPricePreview {
 }
 
 export default function ProductForm() {
-  const { id } = useParams();
-  const isEditing = !!id;
+  const { id } = useParams() as { id: string };
   const { token } = useAuthStore();
   const navigate = useNavigate();
 
-  const [loading, setLoading] = useState(isEditing);
+  const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState(0);
   const [pricePreview, setPricePreview] = useState<ProductPricePreview | null>(null);
@@ -162,60 +160,58 @@ export default function ProductForm() {
     };
     fetchTaxonomy();
 
-    if (isEditing) {
-      // Fetch product
-      fetch(`${API_BASE}/admin/products/${id}`, {
-        headers: { 'Authorization': `Bearer ${token}` }
+    // Fetch product
+    fetch(`${API_BASE}/admin/products/${id}`, {
+      headers: { 'Authorization': `Bearer ${token}` }
+    })
+      .then(r => r.json())
+      .then(data => {
+        const product = data.data || data;
+        setFormData({
+          sku: product.sku || '',
+          name: product.name || '',
+          description: product.description || '',
+          short_description: product.short_description || '',
+          category_id: product.category_id || '',
+          collection_id: product.collection_id || '',
+          status: product.status || 'ACTIVE',
+          is_featured: product.is_featured || false,
+          on_website_app: product.on_website_app ?? false,
+          sold_out_display: product.sold_out_display || '',
+          gross_weight: product.gross_weight ?? '',
+          net_weight: product.net_weight ?? '',
+          product_type: product.product_type || 'JEWELLERY',
+          brand: product.brand || '',
+          keywords: (product.keywords || []).join(', '),
+          attributes: product.attributes || {},
+          branch_ids: product.branches ? product.branches.map((b: any) => b.branch_id) : [],
+          components: (product.components || []).map((comp: any) => ({
+            ...comp,
+            component_type: comp.component_type === 'MAKING_CHARGE' ? 'MAKING' : comp.component_type,
+          })),
+          system_images: (product.system_photos || []).map((image_url: string, i: number) => ({ image_url, is_primary: i === 0 })),
+          images: product.images || []
+        });
+        setSavedTags(product.metadata || {});
+        // Seed multi-select state from existing single-FK values
+        if (product.category_id) setSelectedCategoryIds([product.category_id]);
+        if (product.collection_id) setSelectedCollectionIds([product.collection_id]);
+        if (Array.isArray(product.recommendations)) {
+          setSelectedRecommendationIds(
+            product.recommendations
+              .map((r: { recommended_product_id?: string; recommended_product?: { id: string } }) =>
+                r.recommended_product_id || r.recommended_product?.id || '',
+              )
+              .filter(Boolean),
+          );
+        }
+        if (Array.isArray(product.jewelleryPieces)) {
+          setLinkedPieces(product.jewelleryPieces);
+        }
       })
-        .then(r => r.json())
-        .then(data => {
-          const product = data.data || data;
-          setFormData({
-            sku: product.sku || '',
-            name: product.name || '',
-            description: product.description || '',
-            short_description: product.short_description || '',
-            category_id: product.category_id || '',
-            collection_id: product.collection_id || '',
-            status: product.status || 'ACTIVE',
-            is_featured: product.is_featured || false,
-            on_website_app: product.on_website_app ?? false,
-            sold_out_display: product.sold_out_display || '',
-            gross_weight: product.gross_weight ?? '',
-            net_weight: product.net_weight ?? '',
-            product_type: product.product_type || 'JEWELLERY',
-            brand: product.brand || '',
-            keywords: (product.keywords || []).join(', '),
-            attributes: product.attributes || {},
-            branch_ids: product.branches ? product.branches.map((b: any) => b.branch_id) : [],
-            components: (product.components || []).map((comp: any) => ({
-              ...comp,
-              component_type: comp.component_type === 'MAKING_CHARGE' ? 'MAKING' : comp.component_type,
-            })),
-            system_images: (product.system_photos || []).map((image_url: string, i: number) => ({ image_url, is_primary: i === 0 })),
-            images: product.images || []
-          });
-          setSavedTags(product.metadata || {});
-          // Seed multi-select state from existing single-FK values
-          if (product.category_id) setSelectedCategoryIds([product.category_id]);
-          if (product.collection_id) setSelectedCollectionIds([product.collection_id]);
-          if (Array.isArray(product.recommendations)) {
-            setSelectedRecommendationIds(
-              product.recommendations
-                .map((r: { recommended_product_id?: string; recommended_product?: { id: string } }) =>
-                  r.recommended_product_id || r.recommended_product?.id || '',
-                )
-                .filter(Boolean),
-            );
-          }
-          if (Array.isArray(product.jewelleryPieces)) {
-            setLinkedPieces(product.jewelleryPieces);
-          }
-        })
-        .catch(err => alert(err.message))
-        .finally(() => setLoading(false));
-    }
-  }, [id, isEditing, token]);
+      .catch(err => alert(err.message))
+      .finally(() => setLoading(false));
+  }, [id, token]);
 
   useEffect(() => {
     if (!token || !formData.components || formData.components.length === 0) {
@@ -348,14 +344,8 @@ export default function ProductForm() {
         });
       }
 
-      const url = isEditing
-        ? `${API_BASE}/admin/products/${id}`
-        : `${API_BASE}/admin/products`;
-
-      const method = isEditing ? 'PUT' : 'POST';
-
-      const res = await fetch(url, {
-        method,
+      const res = await fetch(`${API_BASE}/admin/products/${id}`, {
+        method: 'PUT',
         headers: {
           'Content-Type': 'application/json',
           'Authorization': `Bearer ${token}`
@@ -417,29 +407,9 @@ export default function ProductForm() {
           <ArrowLeft className="w-5 h-5" />
         </button>
         <div className="flex-1">
-          <h2 className="text-[20px] font-semibold text-heading mb-1">{isEditing ? 'Edit Product' : 'New Product'}</h2>
+          <h2 className="text-[20px] font-semibold text-heading mb-1">Edit Product</h2>
           <p className="text-ink-400">Add detailed product specs and component pricing.</p>
         </div>
-        {!isEditing && (
-          <button
-            type="button"
-            onClick={() => navigate('/products/bulk')}
-            className="flex items-center space-x-2 px-4 py-2 bg-surface text-heading border border-fg/10 rounded-lg hover:bg-fg/5 transition"
-          >
-            <Plus className="w-4 h-4" />
-            <span>Add Multiple Products</span>
-          </button>
-        )}
-        {!isEditing && (
-          <button
-            type="button"
-            onClick={() => navigate('/products/import')}
-            className="flex items-center space-x-2 px-4 py-2 bg-surface text-heading border border-fg/10 rounded-lg hover:bg-fg/5 transition"
-          >
-            <UploadCloud className="w-4 h-4" />
-            <span>Excel Upload</span>
-          </button>
-        )}
       </div>
 
       <form onSubmit={handleSave} className="space-y-6">
@@ -636,7 +606,7 @@ export default function ProductForm() {
                 className={inputClass}
               >
                 <option value="SHOW">Show on website and app</option>
-                <option value="HIDE">{isEditing ? 'Remove from website and app' : 'Do not show'}</option>
+                <option value="HIDE">Remove from website and app</option>
               </select>
               {formData.on_website_app && formData.images.length === 0 && (
                 <p className="mt-1 text-xs text-warning-400">No website photo yet. The product is shown there only after you add one.</p>
@@ -880,7 +850,7 @@ export default function ProductForm() {
           )}
         </div>
 
-        {id && <PriceHistoryPanel productId={id} />}
+        <PriceHistoryPanel productId={id} />
 
         <div className="flex flex-wrap justify-end gap-4">
           <button type="button" onClick={() => navigate('/products')} className="px-6 py-3 rounded-xl text-ink-400 font-medium hover:text-heading transition">Cancel</button>
@@ -888,7 +858,7 @@ export default function ProductForm() {
             {saving ? <Loader2 className="w-5 h-5 animate-spin" /> : <Save className="w-5 h-5" />}
             <span>Save Product</span>
           </button>
-          {isEditing && (linkedPieces.some((p) => !p.is_catalog_ready) || formData.status !== 'ACTIVE') && (
+          {(linkedPieces.some((p) => !p.is_catalog_ready) || formData.status !== 'ACTIVE') && (
             <button
               type="button"
               disabled={saving || uploading > 0}

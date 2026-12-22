@@ -385,10 +385,6 @@ function App() {
               element={perms.canViewCatalog ? <Products /> : <Navigate to="/" replace />}
             />
             <Route
-              path="/products/new"
-              element={perms.canViewCatalog ? <ProductForm /> : <Navigate to="/" replace />}
-            />
-            <Route
               path="/products/bulk"
               element={perms.canViewCatalog ? <ProductBulkForm /> : <Navigate to="/" replace />}
             />
