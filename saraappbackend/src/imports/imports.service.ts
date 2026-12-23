@@ -9,13 +9,14 @@ import * as path from 'path';
 import { ImageStorageService } from '../storage/image-storage.service';
 import { optimizeProductImage } from '../storage/product-image.util';
 import { GOLD_PURITIES, PRODUCT_TYPES, attributeSchema, productFacts } from '../search/product-facts.util';
-import { CLEAR, DELETE, currentCells, fitsInCell, planEdit, type CurrentProduct, type EditRow, type ProductPatch } from './edit-plan.util';
+import { planEdit, readEditSheets, type CurrentProduct, type EditRow, type ProductPatch } from './edit-plan.util';
+import { patchData, storePhotoLinks, wholeProductData, type OldProduct } from './edit-write.util';
+import { imageFromAddress } from '../storage/remote-image.util';
+import { buildWorkbook, priceCells, type AllowedValues, type SheetProduct } from './product-sheet.util';
 import {
-  ATTRIBUTE_PREFIX,
   COLUMNS,
   DIAMOND_QUALITIES,
   MAX_ROWS,
-  SHEET_COLUMNS,
   lookalikeKey,
   matchImagesToSkus,
   planImport,
@@ -41,7 +42,6 @@ const TRANSACTION = { maxWait: 15_000, timeout: 10 * 60_000 };
 /** One upload or undo at a time */
 const IMPORT_LOCK = 727010;
 const FINISHED = [ImportStatus.COMPLETED, ImportStatus.COMPLETED_WITH_ERRORS];
-const EXCEL_TEXT_LIMIT_NOTE = 'Too long for Excel: edit it in the CMS. Leave this cell empty to keep the text.';
 
 /** Everything the download and the comparison need to know about a product */
 const PRODUCT_INCLUDE = {
@@ -49,7 +49,8 @@ const PRODUCT_INCLUDE = {
   collection: { select: { name: true } },
   components: { orderBy: { created_at: 'asc' } },
   branches: { include: { branch: { select: { code: true, status: true } } } },
-  images: { select: { id: true } },
+  images: { select: { id: true, image_url: true, is_primary: true, sort_order: true }, orderBy: { sort_order: 'asc' } },
+  recommendations: { orderBy: { sort_order: 'asc' }, select: { recommended_product: { select: { id: true, sku: true } } } },
   jewelleryPieces: true,
   _count: { select: { invoiceItems: true, jewelleryPieces: true } },
 } satisfies Prisma.ProductInclude;
@@ -301,7 +302,7 @@ export class ImportsService {
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(${IMPORT_LOCK}::bigint)`;
       if (ids.length > 0) await tx.$queryRaw`SELECT "id" FROM "Product" WHERE "id" IN (${Prisma.join(ids)}) FOR UPDATE`;
       const before = new Map(
-        (await tx.product.findMany({ where: { id: { in: ids } }, include: { components: true, branches: true, images: true } })).map((p) => [p.id, p]),
+        (await tx.product.findMany({ where: { id: { in: ids } }, include: { components: true, branches: true, images: true, recommendations: true } })).map((p) => [p.id, p as OldProduct]),
       );
       for (const [id, date] of seen ?? []) {
         if (ids.includes(id) && before.get(id)?.updated_at.getTime() !== date.getTime()) throw new ConflictException(CHECK_AGAIN);
@@ -317,7 +318,7 @@ export class ImportsService {
         } else if (old) {
           await tx.product.update({ where: { id: old.id }, data: wholeProductData(old, w.product!, Boolean(w.restores)) });
         } else {
-          const { fields, slug, metadata, attributes, branchIds, components, imageUrl } = w.product!;
+          const { fields, slug, metadata, attributes, branchIds, components, imageUrl, images, recommendedIds } = w.product!;
           const product = await tx.product.create({
             data: {
               ...fields,
@@ -327,7 +328,12 @@ export class ImportsService {
               ...(attributes ? { attributes } : {}),
               ...(branchIds?.length ? { branches: { create: branchIds.map((branch_id) => ({ branch_id, stock_quantity: 1 })) } } : {}),
               ...(components ? { components: { create: components as never } } : {}),
-              ...(imageUrl ? { images: { create: [{ image_url: imageUrl, is_primary: true }] } } : {}),
+              ...(images?.length
+                ? { images: { create: images.map((image_url, i) => ({ image_url, is_primary: i === 0, sort_order: i })) } }
+                : imageUrl
+                  ? { images: { create: [{ image_url: imageUrl, is_primary: true }] } }
+                  : {}),
+              ...(recommendedIds?.length ? { recommendations: { create: recommendedIds.map((recommended_product_id, i) => ({ recommended_product_id, sort_order: i })) } } : {}),
             } as unknown as Prisma.ProductCreateInput,
           });
           created.push(product.id);
@@ -341,65 +347,38 @@ export class ImportsService {
 
   // ---------------------------------------------------------------- Edit existing products with the downloaded Excel
 
-  /** Excel with every product and its current details, in the columns the upload reads. */
-  async exportAll(): Promise<Buffer> {
+  /** Excel with the chosen products (or all) and every detail of the Edit Product screen, in the columns the upload reads. */
+  async exportAll(ids?: string[]): Promise<Buffer> {
     const ctx = await this.loadContext();
+    const wanted = ids ? new Set(ids) : null;
+    const products = (wanted ? ctx.products.filter((p) => wanted.has(p.id)) : ctx.products) as unknown as SheetProduct[];
     const attributes = [...new Set(ctx.categories.flatMap((c) => attributeSchema(c.attribute_schema).map((a) => a.label)))];
-    const columns = [
-      { key: 'action', header: SHEET_COLUMNS.action },
-      ...COLUMNS.filter((c) => c.key !== 'image_url').map(({ key, header }) => ({ key, header })),
-      ...attributes.map((a) => ({ key: `${ATTRIBUTE_PREFIX}${a}`, header: `Attribute: ${a}` })),
-      ...(['current_price', 'photos', 'last_changed', 'product_id'] as const).map((key) => ({ key, header: SHEET_COLUMNS[key] })),
-    ];
-    const priced = new Map(((await this.pricingEngine?.enrichProductsWithPricing(ctx.products as never)) ?? []).map((p: { id: string; price: number }) => [p.id, p.price]));
-    const tooLong: string[][] = [];
-
-    const rows = ctx.products.map((p) => {
-      const cells = currentCells(p, ctx);
-      const price = priced.get(p.id);
-      const extra: Record<string, string | number> = {
-        current_price: price ? price : 'On request',
-        photos: p.images.length,
-        last_changed: p.updated_at.toISOString(),
-        product_id: p.id,
-      };
-      return columns.map(({ key, header }) => {
-        if (key in extra) return extra[key];
-        const value = cells.get(key) ?? '';
-        if (!fitsInCell(value)) {
-          tooLong.push([p.sku, header, EXCEL_TEXT_LIMIT_NOTE]);
-          return '';
-        }
-        // Weights and amounts as numbers, so they can be sorted and calculated; codes stay text
-        return /weight|making|charge/.test(key) && value !== '' ? Number(value) : value;
-      });
-    });
-
-    const sheet = xlsx.utils.aoa_to_sheet([columns.map((c) => c.header), ...rows]);
-    sheet['!cols'] = columns.map(({ key, header }) => ({ wch: key === 'description' ? 40 : key === 'name' ? 28 : Math.max(12, header.length + 2) }));
-    sheet['!autofilter'] = { ref: xlsx.utils.encode_range({ s: { r: 0, c: 0 }, e: { r: rows.length, c: columns.length - 1 } }) };
-    const book = xlsx.utils.book_new();
-    xlsx.utils.book_append_sheet(book, sheet, 'Products');
-    xlsx.utils.book_append_sheet(
-      book,
-      this.helpSheet(attributes, [
-        ['Empty cell', '', 'Nothing changes. The product keeps its value.'],
-        [`${CLEAR} in a cell`, '', 'Makes this value empty.'],
-        [`${DELETE} in the column Action`, '', 'Deletes the product, after you confirm it on the check page. Taking a row out of this file does not delete anything.'],
-        ['New product', '', 'Add a row at the end and leave Product ID empty.'],
-        ['Do not change', '', 'Product ID and Last Changed. They connect the row with its product.'],
-        ['Only for information', '', 'Current Price, Number of Photos and Slug.'],
-        ...tooLong,
-      ]),
-      'How to fill',
-    );
-    xlsx.utils.book_append_sheet(book, await this.allowedSheet(), 'Allowed values');
+    const priced = ((await this.pricingEngine?.enrichProductsWithPricing(products as never)) ?? []) as Array<{ id: string } & Parameters<typeof priceCells>[0] & object>;
+    const prices = new Map(priced.map((p) => [p.id, priceCells(p)]));
+    const book = buildWorkbook(products, ctx, prices, attributes, await this.allowedValues(), []);
     return xlsx.write(book, { type: 'buffer', bookType: 'xlsx', compression: true }) as Buffer;
+  }
+
+  /** Categories, collections and stores the CMS accepts today */
+  private async allowedValues(): Promise<AllowedValues> {
+    const [categories, collections, branches] = await Promise.all([
+      this.prisma.category.findMany({ where: { status: 'ACTIVE' }, orderBy: { name: 'asc' } }),
+      this.prisma.collection.findMany({ where: { status: 'ACTIVE' }, orderBy: { name: 'asc' } }),
+      this.prisma.branch.findMany({ where: { status: 'ACTIVE' }, orderBy: { code: 'asc' } }),
+    ]);
+    const parentName = new Map(categories.map((c) => [c.id, c.name]));
+    return {
+      categories: categories.filter((c) => !c.parent_id).map((c) => c.name),
+      subcategories: categories.filter((c) => c.parent_id).map((c) => `${c.name} (${parentName.get(c.parent_id!) ?? ''})`),
+      collections: collections.map((c) => c.name),
+      stores: branches.map((b) => b.code),
+      filters: categories.flatMap((c) => attributeSchema(c.attribute_schema).map((a) => `${c.name}: ${a.label}`)),
+    };
   }
 
   /** Compares the edited Excel with the CMS. Changes nothing. `check` must be sent back with the choices. */
   async previewEdit(file: Express.Multer.File, role: string) {
-    const { rows, unknownColumns, unmatchedImages, total, check } = await this.planEditFile(file, role);
+    const { rows, unknownColumns, unmatchedImages, total, check, notes } = await this.planEditFile(file, role);
     const count = (action: EditRow['action']) => rows.filter((r) => r.action === action).length;
     return {
       check,
@@ -407,6 +386,7 @@ export class ImportsService {
       summary: { rows: rows.length, create: count('create'), update: count('update'), unchanged: count('unchanged'), delete: count('delete'), invalid: count('error') },
       unknown_columns: unknownColumns,
       unmatched_images: unmatchedImages.slice(0, 200),
+      notes,
       // Products without a change are only counted
       rows: rows
         .filter((r) => r.action !== 'unchanged')
@@ -433,6 +413,13 @@ export class ImportsService {
       data: { file_name: file.originalname, file_type: plan.type, uploaded_by: actor.userId, status: 'PROCESSING', total_records: plan.rows.length },
     });
     try {
+      // New web photo links are copied into our storage first; one that fails stops the upload before anything is saved
+      await storePhotoLinks(chosen, async (link) => {
+        const image = await imageFromAddress(link);
+        return this.imageStorage.save('products', image.name, image.data, image.extension);
+      }).catch((error: Error) => {
+        throw new BadRequestException(`Nothing was saved. ${error.message}`);
+      });
       const { created, previous, writtenUntil } = await this.write(
         chosen.map((r) => ({ sku: r.sku, existingId: r.existingId, restores: r.restores, product: r.product, patch: r.patch, remove: r.action === 'delete' })),
         plan.seen,
@@ -478,26 +465,28 @@ export class ImportsService {
         where: { id: record.id },
         data: { status: 'FAILED', completed_at: new Date(), error_count: chosen.length, summary: { failure: message.slice(0, 1000) } },
       });
-      if (error instanceof ConflictException) throw error;
+      if (error instanceof ConflictException || error instanceof BadRequestException) throw error;
       throw new BadRequestException('The upload failed and no product was changed. Please try again.');
     }
   }
 
   private async planEditFile(file: Express.Multer.File, role: string) {
-    const parsed = this.parse(file);
-    if (!parsed.rows) throw new BadRequestException('Upload the Excel from "Download all products". Photos can be added to it in one ZIP.');
-    const { mapped, unknown, missing } = readHeaders(parsed.headers);
-    if (missing.includes('SKU')) throw new BadRequestException('The column SKU is missing. Use the Excel from "Download all products".');
-    if (parsed.rows.length === 0) throw new BadRequestException('The sheet has no product rows.');
-    if (parsed.rows.length > MAX_ROWS) throw new BadRequestException(`The sheet has ${parsed.rows.length} rows; upload at most ${MAX_ROWS} at a time.`);
+    const parsed = this.parseBook(file);
+    if (!parsed.book) throw new BadRequestException('Upload the Excel from Download on the Products page. Photos can be added to it in one ZIP.');
+    const sheets = readEditSheets(parsed.book);
+    if (sheets.oldLayout) {
+      throw new BadRequestException('This Excel has the old columns. Download it again with Download on the Products page (or "Download all products"), make the changes there and upload that file.');
+    }
+    if (!sheets.hasSku) throw new BadRequestException('The column Tag No / SKU is missing. Use the Excel from Download on the Products page.');
+    if (sheets.products.length === 0) throw new BadRequestException('The sheet has no product rows.');
+    if (sheets.products.length > MAX_ROWS) throw new BadRequestException(`The sheet has ${sheets.products.length} rows; upload at most ${MAX_ROWS} at a time.`);
 
-    const skuHeader = [...mapped].find(([, key]) => key === 'sku')![0];
     const { bySku, unmatched } = matchImagesToSkus(
       parsed.images.map((i) => i.name),
-      parsed.rows.map((r) => String(r.values[skuHeader] ?? '').trim()).filter(Boolean),
+      sheets.products.map((l) => l.values.get('sku') ?? '').filter(Boolean),
     );
     const ctx = await this.loadContext();
-    const planned = planEdit(parsed.rows, mapped, ctx, ctx.products, {
+    const { rows: planned, notes } = planEdit(sheets, ctx, ctx.products, {
       canDelete: role === Role.ADMIN || role === Role.SUPER_ADMIN,
       photos: new Map([...bySku].map(([sku, names]) => [sku, names.length])),
     });
@@ -507,7 +496,38 @@ export class ImportsService {
     const check = createHash('sha256')
       .update(JSON.stringify(rows.map((r) => [r.row, r.action, r.existingId, r.changes, r.errors, r.existingId ? seen.get(r.existingId) : null, r.product, r.patch])))
       .digest('hex');
-    return { file: parsed, type: parsed.type, rows, seen, check, unknownColumns: unknown, images: bySku, unmatchedImages: unmatched, total: ctx.products.length };
+    return {
+      file: { images: parsed.images },
+      type: parsed.type,
+      rows,
+      seen,
+      check,
+      notes,
+      unknownColumns: sheets.unknown,
+      images: bySku,
+      unmatchedImages: unmatched,
+      total: ctx.products.length,
+    };
+  }
+
+  /** The whole workbook of an uploaded Excel (or of the Excel in a ZIP), and the photos of a ZIP */
+  private parseBook(file: Express.Multer.File): { type: ParsedFile['type']; book: xlsx.WorkBook | null; images: UploadedImage[] } {
+    const extension = path.extname(file.originalname).toLowerCase();
+    if (!['.xlsx', '.xls', '.csv', '.zip'].includes(extension)) {
+      throw new BadRequestException('Invalid file format. Only ZIP, CSV and Excel files are allowed.');
+    }
+    // CSV values stay text, so a Tag No such as 0012 keeps its zeros
+    const read = (data: Buffer, ext: string) => (ext === '.csv' ? xlsx.read(data.toString('utf8'), { type: 'string', raw: true }) : xlsx.read(data, { type: 'buffer' }));
+    try {
+      if (extension !== '.zip') return { type: extension === '.csv' ? 'CSV' : 'EXCEL', book: read(file.buffer, extension), images: [] };
+      const entries = new AdmZip(file.buffer).getEntries().filter((e) => !e.isDirectory && !e.entryName.startsWith('__MACOSX'));
+      const images = entries.filter((e) => /\.(jpe?g|png|webp)$/i.test(e.entryName)).map((e) => ({ name: path.basename(e.entryName), data: e.getData() }));
+      const sheet = entries.find((e) => /\.(csv|xlsx|xls)$/i.test(e.entryName));
+      return { type: 'ZIP', book: sheet ? read(sheet.getData(), path.extname(sheet.entryName).toLowerCase()) : null, images };
+    } catch (error) {
+      this.logger.warn(`Could not read ${file.originalname}: ${error instanceof Error ? error.message : String(error)}`);
+      throw new BadRequestException('The file could not be read. Is it a valid Excel, CSV or ZIP file?');
+    }
   }
 
   // ---------------------------------------------------------------- Undo
@@ -574,13 +594,15 @@ export class ImportsService {
 
       await tx.product.deleteMany({ where: { id: { in: created } } });
       const there = new Set(now.map((p) => p.id));
+      const recommended = previous.flatMap((p) => (Array.isArray(p.recommendations) ? (p.recommendations as Array<{ recommended_product_id: string }>).map((r) => r.recommended_product_id) : []));
+      const alive = new Set((await tx.product.findMany({ where: { id: { in: recommended } }, select: { id: true } })).map((p) => p.id));
       const gone: string[] = [];
       for (const old of previous) {
         if (!there.has(old.id as string)) {
           gone.push(old.sku as string); // deleted for good in the CMS since
           continue;
         }
-        const { id: productId, components, branches, images, created_at: _created, updated_at: _updated, metadata, attributes, ...fields } = old;
+        const { id: productId, components, branches, images, recommendations, created_at: _created, updated_at: _updated, metadata, attributes, ...fields } = old;
         const json = (v: unknown) => (v === null || v === undefined ? Prisma.DbNull : (v as Prisma.InputJsonValue));
         const own = (rows: Array<Record<string, unknown>>): Array<Record<string, unknown>> => rows.map(({ product_id: _p, ...r }) => ({ ...r, ...('metadata' in r ? { metadata: json(r.metadata) } : {}) }));
         await tx.product.update({
@@ -592,6 +614,10 @@ export class ImportsService {
             components: { deleteMany: {}, create: own(components) as never },
             branches: { deleteMany: {}, create: own(branches).map(({ branch_id, ...r }) => ({ ...r, branch: { connect: { id: branch_id } } })) as never },
             images: { deleteMany: {}, create: own(images) as never },
+            // Uploads before 23 December 2026 did not keep these; a recommended product deleted since is left out
+            ...(Array.isArray(recommendations)
+              ? { recommendations: { deleteMany: {}, create: own(recommendations).filter((r) => alive.has(r.recommended_product_id as string)).map(({ id: _id, created_at: _at, ...r }) => r) as never } }
+              : {}),
           } as Prisma.ProductUpdateInput,
         });
       }
@@ -605,7 +631,7 @@ export class ImportsService {
     return result;
   }
 
-  private async writeImages(plan: Pick<ImportPlan, 'file' | 'images'>) {
+  private async writeImages(plan: { file: { images: UploadedImage[] }; images: Map<string, string[]> }) {
     const errors: Array<{ sku: string; error: string }> = [];
     let saved = 0;
     if (plan.images.size === 0) return { errors, saved };
@@ -752,58 +778,6 @@ interface Write {
   patch?: ProductPatch;
   remove?: boolean;
 }
-type OldProduct = Prisma.ProductGetPayload<{ include: { components: true; branches: true; images: true } }>;
 
 const names = (products: Array<{ sku: string }>) =>
   products.slice(0, 5).map((p) => p.sku).join(', ') + (products.length > 5 ? ` and ${products.length - 5} more` : '');
-
-/** Writes only the details that differ. Stock numbers of branches that stay are kept. */
-function patchData(old: OldProduct, patch: ProductPatch): Prisma.ProductUpdateInput {
-  const metadata = { ...(old.metadata as object | null) } as Record<string, unknown>;
-  for (const key of patch.removeMetadata) delete metadata[key];
-  Object.assign(metadata, patch.metadata);
-  const attributes = { ...(old.attributes as object | null) } as Record<string, unknown>;
-  for (const [key, value] of Object.entries(patch.attributes)) {
-    if (value === null) delete attributes[key];
-    else attributes[key] = value;
-  }
-  const wanted = patch.branchIds;
-  return {
-    ...patch.fields,
-    updated_at: new Date(),
-    ...(patch.removeMetadata.length || Object.keys(patch.metadata).length ? { metadata: metadata as Prisma.InputJsonObject } : {}),
-    ...(Object.keys(patch.attributes).length ? { attributes: attributes as Prisma.InputJsonObject } : {}),
-    ...(wanted
-      ? {
-          branches: {
-            deleteMany: { branch_id: { notIn: wanted } },
-            updateMany: { where: { branch_id: { in: wanted } }, data: { availability_status: 'ACTIVE' } },
-            create: wanted.filter((id) => !old.branches.some((b) => b.branch_id === id)).map((branch_id) => ({ stock_quantity: 1, branch: { connect: { id: branch_id } } })),
-          },
-        }
-      : {}),
-    ...(patch.components ? { components: { deleteMany: {}, create: patch.components as never } } : {}),
-    ...(patch.imageUrl ? { images: { create: [{ image_url: patch.imageUrl, is_primary: true }] } } : {}),
-  } as Prisma.ProductUpdateInput;
-}
-
-/** A whole row over an existing product. A product that was deleted starts empty again, only its photos stay. */
-function wholeProductData(old: OldProduct, product: NonNullable<PlannedRow['product']>, restores: boolean): Prisma.ProductUpdateInput {
-  const { fields, metadata, attributes, branchIds, components, imageUrl } = product;
-  const empty = {
-    description: null, short_description: null, keywords: [], category_id: null, collection_id: null, brand: null,
-    product_type: 'JEWELLERY', status: 'ACTIVE', is_featured: false, gross_weight: null, net_weight: null,
-  };
-  const replaced = <T>(rows: T[] | undefined) => (rows?.length || restores ? { deleteMany: {}, create: rows ?? [] } : undefined);
-  return {
-    ...(restores ? empty : {}),
-    ...fields,
-    is_deleted: false,
-    metadata: { ...(restores ? {} : (old.metadata as object | null)), ...metadata } as Prisma.InputJsonObject,
-    attributes: restores && !attributes ? Prisma.DbNull : attributes ? { ...(restores ? {} : (old.attributes as object | null)), ...attributes } : undefined,
-    branches: replaced(branchIds?.map((branch_id) => ({ branch_id, stock_quantity: 1 }))),
-    components: replaced(components),
-    // A photo link only fills a gap: existing photos are never replaced by a sheet
-    images: imageUrl && old.images.length === 0 ? { create: [{ image_url: imageUrl, is_primary: true }] } : undefined,
-  } as unknown as Prisma.ProductUpdateInput;
-}

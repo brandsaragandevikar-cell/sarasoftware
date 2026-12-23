@@ -100,6 +100,8 @@ interface DataTableProps<T extends object> {
   pageSizes?: number[];
   /** Change this number to load the server list again (after a bill or customer changed) */
   refreshKey?: number;
+  /** Makes the Excel of Download itself, from the chosen rows (Products: every detail, ready to upload again) */
+  excelDownload?: (rows: T[]) => Promise<void>;
 }
 
 const MANY = 10;
@@ -143,6 +145,7 @@ export function DataTable<T extends object>({
   server,
   pageSizes = PAGE_SIZES,
   refreshKey = 0,
+  excelDownload,
 }: DataTableProps<T>) {
   const serverOn = Boolean(server);
   const userId = useAuthStore((s) => s.user?.id);
@@ -371,6 +374,7 @@ export function DataTable<T extends object>({
                 source={{
                   name,
                   title,
+                  excel: excelDownload,
                   disabled: incomplete || (serverOn ? foundCount === 0 : data.length === 0),
                   rows: {
                     selected: selected.map((r) => r.original),

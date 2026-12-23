@@ -664,6 +664,7 @@ export class PricingEngineService {
         rounding_mode: breakup.rounding_mode,
         rounding_amount: breakup.rounding_amount,
         price_breakup: breakup.price_breakup,
+        metal_rate: breakup.metal_rate ?? null,
         ...(breakup.rate_missing ? { rate_missing: breakup.rate_missing } : {}),
         making_source: breakup.making_source,
         making_rule_id: breakup.making_rule_id,
