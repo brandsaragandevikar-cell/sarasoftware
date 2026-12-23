@@ -18,6 +18,8 @@ export interface ExportSource<T> {
   counts?: Partial<Record<Scope, number>>;
   /** Server lists: the rows of "All pages (rows found)", fetched when they are needed */
   loadFound?: () => Promise<T[]>;
+  /** Makes the Excel itself, from the chosen rows, instead of the table's columns */
+  excel?: (rows: T[]) => Promise<void>;
 }
 
 const countOf = <T,>(source: ExportSource<T>, scope: Scope) => source.counts?.[scope] ?? source.rows[scope].length;
@@ -54,7 +56,9 @@ function DownloadPanel<T>({ source, close }: { source: ExportSource<T>; close: (
     setBusy(format);
     setProblem(null);
     try {
-      download(format, source.name, source.title, columns, await rowsOf(source, scope));
+      const rows = await rowsOf(source, scope);
+      if (format === 'xlsx' && source.excel) await source.excel(rows);
+      else download(format, source.name, source.title, columns, rows);
       close();
     } catch (err) {
       setProblem(err instanceof Error ? err.message : 'Could not download');
@@ -88,8 +92,9 @@ function DownloadPanel<T>({ source, close }: { source: ExportSource<T>; close: (
           {copied === 'yes' ? <Check className="w-4 h-4 text-success-400" /> : <Copy className="w-4 h-4" />} {copied === 'yes' ? 'Copied' : 'Copy'}
         </button>
       </div>
+      {source.excel && <p className="text-xs text-ink-500">Excel has every detail of these products and can be uploaded again with Excel Upload.</p>}
       {copied === 'failed' && <p role="alert" className="text-xs text-danger-400">The browser did not allow copying.</p>}
-      {busy && <p role="status" className="text-xs text-ink-400">Getting all the rows from the server…</p>}
+      {busy && <p role="status" className="text-xs text-ink-400">{busy === 'xlsx' && source.excel ? 'Making the Excel…' : 'Getting all the rows from the server…'}</p>}
       {problem && <p role="alert" className="text-xs text-danger-400">{problem}</p>}
       <p className="text-xs text-ink-500">For a PDF use Print, then "Save as PDF".</p>
     </div>

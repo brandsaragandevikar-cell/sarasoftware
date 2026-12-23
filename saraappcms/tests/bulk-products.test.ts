@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { blankRow, checkRows, copyRow, isBlank, needsPhoto, restoreRow, rowPayload, type BulkRow, type SharedSettings } from '../src/utils/bulkProducts.ts';
+import { blankRow, checkRows, copyRow, isBlank, labourAtTodaysRate, needsPhoto, restoreRow, rowPayload, type BulkRow, type SharedSettings } from '../src/utils/bulkProducts.ts';
 
 const shared: SharedSettings = {
   category_id: 'cat',
@@ -112,5 +112,34 @@ describe('needsPhoto', () => {
     assert.equal(needsPhoto(row({ system_images: [photo] }), shared), true, 'a photo for the system does not count');
     assert.equal(needsPhoto(row({ on_website_app: false }), shared), false);
     assert.equal(needsPhoto(row(), { ...shared, on_website_app: false }), false);
+  });
+});
+
+describe('labour', () => {
+  it('a Per gram row sends a MAKING line with its rupees per gram', () => {
+    const lines = rowPayload(row({ labour_type: 'PER_GRAM', labour_per_gram: '450' }), shared).components;
+    assert.deepEqual(lines.map((c) => [c.component_type, c.per_gram_charge]), [['METAL', undefined], ['MAKING', 450]]);
+  });
+
+  it('labour 0 sends no labour: a making line of zeros, so the Pricing Rules add nothing', () => {
+    const lines = rowPayload(row({ labour_percent: '0' }), shared).components;
+    assert.deepEqual(lines.map((c) => [c.component_type, c.percentage_charge, c.fixed_charge]), [['METAL', 0, undefined], ['MAKING', 0, 0]]);
+  });
+
+  it('asks for the rupees per gram of a Per gram row', () => {
+    const r = row({ labour_type: 'PER_GRAM' });
+    assert.deepEqual(checkRows([r])[r.key], ['Enter the labour in rupees per gram']);
+  });
+
+  it('restoreRow opens a draft saved before Per gram existed', () => {
+    const { labour_per_gram: _g, ...old } = row({ sku: 'OLD-2' });
+    assert.equal(restoreRow(old).labour_per_gram, '');
+  });
+
+  it("labourAtTodaysRate gives today's labour in rupees, or in rupees per gram", () => {
+    const r = row({ gross: '10', labour_percent: '12' });
+    assert.equal(labourAtTodaysRate(r, 10000, 'FIXED'), '12000');
+    assert.equal(labourAtTodaysRate(r, 10000, 'PER_GRAM'), '1200');
+    assert.equal(labourAtTodaysRate(row({ gross: '10' }), 10000, 'FIXED'), '');
   });
 });

@@ -99,6 +99,10 @@ export interface PlannedProduct {
   branchIds?: string[];
   components?: Array<Record<string, unknown>>;
   imageUrl?: string;
+  /** Website photo links, the main one first (product Excel of Edit existing products) */
+  images?: string[];
+  /** Recommended products (product Excel of Edit existing products) */
+  recommendedIds?: string[];
 }
 export interface PlannedRow {
   /** Row number as shown in Excel */

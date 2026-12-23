@@ -1,151 +1,248 @@
+import * as xlsx from 'xlsx';
 import { describe, expect, it } from 'vitest';
-import { currentCells, planEdit, type CurrentProduct } from './edit-plan.util';
-import { COLUMNS, SHEET_COLUMNS, readHeaders, type ImportContext } from './import-plan.util';
+import { planEdit, readEditSheets, type CurrentProduct, type EditRow } from './edit-plan.util';
+import type { ImportContext } from './import-plan.util';
+import { buildWorkbook } from './product-sheet.util';
 
 const ctx: ImportContext = {
   categories: [
-    { id: 'rings', name: 'Rings', slug: 'rings', parent_id: null, attribute_schema: [{ key: 'ring_size', label: 'Ring size' }] },
-    { id: 'bands', name: 'Bands', slug: 'bands', parent_id: 'rings' },
-    { id: 'chain', name: 'Chain', slug: 'chain', parent_id: null },
+    { id: 'bangles', name: 'Bangles', slug: 'bangles', parent_id: null, attribute_schema: [{ key: 'ring_size', label: 'Ring size' }] },
+    { id: 'kada', name: 'Kada', slug: 'kada', parent_id: 'bangles' },
+    { id: 'rings', name: 'Rings', slug: 'rings', parent_id: null },
   ],
   collections: [{ id: 'bridal', name: 'Bridal', slug: 'bridal' }],
   branches: [{ id: 'b1', code: 'GOLD', name: 'Gold Section' }, { id: 'b2', code: 'WAG', name: 'Waghodia' }],
-  existing: new Map([['R-1', { id: 'p1', category_id: 'bands' }], ['R-2', { id: 'p2', category_id: 'rings' }], ['GONE', { id: 'p9', category_id: null, is_deleted: true }]]),
-  slugs: new Map([['ring-1', 'R-1'], ['ring-2', 'R-2']]),
+  existing: new Map(),
+  slugs: new Map(),
 };
-const base: CurrentProduct = {
-  id: 'p1', sku: 'R-1', name: 'Gold Ring', slug: 'ring-1', description: 'Line 1\nLine 2', short_description: null, status: 'ACTIVE', is_featured: false, brand: 'SARA',
-  keywords: ['floral', 'daily'], category_id: 'bands', collection_id: null, product_type: 'JEWELLERY', gross_weight: 5.2, net_weight: 5, updated_at: new Date('2026-12-20T10:00:00Z'),
-  metadata: { Metal: 'GOLD', Purity: '22K', 'Net Wt': 5, 'Labour Rate': 9 }, attributes: null, category: { slug: 'bands' },
-  components: [
-    { component_type: 'METAL', material: 'GOLD', purity: '22K', weight: 5 },
-    { component_type: 'MAKING', percentage_charge: 12, fixed_charge: 0 },
-  ],
-  branches: [{ branch_id: 'b1', availability_status: 'ACTIVE', branch: { code: 'GOLD' } }], images: [{ id: 'i1' }], jewelleryPieces: [], _count: { invoiceItems: 0, jewelleryPieces: 0 },
-};
-const second: CurrentProduct = { ...base, id: 'p2', sku: 'R-2', name: 'Plain Ring', slug: 'ring-2', category_id: 'rings', components: [], metadata: {}, net_weight: null, gross_weight: null, branches: [], keywords: [] };
 
-/** The row the download writes for a product. */
-const download = (p: CurrentProduct) => {
-  const cells = currentCells(p, ctx);
-  return Object.fromEntries([
-    ...COLUMNS.map((c) => [c.header, cells.get(c.key) ?? '']),
-    ['Attribute: Ring size', ''],
-    [SHEET_COLUMNS.action, ''],
-    [SHEET_COLUMNS.last_changed, p.updated_at.toISOString()],
-    [SHEET_COLUMNS.product_id, p.id],
-  ]) as Record<string, unknown>;
+const metal = { component_type: 'METAL', material: 'GOLD', purity: '22K', weight: 4.8, weight_unit: 'GM', rate_source: 'GOLD_22K', labour_type: 'PERCENT', percentage_charge: 12 };
+const make = (id: string, sku: string, extra: Partial<CurrentProduct> = {}): CurrentProduct => ({
+  id, sku, name: `Item ${sku}`, slug: sku.toLowerCase(), description: null, short_description: null, status: 'ACTIVE', is_featured: false, brand: null,
+  keywords: [], category_id: null, collection_id: null, product_type: 'JEWELLERY', on_website_app: false, sold_out_display: null, system_photos: [],
+  gross_weight: 4.8, net_weight: 4.8, metadata: {}, attributes: null, updated_at: new Date('2026-12-20T10:00:00Z'), components: [metal],
+  collection: null, category: null, branches: [], images: [], recommendations: [], jewelleryPieces: [], _count: { invoiceItems: 0, jewelleryPieces: 0 },
+  ...extra,
+});
+
+const products: CurrentProduct[] = [
+  make('p1', 'A-1', {
+    name: 'Bangles', category_id: 'kada', category: { slug: 'kada', attribute_schema: [{ key: 'ring_size', label: 'Ring size' }] }, collection_id: 'bridal', collection: { name: 'Bridal' },
+    is_featured: true, on_website_app: true, keywords: ['temple'], gross_weight: 5.5, attributes: { ring_size: '12' },
+    metadata: { HUID: 'Q717JL', Item: 'BANGLES', 'Tag Gen. Date': '15/11/2025' }, system_photos: ['/uploads/tag.jpg'],
+    components: [metal, { component_type: 'STONE', weight: 0.7, weight_unit: 'GM', fixed_charge: 5000, labour_type: 'FIXED', metadata: { label: 'SPRING', less: true, n: 1 } }],
+    branches: [{ branch_id: 'b1', availability_status: 'ACTIVE', branch: { code: 'GOLD' } }],
+    images: [{ id: 'i1', image_url: '/uploads/w1.jpg', is_primary: true, sort_order: 0 }, { id: 'i2', image_url: '/uploads/w2.jpg', is_primary: false, sort_order: 1 }],
+    recommendations: [{ recommended_product: { id: 'p2', sku: 'B-2' } }],
+  }),
+  // From the ERP: labour on a making line, a nameless other charge and less weight that no sub-item explains
+  make('p2', 'B-2', {
+    gross_weight: 10, net_weight: 9.5,
+    components: [{ ...metal, weight: 9.5, labour_type: null, percentage_charge: 0 }, { component_type: 'MAKING', percentage_charge: 14, fixed_charge: 0 }, { component_type: 'OTHER', fixed_charge: 200 }],
+  }),
+  make('p3', 'C-3', { components: [metal, { ...metal, material: 'SILVER', purity: '92.5', rate_source: 'SILVER_92.5' }] }),
+  make('p4', 'D-4', { jewelleryPieces: [{ id: 'piece' }], _count: { invoiceItems: 0, jewelleryPieces: 1 } }),
+];
+ctx.existing = new Map(products.map((p) => [p.sku, { id: p.id, category_id: p.category_id }]));
+ctx.slugs = new Map(products.map((p) => [p.slug, p.sku]));
+
+const allowed = { categories: [], subcategories: [], collections: [], stores: [] };
+const download = (list = products) => buildWorkbook(list, ctx, new Map(), ['Ring size'], allowed, []);
+
+type Grid = unknown[][];
+const gridOf = (book: xlsx.WorkBook, sheet: string): Grid => xlsx.utils.sheet_to_json<unknown[]>(book.Sheets[sheet], { header: 1, defval: '' });
+const put = (book: xlsx.WorkBook, sheet: string, grid: Grid) => {
+  book.Sheets[sheet] = xlsx.utils.aoa_to_sheet(grid);
+  return book;
 };
-const edit = (rows: Array<Record<string, unknown>>, options: Parameters<typeof planEdit>[4] = { canDelete: true }, products = [base, second], c = ctx) =>
-  planEdit(rows.map((values, i) => ({ row: i + 2, values })), readHeaders([...new Set(rows.flatMap((r) => Object.keys(r)))]).mapped, c, products, options);
-const one = (change: Record<string, unknown>, p = base, options?: Parameters<typeof planEdit>[4]) => edit([{ ...download(p), ...change }], options, [p, p.id === 'p1' ? second : base])[0];
-const shown = (row: ReturnType<typeof one>) => row.changes.map((c) => `${c.label}: ${c.from} -> ${c.to}`);
+/** Changes cells of the line of one Tag No */
+const change = (book: xlsx.WorkBook, sku: string, cells: Record<string, string | number>, sheet = 'Products') => {
+  const grid = gridOf(book, sheet);
+  const headers = grid[0] as string[];
+  const line = grid.find((r, i) => i > 0 && r[headers.indexOf('Tag No / SKU')] === sku)!;
+  for (const [header, value] of Object.entries(cells)) line[headers.indexOf(header)] = value;
+  return put(book, sheet, grid);
+};
+const plan = (book: xlsx.WorkBook, list = products) => planEdit(readEditSheets(book), ctx, list, { canDelete: true });
+const rowOf = (rows: EditRow[], sku: string) => rows.find((r) => r.sku === sku)!;
+const labels = (row: EditRow) => row.changes.map((c) => c.label);
+
+describe('readEditSheets', () => {
+  it('refuses the old layout', () => {
+    const book = xlsx.utils.book_new();
+    xlsx.utils.book_append_sheet(book, xlsx.utils.aoa_to_sheet([['SKU', 'Name', 'Making Charge %'], ['A-1', 'Ring', 12]]), 'Products');
+    expect(readEditSheets(book).oldLayout).toBe(true);
+    expect(readEditSheets(download()).oldLayout).toBe(false);
+  });
+
+  it('reads both sheets by their headers', () => {
+    const file = readEditSheets(download());
+    expect(file.products.map((l) => l.values.get('sku'))).toEqual(['A-1', 'B-2', 'C-3', 'D-4']);
+    expect(file.subItems?.map((l) => [l.values.get('sku'), l.values.get('name')])).toEqual([['A-1', 'SPRING'], ['B-2', 'OTHER'], ['B-2', 'LESS WT']]);
+    expect(file.products[0].row).toBe(2);
+  });
+});
 
 describe('planEdit', () => {
-  it('finds no change in a file that was not edited', () => {
-    expect(edit([download(base), download(second)]).map((r) => [r.action, r.changes])).toEqual([['unchanged', []], ['unchanged', []]]);
+  it('an unchanged download has no changes', () => {
+    const { rows, notes } = plan(download());
+    expect(rows.map((r) => [r.sku, r.action, r.errors])).toEqual([['A-1', 'unchanged', []], ['B-2', 'unchanged', []], ['C-3', 'unchanged', []], ['D-4', 'unchanged', []]]);
+    expect(notes).toEqual([]);
   });
 
-  it('does not count another way of writing the same value as a change', () => {
-    const same = {
-      Purity: '22 kt', 'Net Weight (g)': '5.00', Keywords: ' floral,daily ', Category: 'ring', Status: 'active', Featured: 'no', Description: 'Line 1\r\nLine 2 ', Metal: 'gold', 'Making Charge %': 12,
-    };
-    expect(shown(one(same))).toEqual([]);
+  it('an unchanged download stays unchanged after it was saved as a file and read back', () => {
+    const bytes = xlsx.write(download(), { type: 'buffer', bookType: 'xlsx', compression: true }) as Buffer;
+    const { rows } = plan(xlsx.read(bytes, { type: 'buffer' }));
+    expect(rows.map((r) => [r.sku, r.action])).toEqual([['A-1', 'unchanged'], ['B-2', 'unchanged'], ['C-3', 'unchanged'], ['D-4', 'unchanged']]);
   });
 
-  it('writes only what differs, and shows old and new', () => {
-    const row = one({ Name: 'Gold  Band', Brand: 'CLEAR', 'Available At': 'WAG, GOLD', Featured: 'Yes', Description: '' });
+  it('an unchanged download is also unchanged for labour per gram, diamonds, nameless stones and products without price details', () => {
+    const more = [
+      make('d1', 'D/1', {
+        gross_weight: null, net_weight: 3,
+        components: [
+          { ...metal, purity: '18K', rate_source: 'GOLD_18K', weight: 3, labour_type: null, percentage_charge: 0 },
+          { component_type: 'DIAMOND', purity: 'VS-GH', weight: 0.5, weight_unit: 'CT' },
+          { component_type: 'STONE', fixed_charge: 1500 },
+          { component_type: 'MAKING', per_gram_charge: 850 },
+        ],
+      }),
+      make('g1', 'GBG-1&GBG-2', { gross_weight: null, net_weight: null, components: [], metadata: { Item: 'BANGLE', 'Net Wt': 12.5, 'Gross Wt': 12, 'Cntr Name': 'DBG-1' } }),
+      make('m1', 'M-1', { gross_weight: null, net_weight: 7, components: [] }),
+    ];
+    const bytes = xlsx.write(download(more), { type: 'buffer', bookType: 'xlsx' }) as Buffer;
+    const { rows } = plan(xlsx.read(bytes, { type: 'buffer' }), more);
+    expect(rows.map((r) => [r.sku, r.action, r.errors])).toEqual([['D/1', 'unchanged', []], ['GBG-1&GBG-2', 'unchanged', []], ['M-1', 'unchanged', []]]);
+  });
+
+  it('lists a changed HUID, labour type and website photo old -> new, and saves them', () => {
+    const book = change(download(), 'A-1', { HUID: 'NEW-HUID', 'Labour Rate Type': 'Fixed', Labour: 1500, 'Website Photos': '/uploads/w2.jpg\n/uploads/w1.jpg' });
+    const row = rowOf(plan(book).rows, 'A-1');
     expect(row.action).toBe('update');
-    expect(shown(row)).toEqual(['Name: Gold Ring -> Gold  Band', 'Brand: SARA -> ', 'Featured: No -> Yes', 'Available At: GOLD -> WAG, GOLD']);
-    expect(row.patch).toEqual({
-      fields: { name: 'Gold Band', brand: null, is_featured: true }, metadata: {}, removeMetadata: [], attributes: {}, branchIds: ['b2', 'b1'],
+    expect(labels(row)).toEqual(['HUID', 'Website Photos', 'Labour Rate Type', 'Labour']);
+    expect(row.changes.find((c) => c.label === 'Labour Rate Type')).toMatchObject({ from: '% of Amount', to: 'Fixed' });
+    expect(row.patch?.metadata).toEqual({ HUID: 'NEW-HUID' });
+    expect(row.patch?.images).toEqual(['/uploads/w2.jpg', '/uploads/w1.jpg']);
+    expect(row.patch?.components?.[0]).toMatchObject({ component_type: 'METAL', labour_type: 'FIXED', labour_amount: 1500 });
+    expect(row.patch?.fields).toEqual({ gross_weight: 5.5, net_weight: 4.8 });
+  });
+
+  it('saves status, website listing, sold-out rule, store, brand and category', () => {
+    const book = change(download(), 'A-1', {
+      Status: 'Draft', 'Show on website / app': 'No', 'When sold out': 'Hide from website and app', Store: 'WAG', Brand: 'SARA', Category: 'Rings', Subcategory: '',
     });
+    const row = rowOf(plan(book).rows, 'A-1');
+    expect(row.errors).toEqual([]);
+    expect(row.patch?.fields).toEqual({ status: 'DRAFT', on_website_app: false, sold_out_display: 'HIDE', brand: 'SARA', category_id: 'rings' });
+    expect(row.patch?.branchIds).toEqual(['b2']);
+    expect(row.patch?.components).toBeUndefined();
   });
 
-  it('rebuilds the price details from the new weight and keeps the making charge', () => {
-    const row = one({ 'Net Weight (g)': 4.5, Purity: '18K' });
-    expect(row.patch!.components).toMatchObject([{ component_type: 'METAL', purity: '18K', weight: 4.5 }, { component_type: 'MAKING', percentage_charge: 12 }]);
-    expect(row.patch).toMatchObject({ fields: { net_weight: 4.5 }, metadata: { Purity: '18K' }, removeMetadata: expect.arrayContaining(['Net Wt', 'Purity']) });
-    expect(one({ 'Making Charge %': 0 }).patch!.components![1]).toMatchObject({ percentage_charge: 0 });
-    expect(one({ 'Making Charge %': 'CLEAR' }).patch!.components).toHaveLength(1); // now the pricing rule decides
-    expect(one({ 'Net Weight (g)': 'CLEAR' }).patch!.components).toEqual([]); // no weight, no price
-    expect(one({ 'Net Weight (g)': 0 }).action).toBe('unchanged'); // 0 = not filled in
+  it('empties a value with CLEAR, and refuses CLEAR where a value is needed', () => {
+    const row = rowOf(plan(change(download(), 'A-1', { 'Search Keywords': 'CLEAR', 'Recommended Products': 'CLEAR', Labour: 'CLEAR' })).rows, 'A-1');
+    expect(row.patch?.fields.keywords).toEqual([]);
+    expect(row.patch?.recommendedIds).toEqual([]);
+    expect(row.patch?.components?.[0]).toEqual({ ...metal, percentage_charge: undefined, labour_type: 'PERCENT' });
+    expect(rowOf(plan(change(download(), 'A-1', { Purity: 'CLEAR' })).rows, 'A-1').errors).toEqual(['Purity cannot be empty']);
   });
 
-  it('does not create price details just because a weight was filled in', () => {
-    expect(one({ 'Net Weight (g)': 3 }, second).patch!.components).toBeUndefined();
-    const priced = one({ 'Net Weight (g)': 3, 'Gross Weight (g)': 3, Metal: 'Gold', Purity: '22K', 'Making Rs per gram': 900 }, second);
-    expect(priced.patch!.components).toMatchObject([{ weight: 3 }, { per_gram_charge: 900 }]);
+  it('the Sub-items sheet is the complete list of sub-items', () => {
+    const row = rowOf(plan(change(download(), 'A-1', { 'Amount ₹': 5500 }, 'Sub-items')).rows, 'A-1');
+    expect(row.changes).toEqual([{ key: 'sub_item_1', label: 'Sub-item 1', from: 'Stone · SPRING · less · 0.7 g · ₹5000', to: 'Stone · SPRING · less · 0.7 g · ₹5500' }]);
+    expect(row.patch?.components?.[1]).toMatchObject({ component_type: 'STONE', fixed_charge: 5500, metadata: { label: 'SPRING', less: true, n: 1 } });
+
+    const book = download();
+    const grid = gridOf(book, 'Sub-items');
+    const removed = rowOf(plan(put(book, 'Sub-items', grid.filter((r) => r[0] !== 'A-1'))).rows, 'A-1');
+    expect(labels(removed)).toEqual(['Sub-item 1']);
+    expect(removed.patch?.fields).toEqual({ gross_weight: 5.5, net_weight: 5.5 });
   });
 
-  it('moves to another category and drops the subcategory that no longer fits', () => {
-    expect(one({ Category: 'Chain' }).patch!.fields).toEqual({ category_id: 'chain' });
-    expect(one({ Category: 'CLEAR', Subcategory: 'CLEAR' }).patch!.fields).toEqual({ category_id: null });
-    expect(one({ Subcategory: 'CLEAR' }).patch!.fields).toEqual({ category_id: 'rings' });
+  it('keeps the sub-items when the file has no Sub-items sheet', () => {
+    const book = change(download(), 'A-1', { HUID: 'X1' });
+    delete book.Sheets['Sub-items'];
+    book.SheetNames = book.SheetNames.filter((n) => n !== 'Sub-items');
+    const row = rowOf(plan(book).rows, 'A-1');
+    expect(labels(row)).toEqual(['HUID']);
+    expect(row.patch?.components).toBeUndefined();
   });
 
-  it('keeps Product Type and Is Coin in step', () => {
-    expect(one({ 'Product Type': 'COIN' }).patch!.fields).toEqual({ product_type: 'COIN' });
-    expect(one({ 'Is Coin': 'Yes' }).patch!.fields).toEqual({ product_type: 'COIN' });
-    expect(one({ 'Is Coin': 'No' }, { ...base, product_type: 'COIN' }).patch!.fields).toEqual({ product_type: 'JEWELLERY' });
+  it('notes sub-item lines whose product is not on the Products sheet', () => {
+    const book = download();
+    put(book, 'Products', gridOf(book, 'Products').filter((r) => r[1] !== 'B-2'));
+    expect(plan(book).notes).toEqual(['Sub-items sheet: the lines of B-2 are not used, because B-2 is not on the Products sheet.']);
   });
 
-  it('sets and clears a filter attribute', () => {
-    expect(one({ 'Attribute: Ring size': 14 }, { ...second, category: { slug: 'rings', attribute_schema: ctx.categories[0].attribute_schema } }).patch!.attributes).toEqual({ ring_size: '14' });
-    const sized = { ...second, category: { slug: 'rings', attribute_schema: ctx.categories[0].attribute_schema }, attributes: { ring_size: '12' } };
-    expect(one({ 'Attribute: Ring size': 'CLEAR' }, sized).patch!.attributes).toEqual({ ring_size: null });
+  it('a tagged product can change its labour but not its metal, purity, gross weight or sub-item weights', () => {
+    expect(rowOf(plan(change(download(), 'D-4', { Labour: 10 })).rows, 'D-4').action).toBe('update');
+    expect(rowOf(plan(change(download(), 'D-4', { 'Gross Wt': 6 })).rows, 'D-4').errors).toEqual([
+      'This product has a tagged piece. Change its metal, purity or weights in the Barcode Department',
+    ]);
   });
 
-  it('changes the SKU of the same product, but not to one in use', () => {
-    const row = one({ SKU: 'R-100' });
-    expect(row).toMatchObject({ action: 'update', existingId: 'p1', sku: 'R-1', patch: { fields: { sku: 'R-100' } } });
-    expect(row.warnings.join()).toContain('The SKU changes to R-100');
-    expect(one({ SKU: 'R-2' }).errors.join()).toContain('already used by another product');
-    expect(one({ SKU: 'GONE' }).errors.join()).toContain('a deleted product');
+  it('an unfit product cannot change its item columns', () => {
+    const row = rowOf(plan(change(download(), 'C-3', { Labour: 10 })).rows, 'C-3');
+    expect(row.errors[0]).toMatch(/cannot show \(it has 2 metal lines\)\. Change them on the Edit Product screen/);
+    expect(rowOf(plan(change(download(), 'C-3', { HUID: 'OK' })).rows, 'C-3').action).toBe('update');
   });
 
-  it('only checks the details that are changed', () => {
-    const broken = { ...base, net_weight: 9 }; // saved above the gross weight
-    expect(one({ Name: 'New' }, broken).errors).toEqual([]);
-    expect(one({ 'Net Weight (g)': 8 }, broken).errors.join()).toContain('higher than Gross Weight');
-    expect(one({ Purity: '21K' }).errors.join()).toContain("Purity '21K' is not valid");
-    expect(one({ Name: 'CLEAR' }).errors).toEqual(['Name cannot be empty']);
+  it('a new line becomes a new product with its sub-items, photos and recommended products', () => {
+    const book = download();
+    const grid = gridOf(book, 'Products');
+    const headers = grid[0] as string[];
+    const line = headers.map(() => '' as unknown);
+    const set = (h: string, v: unknown) => (line[headers.indexOf(h)] = v);
+    set('Tag No / SKU', 'NEW-1');
+    set('Item', 'RING');
+    set('Metal', 'Gold');
+    set('Purity', '22K');
+    set('Gross Wt', 3);
+    set('Labour', 10);
+    set('Website Photos', '/uploads/n1.jpg');
+    set('Recommended Products', 'A-1');
+    set('Store', 'GOLD');
+    put(book, 'Products', [...grid, line]);
+    put(book, 'Sub-items', [...gridOf(book, 'Sub-items'), ['NEW-1', 1, 'Stone', 'RUBY', '', 'Yes', 0.2, 'g', 800, '', '']]);
+    const row = rowOf(plan(book).rows, 'NEW-1');
+    expect([row.action, row.errors]).toEqual(['create', []]);
+    expect(row.product?.fields).toMatchObject({ name: 'RING', gross_weight: 3, net_weight: 2.8, status: 'ACTIVE', on_website_app: false });
+    expect(row.product?.metadata).toEqual({ Item: 'RING' });
+    expect(row.product?.components?.map((c) => c.component_type)).toEqual(['METAL', 'STONE']);
+    expect([row.product?.images, row.product?.recommendedIds, row.product?.branchIds]).toEqual([['/uploads/n1.jpg'], ['p1'], ['b1']]);
   });
 
-  it('warns when the product was changed after the download', () => {
-    const newer = { ...base, updated_at: new Date('2026-12-21T00:00:00Z') };
-    const old = { ...download(base), Name: 'X' };
-    expect(edit([old], undefined, [newer])[0]).toMatchObject({ action: 'update', stale: true });
-    expect(edit([old], undefined, [base])[0].stale).toBe(false);
+  it('a new line needs what Add Multiple Products needs', () => {
+    const book = download();
+    const grid = gridOf(book, 'Products');
+    const line = (grid[0] as string[]).map((h) => (h === 'Tag No / SKU' ? 'NEW-2' : ''));
+    expect(rowOf(plan(put(book, 'Products', [...grid, line])).rows, 'NEW-2').errors).toEqual(['Item or Name on website is missing', 'Purity is missing', 'Gross weight is missing']);
   });
 
-  it('protects weights of tagged pieces and products with several metal parts', () => {
-    const tagged = { ...base, jewelleryPieces: [{ material: 'GOLD', purity: '22K', actual_net_weight_gm: 5 }] };
-    expect(one({ 'Net Weight (g)': 4 }, tagged).errors.join()).toContain('tagged piece');
-    expect(one({ 'Making Charge %': 10 }, tagged).errors).toEqual([]);
-    const twoTone = { ...base, components: [...base.components, { component_type: 'METAL', material: 'SILVER', purity: '92.5', weight: 1 }] };
-    expect(one({ 'Making Charge %': 10 }, twoTone).errors.join()).toContain('several metal');
-    expect(one({ Name: 'X' }, twoTone).action).toBe('update');
+  it('recommended Tag Nos must be in the CMS', () => {
+    expect(rowOf(plan(change(download(), 'A-1', { 'Recommended Products': 'B-2, NOPE-1' })).rows, 'A-1').errors).toEqual(['Recommended Products: NOPE-1 is not in the CMS']);
   });
 
-  it('deletes only with DELETE, the right role and a product that is not in use', () => {
-    expect(one({ Action: 'delete' })).toMatchObject({ action: 'delete', existingId: 'p1' });
-    expect(one({ Action: 'remove' }).errors.join()).toContain("Action 'remove' is not known");
-    expect(one({ Action: 'DELETE' }, base, { canDelete: false }).errors.join()).toContain('Only an Admin');
-    expect(one({ Action: 'DELETE' }, { ...base, _count: { invoiceItems: 1, jewelleryPieces: 0 } }).errors.join()).toContain('on a bill');
-    expect(one({ Action: 'DELETE' }, { ...base, _count: { invoiceItems: 0, jewelleryPieces: 1 } }).errors.join()).toContain('tagged piece');
-    // A row taken out of the file is simply not there
-    expect(edit([download(base)]).map((r) => r.sku)).toEqual(['R-1']);
+  it('photo links must start with https:// or /uploads/', () => {
+    expect(rowOf(plan(change(download(), 'A-1', { 'System Photos': 'C:\\photos\\a.jpg' })).rows, 'A-1').errors).toEqual([
+      "System Photos: 'C:\\photos\\a.jpg' must start with https:// or /uploads/",
+    ]);
   });
 
-  it('adds new rows, finds products by SKU without the ID, and reports a row that is there twice', () => {
-    const rows = edit([{ SKU: 'R-1', Name: 'Found by SKU' }, { SKU: 'NEW', Name: 'New Ring', Category: 'Rings' }, { SKU: 'GONE', Name: 'Back' }, { SKU: 'R-1', Name: 'Again' }, { ...download(second), SKU: 'NEW' }]);
-    expect(rows.map((r) => r.action)).toEqual(['update', 'create', 'create', 'error', 'error']);
-    expect(rows[2]).toMatchObject({ existingId: 'p9', restores: true });
-    expect(rows[1].product).toMatchObject({ slug: 'new-ring' });
+  it('the homepage allows 6', () => {
+    const many = [...products, ...['E', 'F', 'G', 'H', 'I'].map((s, i) => make(`f${i}`, `${s}-9`, { is_featured: true }))];
+    const row = rowOf(plan(change(download(many), 'B-2', { 'Feature on homepage': 'Yes' }), many).rows, 'B-2');
+    expect([row.action, row.errors]).toEqual(['error', ['The homepage can feature only 6 products']]);
+    const swap = plan(change(change(download(many), 'B-2', { 'Feature on homepage': 'Yes' }), 'A-1', { 'Feature on homepage': 'No' }), many).rows;
+    expect(rowOf(swap, 'B-2').action).toBe('update');
   });
 
-  it('counts new photos in the ZIP as a change', () => {
-    expect(one({}, base, { canDelete: true, photos: new Map([['R-1', 2]]) })).toMatchObject({ action: 'update', changes: [{ key: 'images', from: '1' }], patch: { fields: {} } });
+  it('deletes with DELETE in Action, as before', () => {
+    expect(rowOf(plan(change(download(), 'B-2', { Action: 'DELETE' })).rows, 'B-2').action).toBe('delete');
+  });
+
+  it('warns when the product changed after the download', () => {
+    const later = products.map((p) => (p.id === 'p1' ? { ...p, updated_at: new Date('2026-12-21T10:00:00Z') } : p));
+    const row = rowOf(plan(change(download(), 'A-1', { HUID: 'X2' }), later).rows, 'A-1');
+    expect([row.stale, row.warnings]).toEqual([true, ['This product was changed in the CMS after you downloaded the Excel. Replacing may bring back old values']]);
   });
 });

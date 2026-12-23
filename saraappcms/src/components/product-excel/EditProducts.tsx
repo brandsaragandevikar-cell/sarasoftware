@@ -19,6 +19,8 @@ interface Preview {
   summary: { rows: number; create: number; update: number; unchanged: number; delete: number; invalid: number };
   unknown_columns: string[];
   unmatched_images: string[];
+  /** About the file as a whole, e.g. sub-item lines without their product */
+  notes?: string[];
   rows: EditRow[];
 }
 interface Result {
@@ -107,7 +109,7 @@ export function EditProducts({ onSaved }: { onSaved: () => void }) {
     <div className="space-y-6">
       <ol className="space-y-4 text-sm text-ink-300">
         <li className="flex flex-wrap items-center gap-3">
-          <span>1. Download the Excel with all products.</span>
+          <span>1. Download the Excel with all products, or choose products with Download on the Products page.</span>
           <button
             type="button"
             className={linkButton}
@@ -119,7 +121,7 @@ export function EditProducts({ onSaved }: { onSaved: () => void }) {
         </li>
         <li>
           2. Change it in Excel. An empty cell keeps the old value, <b>CLEAR</b> makes a value empty, and <b>DELETE</b> in the column Action deletes the product.
-          Taking a row out deletes nothing.
+          Taking a row out deletes nothing. Spring, stones and diamonds are on the second sheet, Sub-items.
         </li>
         <li>3. Upload it here and check the differences. Nothing is saved until you press Submit.</li>
       </ol>
@@ -144,6 +146,7 @@ export function EditProducts({ onSaved }: { onSaved: () => void }) {
           {preview.rows.length === 0 && <p className="text-sm text-ink-300">This file has no differences. There is nothing to save.</p>}
           {preview.unknown_columns.length > 0 && <p className="text-sm text-ink-500">Columns that are not used: {preview.unknown_columns.join(', ')}</p>}
           {preview.unmatched_images.length > 0 && <p className="text-sm text-warning-400">Photos without a product in this file: {preview.unmatched_images.slice(0, 10).join(', ')}</p>}
+          {preview.notes?.map((note) => <p key={note} className="text-sm text-warning-400">{note}</p>)}
           {preview.rows.some((r) => r.errors.length + r.warnings.length > 0) && (
             <button type="button" className={linkButton} onClick={downloadProblems}>
               <Download className="w-4 h-4" /> Download errors and warnings

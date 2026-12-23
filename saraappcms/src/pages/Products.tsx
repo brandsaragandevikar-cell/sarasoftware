@@ -19,6 +19,7 @@ import { apiRequest, API_BASE } from '../utils/api';
 import { purityLabel } from '../utils/liveRates';
 import { bulkEditChanges, savedBulkValues, type BulkEditProduct } from '../utils/bulkEdit';
 import { previewUrl } from './website/websiteApi';
+import { downloadProductsExcel } from '../utils/productExcel';
 
 interface Product extends BulkEditProduct {
   id: string;
@@ -402,7 +403,7 @@ export default function Products() {
             className="flex items-center space-x-2 px-4 py-2 bg-surface text-heading border border-fg/10 rounded-lg hover:bg-fg/5 transition"
           >
             <UploadCloud className="w-4 h-4" />
-            <span>Excel Download / Upload</span>
+            <span>Excel Upload</span>
           </button>
           <button
             onClick={() => navigate('/products/bulk')}
@@ -577,6 +578,7 @@ export default function Products() {
           actions={rowActions}
           onDeleteSelected={handleBulkDelete}
           onBulkEditSelected={openBulkEdit}
+          excelDownload={(rows) => downloadProductsExcel(API_BASE, rows.map((p) => p.id), token ?? '')}
           toolbarActions={
             <div className="flex items-center space-x-4">
               <button

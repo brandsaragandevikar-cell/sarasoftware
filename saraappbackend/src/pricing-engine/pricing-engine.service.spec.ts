@@ -320,6 +320,20 @@ describe('PricingEngineService', () => {
     expect(recalc.updated_count).toBe(2);
   });
 
+  it('enrichProductsWithPricing also gives the rate per gram of the metal, for the product Excel', async () => {
+    const service = new PricingEngineService({
+      metalRate: {
+        findMany: vi.fn().mockResolvedValue([{ id: 'r', material: 'GOLD', purity: '22K', rate: 7000, unit: 'GM', currency: 'INR', effective_from: new Date() }]),
+      },
+      purityMaster: { findMany: vi.fn().mockResolvedValue([]) },
+      billingConfig: { findFirst: vi.fn().mockResolvedValue(null) },
+    } as unknown as PrismaService);
+    const [enriched] = await service.enrichProductsWithPricing([
+      { id: 'p1', sku: 'SKU-1', components: [{ component_type: 'METAL', material: 'GOLD', purity: '22K', weight: 2 }] },
+    ]);
+    expect(enriched.metal_rate).toBe(7000);
+  });
+
   describe('when a Live Rate is 0 (not in use)', () => {
     const zeroService = new PricingEngineService({
       metalRate: {

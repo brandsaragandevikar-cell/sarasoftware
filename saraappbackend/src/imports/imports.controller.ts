@@ -27,6 +27,8 @@ import { AuthenticatedUser } from '../common/interfaces/jwt.interface';
 
 /** A ZIP with photos can be large, but it is held in memory while it is read. */
 const MAX_FILE_BYTES = 200 * 1024 * 1024;
+/** The CMS table holds at most 10,000 products */
+const MAX_EXPORT_IDS = 20_000;
 
 interface RequestWithUser {
   user: AuthenticatedUser;
@@ -100,6 +102,20 @@ export class ImportsController {
     res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
     res.setHeader('Content-Disposition', `attachment; filename="all-products-${date}.xlsx"`);
     res.send(await this.importsService.exportAll());
+  }
+
+  @Post('export')
+  @HttpCode(200)
+  @ApiOperation({ summary: 'Excel with the chosen products and every detail of the Edit Product screen, ready to edit and upload again' })
+  @ApiBody({ schema: { type: 'object', properties: { product_ids: { type: 'array', items: { type: 'string' } } } } })
+  async exportChosen(@Body('product_ids') ids: unknown, @Res() res: Response) {
+    if (!Array.isArray(ids) || ids.length === 0 || ids.length > MAX_EXPORT_IDS || !ids.every((id) => typeof id === 'string' && id.length <= 64)) {
+      throw new BadRequestException('Choose the products to download.');
+    }
+    const date = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
+    res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+    res.setHeader('Content-Disposition', `attachment; filename="products-${date}.xlsx"`);
+    res.send(await this.importsService.exportAll(ids as string[]));
   }
 
   @Post('edit/preview')

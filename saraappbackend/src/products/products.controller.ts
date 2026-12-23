@@ -149,8 +149,10 @@ export class ProductsController {
 
   @Get(':id')
   @ApiOperation({ summary: 'Get a product by ID' })
-  findOne(@Param('id') id: string) {
-    return this.productsService.findOne(id);
+  async findOne(@Param('id') id: string) {
+    const product = await this.productsService.findOne(id);
+    // Metal and purity as the website sees them, also for a product without price details (Edit Product)
+    return { ...product, facts: productFacts(product) };
   }
 
   @Get(':id/price-breakup')
