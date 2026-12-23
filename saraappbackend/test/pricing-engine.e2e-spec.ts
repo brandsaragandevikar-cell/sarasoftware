@@ -207,9 +207,20 @@ describe('Unified Pricing Engine (e2e)', () => {
           id: where.id,
           name: 'Test Staff',
           email: 'staff@sara.com',
-          role: Role.ADMIN,
+          role: ({ 'cs-1': Role.CASHIER, 'se-1': Role.SALES_EXECUTIVE } as Record<string, Role>)[where.id] ?? Role.ADMIN,
           status: Status.ACTIVE,
         })),
+      },
+      customer: {
+        findUnique: vi.fn().mockImplementation(async ({ where }: { where: { id: string } }) => ({
+          id: where.id,
+          phone: '9898012345',
+          full_name: 'Test Customer',
+          status: Status.ACTIVE,
+        })),
+      },
+      websiteSettings: {
+        findUnique: vi.fn().mockResolvedValue(null),
       },
       metalRate: {
         findMany: vi.fn().mockImplementation(async () => ratesStore.filter((r) => r.is_active)),
@@ -305,9 +316,9 @@ describe('Unified Pricing Engine (e2e)', () => {
     await app.close();
   });
 
-  it('serves unified live prices across catalog, product-preview, piece preview, and quotations, and refreshes immediately on rate/config updates', async () => {
+  // Changes of rates, GST and making need approval; src/pricing-engine/pricing-db.spec.ts tests them on a real database.
+  it('serves the same live price in the catalog, piece preview, quotations and product preview', async () => {
     const adminToken = signToken(Role.ADMIN, 'admin-1');
-    const priceManagerToken = signToken(Role.PRICE_MANAGER, 'pm-1');
     const cashierToken = signToken(Role.CASHIER, 'cs-1');
     const salesExecToken = signToken(Role.SALES_EXECUTIVE, 'se-1');
 
@@ -317,8 +328,8 @@ describe('Unified Pricing Engine (e2e)', () => {
       .expect(200);
     expect(listRes.body.success).toBe(true);
     const sortedProducts = listRes.body.data.data;
-    expect(sortedProducts[0].sku).toBe('CN-24K-01'); // 5g * 7850/gm = 39250 + 3% GST = 40428
-    expect(sortedProducts[0].price).toBe(40428);
+    expect(sortedProducts[0].sku).toBe('CN-24K-01'); // 5g * 7850/gm = 39250 + default 12% making 4710 (no coin rule) = 43960 + 3% GST = 45279
+    expect(sortedProducts[0].price).toBe(45279);
     expect(sortedProducts[1].sku).toBe('RG-22K-01');
     expect(sortedProducts[1].price).toBe(81576);
 
@@ -342,27 +353,7 @@ describe('Unified Pricing Engine (e2e)', () => {
       .expect(200);
     expect(previewRes.body.data.grossBillTotal).toBe(83059);
 
-    // 4. Price Manager updates 22K rate from 7200 -> 7500; cache invalidates and catalog/piece/quote update immediately
-    await request(app.getHttpServer())
-      .put('/api/admin/rates/rate-gold-22k')
-      .set('Authorization', `Bearer ${priceManagerToken}`)
-      .send({ rate: 7500, reason: 'Evening bullion update' })
-      .expect(200);
-
-    const updatedBreakup = await request(app.getHttpServer())
-      .get('/api/products/prod-1/price-breakup')
-      .expect(200);
-    // 10g * 7500 = 75000 + 7500 = 82500 + 3% GST (2475) = 84975
-    expect(updatedBreakup.body.data.price).toBe(84975);
-
-    // 5. Admin updates BillingConfig (GST 5%, ROUND_UP, allow_manual_rate_override=false)
-    await request(app.getHttpServer())
-      .put('/api/masters/billing-config')
-      .set('Authorization', `Bearer ${adminToken}`)
-      .send({ default_gst_rate: 5, rounding_mode: 'ROUND_UP', allow_manual_rate_override: false })
-      .expect(200);
-
-    // 6. Sales Exec quotation honors new 5% GST and blocks manual rate override (6000 -> forced to live 7500)
+    // 4. Quotation: a rate typed by a Sales Exec does not count, only from a manager and above (6000 -> live 7200)
     const quoteRes = await request(app.getHttpServer())
       .post('/api/staff/quotations')
       .set('Authorization', `Bearer ${salesExecToken}`)
@@ -377,12 +368,12 @@ describe('Unified Pricing Engine (e2e)', () => {
         making_charge_type: 'PERCENT',
       })
       .expect(201);
-    expect(quoteRes.body.data.product.ratePerGram).toBe(7500);
-    expect(quoteRes.body.data.breakup.gstRate).toBe('5%');
-    // 75000 + 9000 (12%) = 84000 + 5% (4200) = 88200
-    expect(quoteRes.body.data.breakup.finalPayableTotal).toBe(88200);
+    expect(quoteRes.body.data.product.ratePerGram).toBe(7200);
+    expect(quoteRes.body.data.breakup.gstRate).toBe('3%');
+    // 72000 + 8640 (12%) = 80640 + 3% (2419) = 83059
+    expect(quoteRes.body.data.breakup.finalPayableTotal).toBe(83059);
 
-    // 7. ProductForm unsaved component preview also reflects updated 5% GST & live 7500 rate
+    // 5. ProductForm unsaved component preview uses the same live rate
     const productPreviewRes = await request(app.getHttpServer())
       .post('/api/pricing/product-preview')
       .set('Authorization', `Bearer ${adminToken}`)
@@ -394,9 +385,9 @@ describe('Unified Pricing Engine (e2e)', () => {
         ],
       })
       .expect(200);
-    // 75000 + 7500 = 82500 + 5% (4125) = 86625
-    expect(productPreviewRes.body.data.price).toBe(86625);
-    expect(productPreviewRes.body.data.gst_rate).toBe(5);
+    // 72000 + 7200 = 79200 + 3% (2376) = 81576
+    expect(productPreviewRes.body.data.price).toBe(81576);
+    expect(productPreviewRes.body.data.gst_rate).toBe(3);
   });
 
   it('rejects unauthorized roles and invalid DTO payloads with ValidationPipe', async () => {
