@@ -191,7 +191,7 @@ export function InquiriesInbox() {
         )}
       </div>
 
-      <aside className="h-fit rounded-xl border border-fg/5 bg-surface p-5 lg:sticky lg:top-4">
+      <aside className="h-fit rounded-xl border border-fg/5 bg-surface p-5 lg:sticky lg:top-20">
         {!selected ? (
           <p className="text-ink-500">Select an inquiry to see the details.</p>
         ) : (

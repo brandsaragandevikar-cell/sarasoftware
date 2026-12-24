@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ArrowLeft, Loader2, Plus, Save } from 'lucide-react';
-import { ProductPhotos, type PhotoGroup } from '../components/ProductPhotos';
+import { ArrowLeft, Globe, Loader2, Package, Plus, Save } from 'lucide-react';
+import { SystemPhotos, WebsitePhotos, type PhotoGroup } from '../components/ProductPhotos';
+import { FormSection } from '../components/product-row/FormSection';
 import { ItemTable, type Preview } from '../components/product-row/ItemTable';
 import { SubItemsTable } from '../components/product-row/SubItemsTable';
-import { cell, tallCell } from '../components/product-row/styles';
+import { cell, nextPart, partTitle, tallCell } from '../components/product-row/styles';
 import { SearchableMultiSelect } from '../components/SearchableMultiSelect';
 import { useAuthStore } from '../store/authStore';
 import { useSyncedBranches } from '../store/branchStore';
@@ -208,6 +209,13 @@ export default function ProductBulkForm() {
   /** Photos belong to the row they were added for, even if another row is chosen meanwhile. */
   const changePhotos = (key: string, group: PhotoGroup, change: (photos: Photo[]) => Photo[]) =>
     setRows((prev) => prev.map((r) => (r.key === key ? { ...r, [group]: change(r[group]) } : r)));
+  const photoForm = {
+    onBusy: (step: 1 | -1) => {
+      setUploading((n) => n + step);
+      if (step > 0) setMessage(null);
+    },
+    onError: (text: string) => setMessage({ text, ok: false }),
+  };
 
   const save = async () => {
     if (!filled.length) {
@@ -271,7 +279,7 @@ export default function ProductBulkForm() {
         <button type="button" onClick={clearAll} className="px-4 py-2 text-ink-400 hover:text-heading">Clear table</button>
       </div>
 
-      <fieldset disabled={saving} className="space-y-6 min-w-0">
+      <fieldset disabled={saving} className="space-y-4 min-w-0">
         <section className="bg-surface border border-fg/5 rounded-2xl p-5">
           <h3 className="text-sm font-bold text-heading mb-3">Same for all rows</h3>
           <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 min-[100rem]:grid-cols-6 gap-4">
@@ -319,9 +327,9 @@ export default function ProductBulkForm() {
           </div>
         </section>
 
-        <section className="bg-surface border border-fg/5 rounded-2xl p-5">
+        <FormSection icon={Package} title="System details">
           <div className="flex flex-wrap items-center gap-3 mb-3">
-            <h3 className="text-sm font-bold text-heading flex-1">Items ({filled.length})</h3>
+            <h4 className={`${partTitle} flex-1`}>Items ({filled.length})</h4>
             <button type="button" onClick={() => addRows(5)} className="px-3 py-1.5 border border-fg/10 text-heading rounded-lg hover:bg-fg/5 text-sm">Add 5 rows</button>
             <button type="button" onClick={() => addRows(1)} className="flex items-center gap-2 px-3 py-1.5 bg-info-500/10 text-info-400 rounded-lg hover:bg-info-500/20 text-sm font-medium">
               <Plus className="w-4 h-4" /> Add row
@@ -341,145 +349,144 @@ export default function ProductBulkForm() {
             tableRef={tableRef}
             onKeyDown={onTableKeyDown}
           />
-        </section>
 
-        <section className="bg-surface border border-fg/5 rounded-2xl p-5 space-y-5">
-          <div className="flex flex-wrap items-center gap-3">
-            <h3 className="text-sm font-bold text-heading flex-1">
-              Sub-items of row {selectedIndex + 1}{selected.sku && ` • ${selected.sku}`}
-            </h3>
-            <button type="button" onClick={() => changeRow(selected.key, { subItems: [...selected.subItems, blankSubItem()] })} className="flex items-center gap-2 px-3 py-1.5 bg-info-500/10 text-info-400 rounded-lg hover:bg-info-500/20 text-sm font-medium">
-              <Plus className="w-4 h-4" /> Add sub-item
-            </button>
+          <div className={nextPart}>
+            <div className="flex flex-wrap items-center gap-3 mb-4">
+              <h4 className={`${partTitle} flex-1`}>
+                Sub-items of row {selectedIndex + 1}{selected.sku && ` • ${selected.sku}`}
+              </h4>
+              <button type="button" onClick={() => changeRow(selected.key, { subItems: [...selected.subItems, blankSubItem()] })} className="flex items-center gap-2 px-3 py-1.5 bg-info-500/10 text-info-400 rounded-lg hover:bg-info-500/20 text-sm font-medium">
+                <Plus className="w-4 h-4" /> Add sub-item
+              </button>
+            </div>
+            <SubItemsTable subItems={selected.subItems} onChange={(subItems) => changeRow(selected.key, { subItems })} />
           </div>
-          <SubItemsTable subItems={selected.subItems} onChange={(subItems) => changeRow(selected.key, { subItems })} />
 
-          <div className="pt-4 border-t border-fg/5">
-            <h3 className="text-sm font-bold text-heading mb-3">Photos and other details of row {selectedIndex + 1}</h3>
-            <div className="mb-5">
-              <ProductPhotos
-                key={selected.key}
-                photos={selected}
-                onChange={(group, change) => changePhotos(selected.key, group, change)}
-                onBusy={(step) => {
-                  setUploading((n) => n + step);
-                  if (step > 0) setMessage(null);
-                }}
-                onError={(text) => setMessage({ text, ok: false })}
-                websiteNote={!isBlank(selected) && needsPhoto(selected, shared) && 'No photo yet. This product is shown on the website and app only after you add one.'}
+          <div className={nextPart}>
+            <SystemPhotos key={`system-${selected.key}`} photos={selected.system_images} onChange={(change) => changePhotos(selected.key, 'system_images', change)} {...photoForm} />
+          </div>
+        </FormSection>
+
+        {/* Photos and details of the chosen row; the title says which row */}
+        <FormSection icon={Globe} title="Website & app" note={`row ${selectedIndex + 1}${selected.sku ? ` • ${selected.sku}` : ''}`}>
+          <WebsitePhotos
+            key={`website-${selected.key}`}
+            photos={selected.images}
+            onChange={(change) => changePhotos(selected.key, 'images', change)}
+            note={!isBlank(selected) && needsPhoto(selected, shared) && 'No photo yet. This product is shown on the website and app only after you add one.'}
+            {...photoForm}
+          />
+
+          {/* In this order every row is full with 6, 4 and 2 columns */}
+          <div className={`${nextPart} grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 min-[100rem]:grid-cols-6 gap-4 text-xs text-ink-400`}>
+            <label className="sm:col-span-2">
+              <span className="block mb-1">Name on website</span>
+              <input type="text" placeholder={rowName({ ...selected, name: '' })} value={selected.name} onChange={(e) => changeRow(selected.key, { name: e.target.value })} className={tallCell} />
+            </label>
+            <label>
+              <span className="block mb-1">Counter Name</span>
+              <input type="text" value={selected.counter} onChange={(e) => changeRow(selected.key, { counter: e.target.value })} className={tallCell} />
+            </label>
+            <label>
+              <span className="block mb-1">Tag Date</span>
+              <input type="date" value={selected.tag_date} onChange={(e) => changeRow(selected.key, { tag_date: e.target.value })} className={tallCell} />
+            </label>
+            <label>
+              <span className="block mb-1">Product Type</span>
+              <select value={selected.product_type ?? ''} onChange={(e) => changeRow(selected.key, { product_type: e.target.value || null })} className={tallCell}>
+                <option value="">Same for all</option>
+                {PRODUCT_TYPES.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}
+              </select>
+            </label>
+            <label>
+              <span className="block mb-1">Brand</span>
+              <input type="text" maxLength={80} placeholder={shared.brand || 'Same for all'} value={selected.brand} onChange={(e) => changeRow(selected.key, { brand: e.target.value })} className={tallCell} />
+            </label>
+
+            <label>
+              <span className="block mb-1">Category</span>
+              <select value={selected.category_id ?? ''} onChange={(e) => changeRow(selected.key, { category_id: e.target.value || null })} className={tallCell}>
+                <option value="">Same for all</option>
+                {categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+              </select>
+            </label>
+            <label>
+              <span className="block mb-1">Collection</span>
+              <select value={selected.collection_id ?? ''} onChange={(e) => changeRow(selected.key, { collection_id: e.target.value || null })} className={tallCell}>
+                <option value="">Same for all</option>
+                {collections.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+              </select>
+            </label>
+            <label>
+              <span className="block mb-1">Store</span>
+              <select
+                value={selected.branch_ids?.[0] ?? ''}
+                onChange={(e) => changeRow(selected.key, { branch_ids: e.target.value ? [e.target.value] : null })}
+                className={tallCell}
+              >
+                <option value="">Same for all</option>
+                {branches.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
+              </select>
+            </label>
+            <label>
+              <span className="block mb-1">Status</span>
+              <select value={selected.status ?? ''} onChange={(e) => changeRow(selected.key, { status: e.target.value || null })} className={tallCell}>
+                <option value="">Same for all</option>
+                {STATUSES.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}
+              </select>
+            </label>
+            <label>
+              <span className="block mb-1">Show on website / app</span>
+              <select
+                value={selected.on_website_app === null ? '' : selected.on_website_app ? 'YES' : 'NO'}
+                onChange={(e) => changeRow(selected.key, { on_website_app: e.target.value === '' ? null : e.target.value === 'YES' })}
+                className={tallCell}
+              >
+                <option value="">Same for all</option>
+                <option value="YES">Yes</option>
+                <option value="NO">No</option>
+              </select>
+            </label>
+            <label>
+              <span className="block mb-1">When sold out (tagged products)</span>
+              <select
+                value={selected.sold_out_display ?? 'SAME'}
+                onChange={(e) => changeRow(selected.key, { sold_out_display: e.target.value === 'SAME' ? null : e.target.value })}
+                className={tallCell}
+              >
+                <option value="SAME">Same for all</option>
+                {SOLD_OUT_CHOICES.map((c) => <option key={c.value} value={c.value}>{c.label}</option>)}
+              </select>
+            </label>
+
+            <label className="sm:col-span-2">
+              <span className="block mb-1">Short Description</span>
+              <textarea rows={2} value={selected.short_description} onChange={(e) => changeRow(selected.key, { short_description: e.target.value })} className={`${cell} block py-2 !h-auto !rounded-lg min-h-[42px] field-sizing-content`} />
+            </label>
+            <label>
+              <span className="block mb-1">Search Keywords</span>
+              <input type="text" placeholder="temple, kangan, daily wear" value={selected.keywords} onChange={(e) => changeRow(selected.key, { keywords: e.target.value })} className={tallCell} />
+            </label>
+            <div>
+              <span className="block mb-1">Homepage</span>
+              <label className={`${tallCell} flex items-center gap-3 cursor-pointer`}>
+                <input type="checkbox" checked={selected.is_featured} disabled={homepageFull && !selected.is_featured} onChange={(e) => changeRow(selected.key, { is_featured: e.target.checked })} className="w-4 h-4" />
+                Feature this product
+              </label>
+              {homepageFull && !selected.is_featured && <span className="block mt-1 text-warning-400">The homepage already has {MAX_FEATURED}. Remove one there first.</span>}
+            </div>
+            <div className="sm:col-span-2 xl:col-span-4 min-[100rem]:col-span-2">
+              <span className="block mb-1">Recommended Products (You May Also Like)</span>
+              <SearchableMultiSelect
+                options={recommendable}
+                selectedIds={selected.recommended_product_ids}
+                onChange={(recommended_product_ids) => changeRow(selected.key, { recommended_product_ids })}
+                placeholder="Select products..."
+                label="Recommended Products"
               />
             </div>
-            {/* In this order every row is full with 6, 4 and 2 columns */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 min-[100rem]:grid-cols-6 gap-4 text-xs text-ink-400">
-              <label className="sm:col-span-2">
-                <span className="block mb-1">Name on website</span>
-                <input type="text" placeholder={rowName({ ...selected, name: '' })} value={selected.name} onChange={(e) => changeRow(selected.key, { name: e.target.value })} className={tallCell} />
-              </label>
-              <label>
-                <span className="block mb-1">Counter Name</span>
-                <input type="text" value={selected.counter} onChange={(e) => changeRow(selected.key, { counter: e.target.value })} className={tallCell} />
-              </label>
-              <label>
-                <span className="block mb-1">Tag Date</span>
-                <input type="date" value={selected.tag_date} onChange={(e) => changeRow(selected.key, { tag_date: e.target.value })} className={tallCell} />
-              </label>
-              <label>
-                <span className="block mb-1">Product Type</span>
-                <select value={selected.product_type ?? ''} onChange={(e) => changeRow(selected.key, { product_type: e.target.value || null })} className={tallCell}>
-                  <option value="">Same for all</option>
-                  {PRODUCT_TYPES.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}
-                </select>
-              </label>
-              <label>
-                <span className="block mb-1">Brand</span>
-                <input type="text" maxLength={80} placeholder={shared.brand || 'Same for all'} value={selected.brand} onChange={(e) => changeRow(selected.key, { brand: e.target.value })} className={tallCell} />
-              </label>
-
-              <label>
-                <span className="block mb-1">Category</span>
-                <select value={selected.category_id ?? ''} onChange={(e) => changeRow(selected.key, { category_id: e.target.value || null })} className={tallCell}>
-                  <option value="">Same for all</option>
-                  {categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-                </select>
-              </label>
-              <label>
-                <span className="block mb-1">Collection</span>
-                <select value={selected.collection_id ?? ''} onChange={(e) => changeRow(selected.key, { collection_id: e.target.value || null })} className={tallCell}>
-                  <option value="">Same for all</option>
-                  {collections.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-                </select>
-              </label>
-              <label>
-                <span className="block mb-1">Store</span>
-                <select
-                  value={selected.branch_ids?.[0] ?? ''}
-                  onChange={(e) => changeRow(selected.key, { branch_ids: e.target.value ? [e.target.value] : null })}
-                  className={tallCell}
-                >
-                  <option value="">Same for all</option>
-                  {branches.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
-                </select>
-              </label>
-              <label>
-                <span className="block mb-1">Status</span>
-                <select value={selected.status ?? ''} onChange={(e) => changeRow(selected.key, { status: e.target.value || null })} className={tallCell}>
-                  <option value="">Same for all</option>
-                  {STATUSES.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}
-                </select>
-              </label>
-              <label>
-                <span className="block mb-1">Show on website / app</span>
-                <select
-                  value={selected.on_website_app === null ? '' : selected.on_website_app ? 'YES' : 'NO'}
-                  onChange={(e) => changeRow(selected.key, { on_website_app: e.target.value === '' ? null : e.target.value === 'YES' })}
-                  className={tallCell}
-                >
-                  <option value="">Same for all</option>
-                  <option value="YES">Yes</option>
-                  <option value="NO">No</option>
-                </select>
-              </label>
-              <label>
-                <span className="block mb-1">When sold out (tagged products)</span>
-                <select
-                  value={selected.sold_out_display ?? 'SAME'}
-                  onChange={(e) => changeRow(selected.key, { sold_out_display: e.target.value === 'SAME' ? null : e.target.value })}
-                  className={tallCell}
-                >
-                  <option value="SAME">Same for all</option>
-                  {SOLD_OUT_CHOICES.map((c) => <option key={c.value} value={c.value}>{c.label}</option>)}
-                </select>
-              </label>
-
-              <label className="sm:col-span-2">
-                <span className="block mb-1">Short Description</span>
-                <textarea rows={2} value={selected.short_description} onChange={(e) => changeRow(selected.key, { short_description: e.target.value })} className={`${cell} block py-2 !h-auto !rounded-lg min-h-[42px] field-sizing-content`} />
-              </label>
-              <label>
-                <span className="block mb-1">Search Keywords</span>
-                <input type="text" placeholder="temple, kangan, daily wear" value={selected.keywords} onChange={(e) => changeRow(selected.key, { keywords: e.target.value })} className={tallCell} />
-              </label>
-              <div>
-                <span className="block mb-1">Homepage</span>
-                <label className={`${tallCell} flex items-center gap-3 cursor-pointer`}>
-                  <input type="checkbox" checked={selected.is_featured} disabled={homepageFull && !selected.is_featured} onChange={(e) => changeRow(selected.key, { is_featured: e.target.checked })} className="w-4 h-4" />
-                  Feature this product
-                </label>
-                {homepageFull && !selected.is_featured && <span className="block mt-1 text-warning-400">The homepage already has {MAX_FEATURED}. Remove one there first.</span>}
-              </div>
-              <div className="sm:col-span-2 xl:col-span-4 min-[100rem]:col-span-2">
-                <span className="block mb-1">Recommended Products (You May Also Like)</span>
-                <SearchableMultiSelect
-                  options={recommendable}
-                  selectedIds={selected.recommended_product_ids}
-                  onChange={(recommended_product_ids) => changeRow(selected.key, { recommended_product_ids })}
-                  placeholder="Select products..."
-                  label="Recommended Products"
-                />
-              </div>
-            </div>
           </div>
-        </section>
+        </FormSection>
       </fieldset>
 
       <div className="flex flex-wrap items-center justify-end gap-4 mt-6">

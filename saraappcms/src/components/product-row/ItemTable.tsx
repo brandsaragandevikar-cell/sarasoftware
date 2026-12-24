@@ -198,7 +198,7 @@ export function RowPrice({ row, index, preview }: { row: BulkRow; index: number;
     [`GST ${preview.gst_rate}%`, b.gst],
   ];
   return (
-    <dl aria-label={`Price of row ${index + 1}`} className="mt-4 flex flex-wrap items-end gap-x-8 gap-y-3 bg-canvas border border-gold-500/25 rounded-xl px-4 py-3 text-sm">
+    <dl aria-label={`Price of row ${index + 1}`} className="mt-4 flex flex-wrap items-center justify-between gap-x-8 gap-y-3 bg-canvas border border-gold-500/25 rounded-xl px-5 py-3 text-sm">
       <div className="text-gold-400 font-bold">Row {index + 1}{row.sku && ` • ${row.sku}`}</div>
       {steps.map(([label, value]) => (
         <div key={label}>
@@ -206,7 +206,7 @@ export function RowPrice({ row, index, preview }: { row: BulkRow; index: number;
           <dd className="text-heading font-semibold tabular-nums">₹{inr(value)}</dd>
         </div>
       ))}
-      <div>
+      <div className="text-right">
         <dt className="text-xs text-ink-400">Total with GST</dt>
         <dd className="text-gold-400 font-bold text-base tabular-nums">₹{inr(preview.price)}</dd>
       </div>
