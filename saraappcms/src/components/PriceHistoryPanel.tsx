@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useAuthStore } from '../store/authStore';
 import { apiRequest } from '../utils/api';
+import { partTitle } from './product-row/styles';
 
 interface PriceHistory {
   last_7_days: { low: number; high: number } | null;
@@ -9,8 +10,11 @@ interface PriceHistory {
 
 const rupees = (value: number | null) => (value === null ? 'On request' : `₹${value.toLocaleString('en-IN')}`);
 
-/** Price changes of one product, with the lowest and highest price of the last 7 days. */
-export function PriceHistoryPanel({ productId }: { productId: string }) {
+/**
+ * Price changes of one product, with the lowest and highest price of the last 7 days: a part of the
+ * Website & app section. Nothing is shown (not even `className`'s line) while there is no history.
+ */
+export function PriceHistoryPanel({ productId, className = '' }: { productId: string; className?: string }) {
   const { token } = useAuthStore();
   const [history, setHistory] = useState<PriceHistory | null>(null);
 
@@ -27,8 +31,8 @@ export function PriceHistoryPanel({ productId }: { productId: string }) {
 
   if (!history || history.changes.length === 0) return null;
   return (
-    <section className="bg-surface border border-fg/5 rounded-2xl p-6 shadow-2xl">
-      <h3 className="text-lg font-bold text-heading mb-1">Price History</h3>
+    <div className={className}>
+      <h4 className={`${partTitle} mb-1`}>Price History</h4>
       {history.last_7_days && (
         <p className="text-sm text-ink-300 mb-4">
           Last 7 days: lowest <strong>{rupees(history.last_7_days.low)}</strong>, highest{' '}
@@ -55,6 +59,6 @@ export function PriceHistoryPanel({ productId }: { productId: string }) {
           </tbody>
         </table>
       </div>
-    </section>
+    </div>
   );
 }

@@ -4,6 +4,7 @@ import { previewUrl } from '../pages/website/websiteApi';
 import { useAuthStore } from '../store/authStore';
 import { addPhoto, makeMain, removePhoto, type Photo } from '../utils/photoList';
 import { storedPhotoUrl, uploadPhoto } from '../utils/productPhoto';
+import { partTitle } from './product-row/styles';
 
 /** The names under which the product form and a table row keep their photos */
 export type PhotoGroup = 'system_images' | 'images';
@@ -70,7 +71,7 @@ function Group({ title, hint, photos, onChange, onBusy, onError, byUrl, note }: 
 
   return (
     <div role="group" aria-label={title}>
-      <h4 className="text-[13px] font-semibold text-heading">{title}</h4>
+      <h4 className={partTitle}>{title}</h4>
       <p className="mt-0.5 mb-3 text-xs text-ink-500">{photos.length > 1 ? 'Gold border = main photo. Click another photo to make it the main one.' : hint}</p>
       <div className="flex flex-wrap items-center gap-3">
         {photos.map((photo, i) => (
@@ -137,22 +138,17 @@ function Group({ title, hint, photos, onChange, onBusy, onError, byUrl, note }: 
   );
 }
 
-interface ProductPhotosProps extends FormCallbacks {
-  photos: Record<PhotoGroup, Photo[]>;
-  onChange: (group: PhotoGroup, change: Change) => void;
-  websiteNote?: string | false;
+interface PartProps extends FormCallbacks {
+  photos: Photo[];
+  onChange: (change: Change) => void;
 }
 
-/** The two kinds of photos of one product: for our own work in the CMS, and for customers. */
-export function ProductPhotos({ photos, onChange, websiteNote, ...form }: ProductPhotosProps) {
-  return (
-    <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,3fr)_minmax(0,7fr)]">
-      <div className="pb-5 lg:pb-0 lg:pr-5">
-        <Group title="Photo upload for system" hint="Only for this CMS. Customers do not see it." photos={photos.system_images} onChange={(change) => onChange('system_images', change)} {...form} />
-      </div>
-      <div className="border-t lg:border-t-0 lg:border-l border-fg/10 pt-5 lg:pt-0 lg:pl-5">
-        <Group title="Photo upload for website" hint="Shown on the website and app. You can select many photos at once." photos={photos.images} onChange={(change) => onChange('images', change)} byUrl note={websiteNote} {...form} />
-      </div>
-    </div>
-  );
+/** Photos for our own work in the CMS (System details). Customers do not see them. */
+export function SystemPhotos(props: PartProps) {
+  return <Group title="Photo upload for system" hint="Only for this CMS. Customers do not see it." {...props} />;
+}
+
+/** Photos for customers on the website and the app (Website & app); also takes the web address of a photo. */
+export function WebsitePhotos({ note, ...props }: PartProps & { note?: string | false }) {
+  return <Group title="Photo upload for website" hint="Shown on the website and app. You can select many photos at once." byUrl note={note} {...props} />;
 }

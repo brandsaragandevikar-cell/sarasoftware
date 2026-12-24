@@ -276,8 +276,9 @@ function App() {
 
       {/* Main Content */}
       <main className="flex-1 overflow-y-auto overflow-x-hidden relative bg-canvas">
-        {/* Top Header */}
-        <header className="h-16 flex items-center justify-between px-8 border-b border-fg/5 sticky top-0 z-10 bg-canvas/80 backdrop-blur-md">
+        {/* Top Header: layer 30 keeps it above the scrolling page and the table headers (20),
+            below lists that open over the page (40) and pop-up windows (50). */}
+        <header className="h-16 flex items-center justify-between px-8 border-b border-fg/5 sticky top-0 z-30 bg-canvas/80 backdrop-blur-md">
           <div className="flex items-center gap-2 flex-wrap">
             <span
               className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold border ${perms.badgeClass}`}
@@ -311,8 +312,8 @@ function App() {
           </div>
         </header>
 
-        {/* Content Area */}
-        <div className="p-6 relative z-10">
+        {/* Content Area: no layer of its own, so it scrolls under the top header */}
+        <div className="p-6 relative">
           <Suspense
             fallback={
               <div className="flex items-center justify-center py-24 text-ink-400 text-sm">Loading…</div>

@@ -7,3 +7,7 @@ export const amount = 'px-2 py-1 text-right whitespace-nowrap tabular-nums';
 export const head = 'px-2 py-2 text-left font-medium whitespace-nowrap';
 export const headRight = 'px-2 py-2 text-right font-medium whitespace-nowrap';
 export const inr = (value: number) => value.toLocaleString('en-IN', { maximumFractionDigits: 2 });
+/** Title of a part of a section, e.g. "Items (1)" or "Photo upload for system" */
+export const partTitle = 'text-sm font-bold text-heading';
+/** A part of a section after the first one: a line above it */
+export const nextPart = 'mt-5 pt-5 border-t border-fg/10';

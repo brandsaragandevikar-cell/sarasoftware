@@ -87,11 +87,6 @@ export function SearchableMultiSelect({
     onChange(selectedIds.filter((s) => s !== id));
   };
 
-  const clearAll = (e: React.MouseEvent) => {
-    e.stopPropagation();
-    onChange([]);
-  };
-
   return (
     <div ref={containerRef} className="relative w-full" id={uid}>
       {/* Trigger */}
@@ -131,17 +126,8 @@ export function SearchableMultiSelect({
           </span>
         )}
 
-        <span className="ml-auto flex items-center gap-2 shrink-0 pl-1">
-          {multiSelect && selectedOptions.length > 0 && (
-            <button
-              type="button"
-              onClick={clearAll}
-              className="text-ink-500 hover:text-ink-300 transition-colors"
-              aria-label="Clear all"
-            >
-              <X className="w-3.5 h-3.5" />
-            </button>
-          )}
+        {/* No clear-all × here: each chip has its own ×, and the open list has "Clear all" */}
+        <span className="ml-auto flex items-center shrink-0 pl-1">
           <ChevronDown
             className={`w-4 h-4 text-ink-500 transition-transform duration-200 ${isOpen ? 'rotate-180' : ''}`}
           />
