@@ -40,6 +40,7 @@ import {
   normalizePhone,
 } from '../common/utils/phone.util';
 import { PricingEngineService } from '../pricing-engine/pricing-engine.service';
+import { savedDiscountInput } from '../pricing-engine/fixed-price.util';
 import type { SavedBillItem } from '../pricing-engine/price-hold.util';
 import type { EffectiveBillingConfig, LinePricingInput } from '../pricing-engine/pricing-engine.types';
 import { StockLedgerService } from '../stock-ledger/stock-ledger.service';
@@ -253,6 +254,9 @@ export class InvoicesService {
         makingCharge: item.making_charge,
         stoneCharge: item.stone_charge,
         discountAmount: item.discount_amount,
+        /** What the bill screen shows in the Discount box; for a Fixed item it includes GST */
+        discountInput: savedDiscountInput(item),
+        fixedPrice: item.pricing_snapshot?.fixed_price ?? null,
         gstRate: item.gst_rate,
         gstAmount: item.gst_amount,
         lineTotal: item.line_total,
@@ -1371,7 +1375,7 @@ export class InvoicesService {
       rate_per_gm: i.rate_per_gm,
       making_charge: i.making_charge,
       stone_charge: i.stone_charge,
-      discount_amount: i.discount_amount,
+      discount_amount: savedDiscountInput(i),
       gst_rate: i.gst_rate,
     }));
   }
@@ -2125,6 +2129,7 @@ export class InvoicesService {
         grossWeightGm: i.gross_weight_gm,
         netWeightGm: i.net_weight_gm,
         ratePerGm: i.rate_per_gm,
+        isFixedPrice: Boolean(i.pricing_snapshot?.fixed_price),
         makingCharge: i.making_charge,
         stoneCharge: i.stone_charge,
         discountAmount: i.discount_amount,

@@ -53,6 +53,7 @@ export function applyPriceHold(saved: SavedBillItem[], item: Wanted, now = Date.
     typed_changes?: string[];
     reason?: string | null;
     calculated_total?: number;
+    fixed_price?: number;
   };
   if (typed.rate_per_gm === match.rate_per_gm) typed.rate_per_gm = undefined;
   if (typed.making_charge === match.making_charge) typed.making_charge = undefined;
@@ -65,7 +66,7 @@ export function applyPriceHold(saved: SavedBillItem[], item: Wanted, now = Date.
     match.purity.toUpperCase() === item.purity.toUpperCase() &&
     match.quantity === item.quantity &&
     match.net_weight_gm === item.net_weight_gm;
-  if (!sameFacts || match.rate_per_gm <= 0 || now - Date.parse(pricedAt) >= PRICE_HOLD_MS) return { typed };
+  if (!sameFacts || (match.rate_per_gm <= 0 && !snapshot.fixed_price) || now - Date.parse(pricedAt) >= PRICE_HOLD_MS) return { typed };
 
   return {
     typed,
@@ -78,6 +79,7 @@ export function applyPriceHold(saved: SavedBillItem[], item: Wanted, now = Date.
       typed_changes: snapshot.typed_changes ?? [],
       override_reason: snapshot.reason ?? null,
       calculated_total: snapshot.calculated_total,
+      ...(snapshot.fixed_price ? { fixed_price: snapshot.fixed_price } : {}),
       priced_at: pricedAt,
     },
   };

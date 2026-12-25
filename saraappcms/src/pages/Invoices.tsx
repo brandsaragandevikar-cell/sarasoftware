@@ -142,6 +142,8 @@ interface InvoiceRow {
     ratePerGm?: number;
     makingCharge?: number;
     discountAmount?: number;
+    /** The discount as typed; for a Fixed item it includes GST */
+    discountInput?: number;
     quantity: number;
     lineTotal: number;
   }>;
@@ -179,6 +181,8 @@ interface PricedItem {
   discount_amount: number;
   gst_rate: number;
   line_total: number;
+  /** Price including GST of a Fixed product */
+  fixed_price?: number;
   typed_changes: string[];
 }
 
@@ -790,7 +794,7 @@ export default function Invoices() {
           gross_weight_gm: it.grossWeightGm ?? it.netWeightGm,
           net_weight_gm: it.netWeightGm,
           diamond_weight_ct: it.diamondWeightCt || undefined,
-          discount_amount: it.discountAmount || 0,
+          discount_amount: it.discountInput ?? it.discountAmount ?? 0,
         })),
       );
       setIsModalOpen(true);
@@ -1508,7 +1512,10 @@ export default function Invoices() {
                   </button>
                 </div>
 
-                {items.map((it, idx) => (
+                {items.map((it, idx) => {
+                  // Sold at a set price: rate and making do not count
+                  const isFixed = estimatedSummary.items[idx]?.fixed_price !== undefined;
+                  return (
                   <div key={idx} className="bg-canvas border border-fg/10 rounded-xl p-4 space-y-3">
                     <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
                       <div className="sm:col-span-2">
@@ -1587,14 +1594,14 @@ export default function Invoices() {
                       </div>
                       <div>
                         <label className="block text-[11px] text-ink-400 mb-1">
-                          Rate/gm (₹) {!isManagerOrAbove ? '• Automatic' : ''}
+                          Rate/gm (₹) {isFixed ? '• Fixed price' : !isManagerOrAbove ? '• Automatic' : ''}
                         </label>
                         <input
                           type="number"
                           min="0"
-                          disabled={!isManagerOrAbove}
-                          value={it.rate_per_gm ?? ''}
-                          placeholder={String(estimatedSummary.items[idx]?.rate_per_gm ?? '')}
+                          disabled={!isManagerOrAbove || isFixed}
+                          value={isFixed ? '' : (it.rate_per_gm ?? '')}
+                          placeholder={isFixed ? '–' : String(estimatedSummary.items[idx]?.rate_per_gm ?? '')}
                           onChange={(e) => {
                             updateItem(idx, { rate_per_gm: parseFloat(e.target.value) || undefined });
                           }}
@@ -1602,14 +1609,14 @@ export default function Invoices() {
                         />
                       </div>
                       <div>
-                        <label className="block text-[11px] text-ink-400 mb-1">Making % {!isManagerOrAbove ? '• Automatic' : ''}</label>
+                        <label className="block text-[11px] text-ink-400 mb-1">Making % {isFixed ? '• Fixed price' : !isManagerOrAbove ? '• Automatic' : ''}</label>
                         <input
                           type="number"
                           step="0.5"
                           min="0"
-                          disabled={!isManagerOrAbove}
-                          value={it.making_charge_percent ?? ''}
-                          placeholder={String(estimatedSummary.items[idx]?.making_charge_percent ?? '')}
+                          disabled={!isManagerOrAbove || isFixed}
+                          value={isFixed ? '' : (it.making_charge_percent ?? '')}
+                          placeholder={isFixed ? '–' : String(estimatedSummary.items[idx]?.making_charge_percent ?? '')}
                           onChange={(e) => {
                             const typed = parseFloat(e.target.value);
                             updateItem(idx, { making_charge_percent: Number.isNaN(typed) ? undefined : typed });
@@ -1619,7 +1626,7 @@ export default function Invoices() {
                       </div>
                       {!isSalesExec && (
                         <div>
-                          <label className="block text-[11px] text-ink-400 mb-1">Discount (₹)</label>
+                          <label className="block text-[11px] text-ink-400 mb-1">Discount (₹){isFixed ? ' incl. GST' : ''}</label>
                           <input
                             type="number"
                             min="0"
@@ -1648,11 +1655,13 @@ export default function Invoices() {
                     </div>
                     {estimatedSummary.items[idx] && (
                       <p className="text-[12px] text-ink-400">
-                        Making ₹{estimatedSummary.items[idx].making_charge.toLocaleString('en-IN')}
+                        {isFixed
+                          ? `Fixed price ₹${(estimatedSummary.items[idx].fixed_price ?? 0).toLocaleString('en-IN')}, GST included`
+                          : `Making ₹${estimatedSummary.items[idx].making_charge.toLocaleString('en-IN')}`}
                         {estimatedSummary.items[idx].stone_charge > 0 &&
                           ` • Stones ₹${estimatedSummary.items[idx].stone_charge.toLocaleString('en-IN')}`}
                         {estimatedSummary.items[idx].discount_amount > 0 &&
-                          ` • Discount ₹${estimatedSummary.items[idx].discount_amount.toLocaleString('en-IN')}`}
+                          ` • Discount ₹${estimatedSummary.items[idx].discount_amount.toLocaleString('en-IN')}${isFixed ? ' without GST' : ''}`}
                         {` • GST ${estimatedSummary.items[idx].gst_rate}% • Total ₹${estimatedSummary.items[idx].line_total.toLocaleString('en-IN')}`}
                         {estimatedSummary.items[idx].rate_source === 'HELD' && ' • Price kept from the pending bill (24 hours)'}
                       </p>
@@ -1674,7 +1683,8 @@ export default function Invoices() {
                       </div>
                     )}
                   </div>
-                ))}
+                  );
+                })}
               </div>
 
               {/* Cashier/Manager Discount & Scheme + Payment */}

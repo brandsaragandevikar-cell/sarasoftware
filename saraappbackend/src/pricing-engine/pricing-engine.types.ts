@@ -101,6 +101,8 @@ export interface HeldLine {
   typed_changes: string[];
   override_reason?: string | null;
   calculated_total?: number;
+  /** Price including GST of a Fixed product */
+  fixed_price?: number;
   priced_at: string;
 }
 
@@ -126,7 +128,13 @@ export interface LinePricingInput {
   product_id?: string | null;
   category_id?: string | null;
   /** Charges saved on the piece or its product. Typed values above are compared with these. */
-  auto?: { making?: MakingCharge; stone_charge?: number; rate_missing?: string | null };
+  auto?: {
+    making?: MakingCharge;
+    stone_charge?: number;
+    rate_missing?: string | null;
+    /** A Fixed product: its price including GST (0 = not set). It replaces rate, weight and charges. */
+    fixed_price?: number;
+  };
   held?: HeldLine;
   /** Facts of a tagged piece that were typed differently (weight, purity...), found by the caller */
   changed_facts?: string[];
@@ -141,6 +149,8 @@ export interface PieceChargeDefaults {
   diamond_weight_ct: number;
   /** A diamond quality whose rate is not set */
   rate_missing?: string | null;
+  /** Price including GST of a Fixed product; 0 when it is not set yet */
+  fixed_price?: number;
 }
 
 export interface LinePricingComputed {
@@ -151,7 +161,7 @@ export interface LinePricingComputed {
   gross_weight_gm: number;
   diamond_weight_ct: number;
   rate_per_gm: number;
-  rate_source: 'LIVE_RATE' | 'MANUAL_OVERRIDE' | 'HELD' | 'NOT_SET';
+  rate_source: 'LIVE_RATE' | 'MANUAL_OVERRIDE' | 'HELD' | 'FIXED_PRICE' | 'NOT_SET';
   metal_value: number;
   making_charge: number;
   making_charge_percent: number;
@@ -167,6 +177,8 @@ export interface LinePricingComputed {
   typed_changes: string[];
   /** Line total from the rates and rules alone */
   calculated_total: number;
+  /** One piece of a Fixed product, GST included; its discount also includes GST */
+  fixed_price?: number;
   /** Saved with the bill item */
   snapshot: Record<string, unknown>;
 }

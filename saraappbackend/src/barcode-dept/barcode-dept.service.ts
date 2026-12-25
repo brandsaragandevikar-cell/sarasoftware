@@ -16,6 +16,7 @@ import {
   VoucherStatus,
 } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
+import { fixedLineOf, fixedPriceOf } from '../pricing-engine/fixed-price.util';
 import { PricingEngineService } from '../pricing-engine/pricing-engine.service';
 import { resolveMainHubBranch } from '../common/utils/branch-access.util';
 import { nextDocumentNumber } from '../common/utils/document-series.util';
@@ -138,7 +139,7 @@ export class BarcodeDeptService {
   ): Promise<string | null> {
     const productDelegate = (tx as unknown as {
       product?: {
-        findUnique?: (args: unknown) => Promise<{ id: string; metadata?: Prisma.JsonValue; category_id?: string | null } | null>;
+        findUnique?: (args: unknown) => Promise<{ id: string; metadata?: Prisma.JsonValue; category_id?: string | null; components?: Array<{ component_type: string; purity?: string | null }> } | null>;
         create?: (args: unknown) => Promise<{ id: string }>;
         update?: (args: unknown) => Promise<{ id: string }>;
       };
@@ -169,8 +170,8 @@ export class BarcodeDeptService {
     };
 
     const existing = piece.product_id
-      ? await productDelegate.findUnique?.({ where: { id: piece.product_id } })
-      : await productDelegate.findUnique?.({ where: { sku: barcode } });
+      ? await productDelegate.findUnique?.({ where: { id: piece.product_id }, include: { components: true } })
+      : await productDelegate.findUnique?.({ where: { sku: barcode }, include: { components: true } });
 
     if (existing && typeof productDelegate.update === 'function') {
       const prevMeta =
@@ -185,10 +186,10 @@ export class BarcodeDeptService {
           net_weight: params.netWeightGm,
           ...(params.categoryId !== undefined ? { category_id: params.categoryId } : {}),
           metadata: { ...prevMeta, ...sourceMeta } as Prisma.InputJsonValue,
-          components: {
-            deleteMany: {},
-            create: components,
-          },
+          // A Fixed product keeps its price lines; only the weight of the piece is new
+          components: fixedLineOf(existing.components)
+            ? { updateMany: { where: { component_type: ComponentType.METAL }, data: { weight: params.netWeightGm, weight_unit: 'GM' } } }
+            : { deleteMany: {}, create: components },
         },
       });
       return existing.id;
@@ -525,6 +526,7 @@ export class BarcodeDeptService {
                   making_charge_percent: defaults.making_charge_percent,
                   making_charge_fixed: defaults.making_charge_fixed,
                   stone_charge: defaults.stone_charge,
+                  ...(defaults.fixed_price !== undefined ? { auto: { fixed_price: defaults.fixed_price } } : {}),
                   applyDefaultMakingCharge: true,
                 };
               }),
@@ -558,8 +560,13 @@ export class BarcodeDeptService {
         `Piece ${piece.piece_code} must be in MAIN_BARCODE to tag (current: ${piece.current_status})`,
       );
     }
+    // A Fixed product keeps its typed price, whatever the piece weighs
+    const linkedComponents = piece.product_id
+      ? await this.prisma.productComponent?.findMany({ where: { product_id: piece.product_id } })
+      : [];
+    const fixedPrice = fixedPriceOf(linkedComponents);
     // The label and the product made here carry a price
-    await this.pricing.assertRatesSet([{ material: piece.material || 'GOLD', purity: piece.purity || '22K' }]);
+    if (fixedPrice === undefined) await this.pricing.assertRatesSet([{ material: piece.material || 'GOLD', purity: piece.purity || '22K' }]);
 
     const tolerance = dto.tolerance_gm ?? 0.02;
     const netDiff = Math.abs(dto.actual_net_weight_gm - piece.net_gold_weight_gm);
@@ -712,6 +719,7 @@ export class BarcodeDeptService {
             category_id: effectiveCategoryId,
             stone_charge: effectiveStoneCharge,
             auto_price_diamond: true,
+            ...(fixedPrice !== undefined ? { auto: { fixed_price: fixedPrice } } : {}),
             applyDefaultMakingCharge: true,
           },
         ],

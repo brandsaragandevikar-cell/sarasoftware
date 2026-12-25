@@ -1,3 +1,5 @@
+import { FIXED_PURITY } from '../pricing-engine/fixed-price.util';
+
 function escapePdfText(input: string): string {
   return input
     .replace(/\\/g, '\\\\')
@@ -22,6 +24,7 @@ const SILVER_BILL_LABELS: Record<string, string> = {
 
 function billPurity(purity: string | null | undefined, material?: string | null): string {
   const value = (purity || '22K').trim();
+  if (value.toUpperCase() === FIXED_PURITY) return '-';
   return (material || '').trim().toUpperCase() === 'SILVER' ? (SILVER_BILL_LABELS[value] ?? value) : value;
 }
 
@@ -59,6 +62,8 @@ export interface InvoicePdfInput {
     grossWeightGm: number;
     netWeightGm: number;
     ratePerGm: number;
+    /** Sold at a set price: no rate or making is printed */
+    isFixedPrice?: boolean;
     makingCharge: number;
     stoneCharge: number;
     discountAmount: number;
@@ -111,8 +116,8 @@ export function buildJewelleryInvoicePdf(data: InvoicePdfInput): Buffer {
     const bc = (it.barcode || '-').slice(0, 14).padEnd(15);
     const pur = billPurity(it.purity, it.material).slice(0, 16).padEnd(16);
     const wt = it.netWeightGm.toFixed(3).padEnd(8);
-    const rt = String(Math.round(it.ratePerGm)).padEnd(9);
-    const mk = String(Math.round(it.makingCharge)).padEnd(9);
+    const rt = (it.isFixedPrice ? 'Fixed' : String(Math.round(it.ratePerGm))).padEnd(9);
+    const mk = (it.isFixedPrice ? '-' : String(Math.round(it.makingCharge))).padEnd(9);
     const gst = String(Math.round(it.gstAmount)).padEnd(8);
     const tot = `INR ${Math.round(it.lineTotal)}`;
     lines.push({ text: `${name} ${bc} ${pur} ${wt} ${rt} ${mk} ${gst} ${tot}`, size: 8 });
