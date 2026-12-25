@@ -4,7 +4,7 @@
  */
 import * as xlsx from 'xlsx';
 import { GOLD_PURITIES, productFacts, type ProductForFacts } from '../search/product-facts.util';
-import { itemFromSaved, labourOf, lessWeight, netWeight, tagDetailsOf, type LabourType, type SavedComponent, type SubItemType } from '../products/item-row';
+import { isFixed, itemFromSaved, labourOf, lessWeight, netWeight, tagDetailsOf, type LabourType, type SavedComponent, type SubItemType } from '../products/item-row';
 import { ATTRIBUTE_PREFIX, DIAMOND_QUALITIES, type ImportContext } from './import-plan.util';
 
 export const PRODUCT_SHEET = 'Products';
@@ -31,7 +31,7 @@ export const PRODUCT_COLUMNS: SheetColumn[] = [
   { key: 'size', header: 'Size', help: '' },
   { key: 'design_code', header: 'Design Code', help: '' },
   { key: 'metal', header: 'Metal', help: 'Gold, Silver or Platinum. Diamonds are sub-items.' },
-  { key: 'purity', header: 'Purity', help: 'Gold: 24K, 22K, 20K, 18K, 14K, 9K. Silver: 92.5 or 999. Platinum: 950.' },
+  { key: 'purity', header: 'Purity', help: 'Gold: 24K, 22K, 20K, 18K, 14K, 9K. Silver: 92.5 or 999. Platinum: 950. Fixed: a set price, typed in Total + GST.' },
   { key: 'gross', header: 'Gross Wt', help: 'Grams.' },
   { key: 'less', header: 'Less Wt', readOnly: true, help: 'The sub-items with Less from net = Yes.' },
   { key: 'net', header: 'Net Wt', readOnly: true, help: 'Gross Wt minus Less Wt.' },
@@ -42,7 +42,7 @@ export const PRODUCT_COLUMNS: SheetColumn[] = [
   { key: 'other_amount', header: 'Other Amt', readOnly: true, help: 'Stones, diamonds and other sub-items.' },
   { key: 'total_before_gst', header: 'Total (no GST)', readOnly: true, help: '' },
   { key: 'gst', header: 'GST', readOnly: true, help: '' },
-  { key: 'total', header: 'Total + GST', readOnly: true, help: 'The price on the website today.' },
+  { key: 'total', header: 'Total + GST', readOnly: true, help: 'The price on the website today. For Purity Fixed: the price including GST, which you can change.' },
   { key: 'name', header: 'Name on website', aliases: ['Name'], help: 'CLEAR = Item and Sub Item Name.' },
   { key: 'counter', header: 'Counter Name', help: '' },
   { key: 'tag_date', header: 'Tag Date', help: 'For example 2025-11-15 or 15-11-2025.' },
@@ -89,6 +89,9 @@ export const SUB_TYPE_LABELS: Record<SubItemType, string> = { STONE: 'Stone', DI
 export const METAL_LABELS: Record<string, string> = { GOLD: 'Gold', SILVER: 'Silver', PLATINUM: 'Platinum' };
 
 /** Price columns, from the pricing engine */
+/** How the purity code FIXED is written in the Excel */
+export const FIXED_LABEL = 'Fixed';
+
 export const PRICE_KEYS = ['rate', 'labour_amount', 'other_amount', 'total_before_gst', 'gst', 'total'] as const;
 const NUMBER_KEYS = new Set(['gross', 'less', 'net', 'labour', ...PRICE_KEYS]);
 const SUB_NUMBER_KEYS = new Set(['no', 'weight', 'amount', 'labour']);
@@ -155,12 +158,13 @@ export function productCells(p: SheetProduct, ctx: Pick<ImportContext, 'categori
     ['size', tags.size],
     ['design_code', tags.design_code],
     ['metal', METAL_LABELS[item.material] ?? item.material],
-    ['purity', item.purity],
+    ['purity', isFixed(item) ? FIXED_LABEL : item.purity],
     ['gross', item.gross],
     ['less', weights.less],
     ['net', weights.net],
-    ['labour_type', LABOUR_TYPE_LABELS[item.labour_type]],
-    ['labour', labourOf(item)],
+    // A Fixed product has no labour: its price is the one typed
+    ['labour_type', isFixed(item) ? '' : LABOUR_TYPE_LABELS[item.labour_type]],
+    ['labour', isFixed(item) ? '' : labourOf(item)],
     ['name', p.name],
     ['counter', tags.counter],
     ['tag_date', tags.tag_date],
@@ -285,12 +289,13 @@ export function buildWorkbook(
     ['New product', 'Add a line at the end of Products and leave Product ID empty. Its sub-items go on Sub-items with the same Tag No.'],
     ['Sheet Sub-items', 'The complete list: a product gets exactly the sub-items listed there. Without the Sub-items sheet, sub-items stay as they are.'],
     ['Read only', 'Less Wt, Net Wt, Rate / g, Labour Amt, Other Amt, Total (no GST), GST, Total + GST and Slug come from the CMS and the Live Rates.'],
+    ['Purity Fixed', 'The product costs the price in Total + GST, GST included, whatever the Live Rates. Labour and sub-item amounts are not added.'],
     ['Do not change', 'Product ID and Last Changed. They connect each line with its product.'],
     ...notes,
     ...tooLong,
     [],
     ['Sheet', 'Column', 'Changed by upload', 'How to fill it in'],
-    ...columns.map((c) => [PRODUCT_SHEET, c.header, 'readOnly' in c && c.readOnly ? 'No' : 'Yes', c.help || (c.key.startsWith(ATTRIBUTE_PREFIX) ? 'Only for categories with this filter, see "Allowed values".' : '')]),
+    ...columns.map((c) => [PRODUCT_SHEET, c.header, c.key === 'total' ? 'Only for Purity Fixed' : 'readOnly' in c && c.readOnly ? 'No' : 'Yes', c.help || (c.key.startsWith(ATTRIBUTE_PREFIX) ? 'Only for categories with this filter, see "Allowed values".' : '')]),
     ...SUB_ITEM_COLUMNS.map((c) => [SUB_ITEM_SHEET, c.header, c.readOnly ? 'No' : 'Yes', c.help]),
   ]);
   help['!cols'] = [{ wch: 28 }, { wch: 26 }, { wch: 18 }, { wch: 110 }];
@@ -300,9 +305,9 @@ export function buildWorkbook(
     ['Subcategory (of)', allowed.subcategories],
     ['Collection', allowed.collections],
     ['Metal', Object.values(METAL_LABELS)],
-    ['Gold purity', [...GOLD_PURITIES]],
-    ['Silver purity', ['92.5', '999']],
-    ['Platinum purity', ['950']],
+    ['Gold purity', [...GOLD_PURITIES, FIXED_LABEL]],
+    ['Silver purity', ['92.5', '999', FIXED_LABEL]],
+    ['Platinum purity', ['950', FIXED_LABEL]],
     ['Labour Rate Type', Object.values(LABOUR_TYPE_LABELS)],
     ['Product Type', Object.values(PRODUCT_TYPE_LABELS)],
     ['Status', Object.values(STATUS_LABELS)],

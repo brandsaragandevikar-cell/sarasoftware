@@ -5,7 +5,7 @@ import { applyInvoiceRounding } from '../common/utils/document-series.util';
 import { normalizeRatePerBaseUnit } from '../common/utils/metal-rate.util';
 import { setPriceFirstMessage } from '../common/utils/rate-rules.util';
 import { applyPriceHold, type SavedBillItem } from './price-hold.util';
-import { ENGINE_VERSION, calculatePrice, type MakingCharge } from './price-kernel';
+import { ENGINE_VERSION, calculatePrice, toRupees, type MakingCharge } from './price-kernel';
 import { discountFromRule, makingFromRule, matchingRules, type ActivePricingRule } from './pricing-rules.util';
 import type {
   ActiveRateRecord,
@@ -24,6 +24,9 @@ import type {
 const CACHE_TTL_MS = 60_000;
 /** Rate used for diamonds saved without a quality */
 export const STANDARD_DIAMOND = 'STANDARD';
+/** Purity of a product sold at a set price: its metal line's fixed_charge is the price including GST */
+export const FIXED_PURITY = 'FIXED';
+const FIXED_PRICE_MISSING = 'The fixed price is not set, so there is no price.';
 const STANDARD_24K_FINENESS = 99.9;
 
 const DEFAULT_BILLING_CONFIG: EffectiveBillingConfig = {
@@ -442,6 +445,10 @@ export class PricingEngineService {
     billingConfig: EffectiveBillingConfig,
   ): Promise<ProductPriceBreakup> {
     const components = product.components ?? [];
+    const fixedLine = components.find(
+      (c) => (c.component_type || '').trim().toUpperCase() === 'METAL' && (c.purity || '').trim().toUpperCase() === FIXED_PURITY,
+    );
+    if (fixedLine) return this.fixedPriceBreakup(product, fixedLine, snapshot, billingConfig);
     const metals: Array<{ weight: number; rate: number }> = [];
     const diamonds: Array<{ carats: number; rate: number }> = [];
     let stone = 0;
@@ -564,6 +571,35 @@ export class PricingEngineService {
       ...(missing
         ? { rate_missing: missing }
         : { making_source: making.source, making_rule_id: making.rule_id, discount_rule_id: price.discount_rule_id }),
+    };
+  }
+
+  /**
+   * A Fixed product costs the price typed on its metal line, GST included: the price without GST and the GST are
+   * worked out of it with the GST % of today, so a change of GST changes only the split. No Live Rate, labour,
+   * sub-item amounts, discount rules or invoice rounding.
+   */
+  private fixedPriceBreakup(
+    product: ProductLikeForPricing,
+    line: ProductComponentLike,
+    snapshot: RatesSnapshot,
+    config: EffectiveBillingConfig,
+  ): ProductPriceBreakup {
+    const material = (line.material || '').trim().toUpperCase() || null;
+    const gst = this.gstFor(snapshot, { product_id: product.id, category_id: product.category_id, material, purity: FIXED_PURITY, branch_id: config.branch_id }, config);
+    const total = line.fixed_charge && line.fixed_charge > 0 ? line.fixed_charge : 0;
+    const subtotal = toRupees(new Prisma.Decimal(total).times(100).div(100 + gst.rate));
+    const gstAmount = new Prisma.Decimal(total).minus(subtotal).toNumber();
+    return {
+      sku: product.sku,
+      price: total,
+      gst_rate: gst.rate,
+      rounding_mode: config.rounding_mode,
+      rounding_amount: 0,
+      price_breakup: { gold: subtotal, diamond: 0, making: 0, stone: 0, other: 0, subtotal, discount: 0, gst_rate: gst.rate, gst: gstAmount, rounding: 0, total },
+      metal_rate: null,
+      fixed_price: true,
+      ...(total > 0 ? { making_source: 'NONE' as ChargeSource, making_rule_id: null, discount_rule_id: null } : { rate_missing: FIXED_PRICE_MISSING }),
     };
   }
 

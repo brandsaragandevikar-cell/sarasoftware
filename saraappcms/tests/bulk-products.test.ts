@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { blankRow, checkRows, copyRow, isBlank, labourAtTodaysRate, needsPhoto, restoreRow, rowPayload, type BulkRow, type SharedSettings } from '../src/utils/bulkProducts.ts';
+import { blankRow, checkRows, copyRow, isBlank, labourAtTodaysRate, needsPhoto, previewBody, restoreRow, rowPayload, type BulkRow, type SharedSettings } from '../src/utils/bulkProducts.ts';
 
 const shared: SharedSettings = {
   category_id: 'cat',
@@ -141,5 +141,27 @@ describe('labour', () => {
     assert.equal(labourAtTodaysRate(r, 10000, 'FIXED'), '12000');
     assert.equal(labourAtTodaysRate(r, 10000, 'PER_GRAM'), '1200');
     assert.equal(labourAtTodaysRate(row({ gross: '10' }), 10000, 'FIXED'), '');
+  });
+});
+
+describe('Fixed price rows', () => {
+  const fixedRow = (extra: Partial<BulkRow> = {}) => row({ material: 'SILVER', purity: 'FIXED', gross: '', fixed_price: '1030', ...extra });
+
+  it('a Fixed row without weight is priced and saved', () => {
+    const body = previewBody(fixedRow(), shared);
+    assert.ok(body, 'a Fixed row needs no weight to be priced');
+    // As sent to the server (JSON drops the empty metadata)
+    assert.deepEqual(JSON.parse(JSON.stringify(body.components)), [{ component_type: 'METAL', material: 'SILVER', purity: 'FIXED', weight: 0, weight_unit: 'GM', rate_source: 'SILVER_FIXED', fixed_charge: 1030 }]);
+    const sent = rowPayload(fixedRow(), shared);
+    assert.deepEqual([sent.gross_weight, sent.net_weight, sent.components.length], [0, 0, 1]);
+    assert.deepEqual(checkRows([fixedRow()]), {});
+  });
+
+  it('an old draft row gets an empty fixed price', () => {
+    assert.equal(restoreRow({ sku: 'A' }).fixed_price, '');
+  });
+
+  it('a row with only a fixed price typed is not blank', () => {
+    assert.equal(isBlank({ ...blankRow(), fixed_price: '1030' }), false);
   });
 });

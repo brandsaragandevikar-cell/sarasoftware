@@ -81,6 +81,8 @@ export interface ProductPriceBreakup {
   metal_rate?: number | null;
   /** Why there is no price: a rate that is 0 or missing, or a metal part without a weight. */
   rate_missing?: string;
+  /** A Fixed product: the price is the one typed, GST included */
+  fixed_price?: boolean;
   /** Where the making charge came from */
   making_source?: ChargeSource;
   making_rule_id?: string | null;

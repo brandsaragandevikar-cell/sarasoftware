@@ -40,12 +40,25 @@ export const SILVER_PURITY_OPTIONS = [
 
 const isSilver = (material?: string | null) => (material || '').trim().toUpperCase() === 'SILVER';
 
+/** Purity of an item sold at a set price including GST ("Fixed" in the item table) */
+export const FIXED_PURITY = 'FIXED';
+
+/** Purity choices of the product item table: the metal's purities with a Live Rate, then Fixed. */
+export const purityChoices = (material: string): Array<{ value: string; label: string }> => {
+  const metal = (material || '').trim().toUpperCase();
+  const own = isSilver(metal)
+    ? SILVER_PURITY_OPTIONS.map(({ value, label }) => ({ value, label }))
+    : RATE_ORDER.filter((key) => key.startsWith(`${metal}|`)).map((key) => ({ value: key.split('|')[1], label: key.split('|')[1] }));
+  return [...own, { value: FIXED_PURITY, label: 'Fixed' }];
+};
+
 /**
  * Purity to use once a material is chosen: silver is always one of the two silver codes
- * (Ornaments unless it already is Bar), and a silver code is not carried over to another metal.
+ * (Ornaments unless it already is Bar), and a silver code is not carried over to another metal. Fixed stays Fixed.
  */
 export const purityForMaterial = (material: string, purity: string): string => {
   const current = (purity || '').trim();
+  if (current.toUpperCase() === FIXED_PURITY) return FIXED_PURITY;
   if (isSilver(material)) return current === '999' || current.toUpperCase() === 'BAR' ? '999' : '92.5';
   if (!(current in SILVER_PURITY_LABELS)) return purity;
   return material.trim().toUpperCase() === 'PLATINUM' ? '950' : '22K';

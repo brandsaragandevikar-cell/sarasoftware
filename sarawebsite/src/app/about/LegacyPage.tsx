@@ -65,7 +65,8 @@ function Journey() {
       <Container>
         <div className="mx-auto max-w-2xl text-center">
           <h2 className={h2}>{journey.title}</h2>
-          <p className="mt-3 text-ink-soft">{journey.text}</p>
+          <p className="mt-3 font-heading text-lg text-gold-text sm:text-xl">{journey.subtitle}</p>
+          <p className="mt-3 text-balance text-ink-soft">{journey.text}</p>
         </div>
         <div className="relative mx-auto mt-12 max-w-5xl lg:mt-16">
           <span aria-hidden className="absolute bottom-0 left-[7px] top-3 w-0.5 bg-gold md:left-1/2 md:-translate-x-1/2" />

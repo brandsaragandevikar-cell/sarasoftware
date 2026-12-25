@@ -65,7 +65,9 @@ function mapBackendProduct(raw: any, priceBreakup: any): Product {
   const diWt = parseFloat(raw.metadata?.['Di. Wt']) || diamondComponent?.weight || 0;
 
   let dynamicMaterial: Product['material'] = metalComponent?.material ?? 'GOLD';
-  let dynamicPurity: Product['purity'] = metalComponent?.purity ?? '22K';
+  // FIXED says how a product is priced (a set price), not its purity: use the purity the server worked out
+  const ownPurity = metalComponent?.purity === 'FIXED' ? raw.facts?.purity : metalComponent?.purity;
+  let dynamicPurity: Product['purity'] = ownPurity ?? '22K';
 
   if (nameLower.includes('diamond') || cntrLower.includes('diamond') || itemLower.startsWith('d.') || diWt > 0 || descLower.includes('diamond')) {
     dynamicMaterial = 'DIAMOND';

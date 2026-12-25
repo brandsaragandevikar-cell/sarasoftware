@@ -3,8 +3,8 @@ import { DIAMOND_QUALITIES } from '../../utils/liveRates';
 import type { SubItem, SubItemType } from '../../utils/itemRow';
 import { cell, head, headRight } from './styles';
 
-/** Spring, stones, diamonds and other parts of one item. */
-export function SubItemsTable({ subItems, onChange }: { subItems: SubItem[]; onChange: (next: SubItem[]) => void }) {
+/** Spring, stones, diamonds and other parts of one item. For a Fixed item only their weights count. */
+export function SubItemsTable({ subItems, onChange, fixed = false }: { subItems: SubItem[]; onChange: (next: SubItem[]) => void; fixed?: boolean }) {
   const change = (sub: SubItem, patch: Partial<SubItem>) => onChange(subItems.map((s) => (s.key === sub.key ? { ...s, ...patch } : s)));
   return (
     <div className="overflow-x-auto rounded-xl border border-fg/5">
@@ -51,9 +51,9 @@ export function SubItemsTable({ subItems, onChange }: { subItems: SubItem[]; onC
                   </div>
                 </td>
                 <td className="px-1 py-1">
-                  <input type="number" step="0.01" min="0" disabled={diamond} aria-label={`Amount, sub-item ${n}`} placeholder={diamond ? 'Live Rate' : ''} value={diamond ? '' : s.amount} onChange={(e) => change(s, { amount: e.target.value })} className={`${cell} text-right`} />
+                  <input type="number" step="0.01" min="0" disabled={diamond || fixed} aria-label={`Amount, sub-item ${n}`} placeholder={diamond ? 'Live Rate' : ''} value={diamond ? '' : s.amount} onChange={(e) => change(s, { amount: e.target.value })} className={`${cell} text-right`} />
                 </td>
-                <td className="px-1 py-1"><input type="number" step="0.01" min="0" aria-label={`Labour, sub-item ${n}`} value={s.labour} onChange={(e) => change(s, { labour: e.target.value })} className={`${cell} text-right`} /></td>
+                <td className="px-1 py-1"><input type="number" step="0.01" min="0" disabled={fixed} aria-label={`Labour, sub-item ${n}`} value={s.labour} onChange={(e) => change(s, { labour: e.target.value })} className={`${cell} text-right`} /></td>
                 <td className="px-1 py-1 text-right">
                   <button type="button" onClick={() => onChange(subItems.filter((x) => x.key !== s.key))} aria-label={`Remove sub-item ${n}`} className="p-1.5 text-danger-400 rounded hover:bg-danger-500/20">
                     <Trash2 className="w-4 h-4" />
@@ -65,6 +65,7 @@ export function SubItemsTable({ subItems, onChange }: { subItems: SubItem[]; onC
         </tbody>
       </table>
       {subItems.length === 0 && <p className="text-center py-4 text-ink-500 text-sm">No sub-items. Add spring, stones or diamonds here if this item has them.</p>}
+      {fixed && subItems.length > 0 && <p className="px-3 py-2 border-t border-fg/5 text-xs text-ink-500">Amount and Labour are not added: the fixed price is the whole price.</p>}
     </div>
   );
 }
