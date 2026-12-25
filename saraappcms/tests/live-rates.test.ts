@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { GOLD_DERIVED_DEFAULTS, addGst, purityForMaterial, purityLabel, rateError, rateIdsToSave, removeGst, roundGoldRate, sortRates, staysZero } from '../src/utils/liveRates.ts';
+import { GOLD_DERIVED_DEFAULTS, addGst, purityChoices, purityForMaterial, purityLabel, rateError, rateIdsToSave, removeGst, roundGoldRate, sortRates, staysZero } from '../src/utils/liveRates.ts';
 
 describe('roundGoldRate', () => {
   it('rounds down when the last digit is 0-2', () => {
@@ -126,5 +126,23 @@ describe('purityForMaterial', () => {
     assert.equal(purityForMaterial('GOLD', '92.5'), '22K');
     assert.equal(purityForMaterial('PLATINUM', '999'), '950');
     assert.equal(purityForMaterial('GOLD', '18K'), '18K');
+  });
+});
+
+describe('purity choices of the item table', () => {
+  it('each metal has its purities and Fixed', () => {
+    assert.deepEqual(purityChoices('GOLD').map((c) => c.value), ['24K', '22K', '20K', '18K', '14K', '9K', 'FIXED']);
+    assert.deepEqual(purityChoices('SILVER'), [
+      { value: '92.5', label: 'Ornaments' },
+      { value: '999', label: 'Bar' },
+      { value: 'FIXED', label: 'Fixed' },
+    ]);
+    assert.deepEqual(purityChoices('PLATINUM').map((c) => c.value), ['950', 'FIXED']);
+  });
+
+  it('Fixed stays when the metal changes', () => {
+    assert.equal(purityForMaterial('SILVER', 'FIXED'), 'FIXED');
+    assert.equal(purityForMaterial('GOLD', 'FIXED'), 'FIXED');
+    assert.equal(purityForMaterial('PLATINUM', 'FIXED'), 'FIXED');
   });
 });

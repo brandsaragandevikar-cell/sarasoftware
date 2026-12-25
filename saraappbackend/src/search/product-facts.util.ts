@@ -153,7 +153,9 @@ export function productFacts(product: ProductForFacts): ProductFacts {
     // The name only counts when the sheet has no item type: a platinum ring is also named "Diamond Ring"
     (!item && /\bDIAMOND\b/.test(name));
 
-  const storedPurity = normalizePurity(first(metalPart?.purity, piece?.purity as string | undefined, text(meta['Purity']) || null));
+  // FIXED says how the product is priced (a set price), not its purity
+  const ownPurity = text(metalPart?.purity).toUpperCase() === 'FIXED' ? null : metalPart?.purity;
+  const storedPurity = normalizePurity(first(ownPurity, piece?.purity as string | undefined, text(meta['Purity']) || null));
   const purity = storedPurity ?? (primary === 'GOLD' ? goldPurity : primary === 'SILVER' ? SILVER_ORNAMENTS : null);
 
   const declared = text(product.product_type).toUpperCase() as ProductType;

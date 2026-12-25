@@ -133,3 +133,12 @@ describe('editPreviewBody', () => {
     assert.equal(editPreviewBody(p, rowFromProduct(p).row, false), null);
   });
 });
+
+describe('Fixed price on Edit Product', () => {
+  it('a Fixed row without weight is priced with its price line', () => {
+    const { row } = rowFromProduct(product());
+    const body = editPreviewBody(product(), { ...row, material: 'SILVER', purity: 'FIXED', gross: '', subItems: [], fixed_price: '1030' }, true);
+    assert.ok(body, 'a Fixed row needs no weight to be priced');
+    assert.equal(body.components[0].fixed_charge, 1030);
+  });
+});

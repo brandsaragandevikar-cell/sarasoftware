@@ -1,6 +1,6 @@
 /** Edit Product: a saved product as one row of the item table, and what is sent back when it is saved. */
 import { MAX_FEATURED, blankRow, keywordProblems, keywordsOf, rowName, type BulkRow, type PreviewBody } from './bulkProducts.ts';
-import { TAG_COLUMNS, itemComponents, itemFromSaved, itemProblems, netWeight, tagDetailsOf, type SavedComponent, type TagDetails } from './itemRow.ts';
+import { TAG_COLUMNS, isFixed, itemComponents, itemFromSaved, itemProblems, netWeight, tagDetailsOf, type SavedComponent, type TagDetails } from './itemRow.ts';
 import { linksMainFirst } from './photoList.ts';
 
 /** A product as GET /admin/products/:id gives it */
@@ -97,7 +97,7 @@ export function editPayload(row: BulkRow, original: BulkRow, opts: { writePrice:
     images: row.images.map((img, i) => ({ image_url: img.image_url, is_primary: img.is_primary, sort_order: i })),
     attributes,
     ...(tags.length > 0 ? { tag_details: Object.fromEntries(tags.map((key) => [key, row[key].trim()])) } : {}),
-    ...(opts.writePrice ? { gross_weight: Number(row.gross) || 0, net_weight: netWeight(row), components: itemComponents(row) } : {}),
+    ...(opts.writePrice ? { gross_weight: Number(row.gross) || 0, net_weight: Math.max(netWeight(row), 0), components: itemComponents(row) } : {}),
   };
 }
 
@@ -116,8 +116,9 @@ export function editProblems(row: BulkRow, opts: { checkPrice: boolean; featured
 export function editPreviewBody(p: ApiProduct, row: BulkRow, writePrice: boolean): PreviewBody | null {
   const place = { product_id: p.id, sku: row.sku.trim() || p.sku, category_id: row.category_id || undefined, branch_id: row.branch_ids?.[0] || undefined };
   if (writePrice) {
-    if (netWeight(row) <= 0 || !row.purity.trim()) return null;
-    return { ...place, net_weight: netWeight(row), components: itemComponents(row).map((c) => ({ ...c, metadata: undefined })) };
+    // A Fixed row is priced by its typed price, so it needs no weight
+    if (!row.purity.trim() || (!isFixed(row) && netWeight(row) <= 0)) return null;
+    return { ...place, net_weight: Math.max(netWeight(row), 0), components: itemComponents(row).map((c) => ({ ...c, metadata: undefined })) };
   }
   const saved = p.components ?? [];
   if (saved.length === 0) return null;

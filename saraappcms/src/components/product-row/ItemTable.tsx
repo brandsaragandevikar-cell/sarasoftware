@@ -5,7 +5,7 @@ import { useAuthStore } from '../../store/authStore';
 import { apiRequest } from '../../utils/api';
 import { purityForMaterial } from '../../utils/liveRates';
 import { labourAtTodaysRate, lessWeight, netWeight, type BulkRow, type LabourType, type PreviewBody } from '../../utils/bulkProducts';
-import { LABOUR_FIELD } from '../../utils/itemRow';
+import { LABOUR_FIELD, isFixed } from '../../utils/itemRow';
 import { amount, cell, head, headRight, inr } from './styles';
 
 /** Price of one row from the same pricing engine as the website. */
@@ -15,6 +15,8 @@ export interface Preview {
   metal_rate: number | null;
   rate_missing?: string;
   making_source?: 'PRODUCT' | 'RULE' | 'DEFAULT' | 'NONE';
+  /** A Fixed product: the price is the one typed, GST included */
+  fixed_price?: boolean;
   price_breakup: { gold: number; diamond: number; making: number; stone: number; other: number; subtotal: number; discount: number; gst: number; total: number };
 }
 
@@ -79,6 +81,9 @@ function ItemRow({ row, index, selected, problems, preview, body, onSelect, onCh
   const b = priced?.price_breakup;
   const labour = LABOUR_TYPES.find((t) => t.value === row.labour_type) ?? LABOUR_TYPES[0];
   const labourField = LABOUR_FIELD[row.labour_type];
+  // A Fixed row has a typed price including GST instead of rate and labour
+  const fixed = isFixed(row);
+  const none = <td className={`${amount} text-ink-400`}>–</td>;
   const text = (field: 'sku' | 'huid' | 'item' | 'sub_item' | 'size' | 'design_code', label: string) => (
     <td className="px-1 py-1">
       <input data-col={field} type="text" aria-label={`${label}, row ${n}`} value={row[field]} onChange={(e) => set({ [field]: e.target.value })} className={cell} />
@@ -108,51 +113,73 @@ function ItemRow({ row, index, selected, problems, preview, body, onSelect, onCh
           </select>
         </td>
         <td className="px-1 py-1">
-          <PurityInput material={row.material} value={row.purity} placeholder="22K" onChange={(purity) => set({ purity })} className={cell} />
+          <PurityInput forProduct material={row.material} value={row.purity} onChange={(purity) => set({ purity })} className={cell} />
         </td>
         <td className="px-1 py-1">
           <input data-col="gross" type="number" step="0.001" min="0" aria-label={`Gross weight, row ${n}`} value={row.gross} onChange={(e) => set({ gross: e.target.value })} className={`${cell} text-right`} />
         </td>
         <td className={`${amount} text-ink-400`}>{lessWeight(row).toFixed(3)}</td>
         <td className={`${amount} text-heading`}>{Math.max(netWeight(row), 0).toFixed(3)}</td>
-        <td className={amount}>{priced?.metal_rate ? inr(priced.metal_rate) : '–'}</td>
-        <td className="px-1 py-1">
-          <select
-            data-col="labour_type"
-            aria-label={`Labour rate type, row ${n}`}
-            value={row.labour_type}
-            onChange={(e) => {
-              const labour_type = e.target.value as LabourType;
-              const field = LABOUR_FIELD[labour_type];
-              const start = labour_type !== 'PERCENT' && !row[field] ? labourAtTodaysRate(row, priced?.metal_rate, labour_type) : '';
-              set({ labour_type, ...(start ? { [field]: start } : {}) });
-            }}
-            className={cell}
-          >
-            {LABOUR_TYPES.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}
-          </select>
-        </td>
-        <td className="px-1 py-1">
-          <input
-            data-col="labour"
-            type="number"
-            step="0.01"
-            min="0"
-            placeholder={labour.unit}
-            aria-label={`Labour ${labour.help}, row ${n}`}
-            value={row[labourField]}
-            onChange={(e) => set({ [labourField]: e.target.value })}
-            className={`${cell} text-right`}
-          />
-        </td>
-        <td className={amount} title={priced && priced.making_source !== 'PRODUCT' ? 'No labour typed: taken from Pricing Rules or Settings' : undefined}>
-          {b ? inr(b.making) : '–'}
-          {b && b.making > 0 && priced?.making_source !== 'PRODUCT' && <span className="text-warning-400"> *</span>}
-        </td>
-        <td className={amount}>{b ? inr(b.stone + b.other + b.diamond) : '–'}</td>
+        {fixed ? none : <td className={amount}>{priced?.metal_rate ? inr(priced.metal_rate) : '–'}</td>}
+        {fixed ? none : (
+          <td className="px-1 py-1">
+            <select
+              data-col="labour_type"
+              aria-label={`Labour rate type, row ${n}`}
+              value={row.labour_type}
+              onChange={(e) => {
+                const labour_type = e.target.value as LabourType;
+                const field = LABOUR_FIELD[labour_type];
+                const start = labour_type !== 'PERCENT' && !row[field] ? labourAtTodaysRate(row, priced?.metal_rate, labour_type) : '';
+                set({ labour_type, ...(start ? { [field]: start } : {}) });
+              }}
+              className={cell}
+            >
+              {LABOUR_TYPES.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}
+            </select>
+          </td>
+        )}
+        {fixed ? none : (
+          <td className="px-1 py-1">
+            <input
+              data-col="labour"
+              type="number"
+              step="0.01"
+              min="0"
+              placeholder={labour.unit}
+              aria-label={`Labour ${labour.help}, row ${n}`}
+              value={row[labourField]}
+              onChange={(e) => set({ [labourField]: e.target.value })}
+              className={`${cell} text-right`}
+            />
+          </td>
+        )}
+        {fixed ? none : (
+          <td className={amount} title={priced && priced.making_source !== 'PRODUCT' ? 'No labour typed: taken from Pricing Rules or Settings' : undefined}>
+            {b ? inr(b.making) : '–'}
+            {b && b.making > 0 && priced?.making_source !== 'PRODUCT' && <span className="text-warning-400"> *</span>}
+          </td>
+        )}
+        {fixed ? none : <td className={amount}>{b ? inr(b.stone + b.other + b.diamond) : '–'}</td>}
         <td className={`${amount} text-heading font-semibold`}>{b ? inr(b.subtotal - b.discount) : '–'}</td>
         <td className={amount}>{b ? inr(b.gst) : '–'}</td>
-        <td className={`${amount} text-gold-400 font-bold`}>{priced ? inr(priced.price) : '–'}</td>
+        {fixed ? (
+          <td className="px-1 py-1">
+            <input
+              data-col="fixed_price"
+              type="number"
+              step="0.01"
+              min="0"
+              placeholder="₹ incl. GST"
+              aria-label={`Price incl. GST, row ${n}`}
+              value={row.fixed_price ?? ''}
+              onChange={(e) => set({ fixed_price: e.target.value })}
+              className={`${cell} min-w-[96px] text-right font-bold`}
+            />
+          </td>
+        ) : (
+          <td className={`${amount} text-gold-400 font-bold`}>{priced ? inr(priced.price) : '–'}</td>
+        )}
         {actions && (
           <td className="px-1 py-1 whitespace-nowrap">
             <button type="button" disabled={!actions.canCopy} onClick={(e) => { e.stopPropagation(); actions.onCopy(key); }} aria-label={`Copy row ${n}`} title="Copy row" className="p-1.5 text-ink-400 hover:text-heading rounded hover:bg-fg/5 disabled:opacity-40">
@@ -188,18 +215,21 @@ export function RowPrice({ row, index, preview }: { row: BulkRow; index: number;
         : row.labour_type === 'PER_GRAM'
           ? ` (₹${row.labour_per_gram || 0} per g)`
           : ` (${row.labour_percent || 0}%)`;
-  const steps: Array<[string, number]> = [
-    [`${row.material.charAt(0)}${row.material.slice(1).toLowerCase()} (${netWeight(row).toFixed(3)} g × ${inr(preview.metal_rate ?? 0)})`, b.gold],
-    ...(b.diamond ? [['Diamond', b.diamond] as [string, number]] : []),
-    [`Labour${labour}`, b.making],
-    ['Other amount', b.stone + b.other],
-    ...(b.discount ? [['Discount', -b.discount] as [string, number]] : []),
-    ['Total without GST', b.subtotal - b.discount],
-    [`GST ${preview.gst_rate}%`, b.gst],
-  ];
+  const steps: Array<[string, number]> = preview.fixed_price
+    ? [['Total without GST', b.subtotal - b.discount], [`GST ${preview.gst_rate}%`, b.gst]]
+    : [
+        [`${row.material.charAt(0)}${row.material.slice(1).toLowerCase()} (${netWeight(row).toFixed(3)} g × ${inr(preview.metal_rate ?? 0)})`, b.gold],
+        ...(b.diamond ? [['Diamond', b.diamond] as [string, number]] : []),
+        [`Labour${labour}`, b.making],
+        ['Other amount', b.stone + b.other],
+        ...(b.discount ? [['Discount', -b.discount] as [string, number]] : []),
+        ['Total without GST', b.subtotal - b.discount],
+        [`GST ${preview.gst_rate}%`, b.gst],
+      ];
   return (
     <dl aria-label={`Price of row ${index + 1}`} className="mt-4 flex flex-wrap items-center justify-between gap-x-8 gap-y-3 bg-canvas border border-gold-500/25 rounded-xl px-5 py-3 text-sm">
       <div className="text-gold-400 font-bold">Row {index + 1}{row.sku && ` • ${row.sku}`}</div>
+      {preview.fixed_price && <div className="text-ink-400">Fixed price, GST included</div>}
       {steps.map(([label, value]) => (
         <div key={label}>
           <dt className="text-xs text-ink-400">{label}</dt>

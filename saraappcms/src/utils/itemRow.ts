@@ -33,8 +33,14 @@ export interface ItemPart {
   labour_percent: string;
   labour_fixed: string;
   labour_per_gram: string;
+  /** Purity Fixed: the price of the item including GST, as typed */
+  fixed_price?: string;
   subItems: SubItem[];
 }
+
+/** Purity of an item sold at a set price including GST, instead of by weight × Live Rate */
+export const FIXED = 'FIXED';
+export const isFixed = (item: Pick<ItemPart, 'purity'>) => item.purity.trim().toUpperCase() === FIXED;
 
 export interface TagDetails {
   huid: string;
@@ -128,8 +134,23 @@ const gramsOf = (s: SubItem) => num(s.weight) * (s.type === 'DIAMOND' ? CARAT_IN
 export const lessWeight = (item: Pick<ItemPart, 'subItems'>) => grams(item.subItems.reduce((sum, s) => sum + (s.less ? gramsOf(s) : 0), 0));
 export const netWeight = (item: Pick<ItemPart, 'gross' | 'subItems'>) => grams(num(item.gross) - lessWeight(item));
 
-/** Price lines in the form the pricing engine reads. The metal rate itself is never saved: it comes from Live Rates. */
+/**
+ * Price lines in the form the pricing engine reads. The metal rate itself is never saved: it comes from Live Rates.
+ * A Fixed item has no labour line: its metal line carries the price including GST in fixed_charge.
+ */
 export function itemComponents(item: ItemPart): SavedComponent[] {
+  const parts = item.subItems.map((s, i): SavedComponent => {
+    const metadata = { label: labelOf(s), less: s.less, n: i + 1 };
+    const shared = { weight: optional(s.weight), labour_type: 'FIXED', labour_amount: optional(s.labour), metadata };
+    return s.type === 'DIAMOND'
+      ? clean({ component_type: 'DIAMOND', material: 'DIAMOND', purity: s.quality.trim() || undefined, ...shared, weight_unit: 'CT', rate_source: 'DIAMOND' })
+      : clean({ component_type: s.type, ...shared, weight_unit: 'GM', fixed_charge: optional(s.amount) });
+  });
+  if (isFixed(item)) {
+    const weight = Math.max(netWeight(item), 0);
+    const price = optional(item.fixed_price ?? '');
+    return [clean({ component_type: 'METAL', material: item.material, purity: FIXED, weight, weight_unit: 'GM', rate_source: `${item.material}_${FIXED}`, fixed_charge: price }), ...parts];
+  }
   const purity = item.purity.trim();
   const base = { material: item.material, purity, weight: Math.max(netWeight(item), 0), weight_unit: 'GM' };
   const labour = labourOf(item);
@@ -150,28 +171,30 @@ export function itemComponents(item: ItemPart): SavedComponent[] {
         labour.trim() !== '' && Number(labour) === 0
         ? [{ component_type: 'MAKING', ...base, percentage_charge: 0, fixed_charge: 0 }]
         : [];
-  const parts = item.subItems.map((s, i): SavedComponent => {
-    const metadata = { label: labelOf(s), less: s.less, n: i + 1 };
-    const shared = { weight: optional(s.weight), labour_type: 'FIXED', labour_amount: optional(s.labour), metadata };
-    return s.type === 'DIAMOND'
-      ? clean({ component_type: 'DIAMOND', material: 'DIAMOND', purity: s.quality.trim() || undefined, ...shared, weight_unit: 'CT', rate_source: 'DIAMOND' })
-      : clean({ component_type: s.type, ...shared, weight_unit: 'GM', fixed_charge: optional(s.amount) });
-  });
   return [metal, ...making, ...parts];
 }
 
 /** What is wrong with the priced part of a row, in words for the person who typed it. */
 export function itemProblems(item: ItemPart): string[] {
   const problems: string[] = [];
-  if (!item.purity.trim()) problems.push('Purity is missing');
-  if (isBad(item.gross)) problems.push('Gross Wt must be a number');
-  else if (num(item.gross) <= 0) problems.push('Gross weight is missing');
-  else if (netWeight(item) <= 0) problems.push('Sub-items weigh as much as the gross weight or more');
-  const labour = labourOf(item);
-  if (isBad(labour)) problems.push('Labour must be a number');
-  // Without an amount the default making charge would be used, and that one follows the Live Rate
-  else if (item.labour_type === 'FIXED' && num(labour) <= 0) problems.push('Enter the Fixed labour in rupees');
-  else if (item.labour_type === 'PER_GRAM' && num(labour) <= 0) problems.push('Enter the labour in rupees per gram');
+  if (isFixed(item)) {
+    // The price is typed; a weight is optional and only kept for stock
+    const price = item.fixed_price ?? '';
+    if (isBad(price)) problems.push('Price including GST must be a number');
+    else if (num(price) <= 0) problems.push('Enter the price including GST');
+    if (isBad(item.gross)) problems.push('Gross Wt must be a number');
+    else if (num(item.gross) > 0 && netWeight(item) <= 0) problems.push('Sub-items weigh as much as the gross weight or more');
+  } else {
+    if (!item.purity.trim()) problems.push('Purity is missing');
+    if (isBad(item.gross)) problems.push('Gross Wt must be a number');
+    else if (num(item.gross) <= 0) problems.push('Gross weight is missing');
+    else if (netWeight(item) <= 0) problems.push('Sub-items weigh as much as the gross weight or more');
+    const labour = labourOf(item);
+    if (isBad(labour)) problems.push('Labour must be a number');
+    // Without an amount the default making charge would be used, and that one follows the Live Rate
+    else if (item.labour_type === 'FIXED' && num(labour) <= 0) problems.push('Enter the Fixed labour in rupees');
+    else if (item.labour_type === 'PER_GRAM' && num(labour) <= 0) problems.push('Enter the labour in rupees per gram');
+  }
   item.subItems.forEach((s, i) => {
     const n = i + 1;
     const wrong = (['weight', 'amount', 'labour'] as const).filter((f) => isBad(s[f]));
@@ -187,7 +210,10 @@ export function sameItem(a: ItemPart, b: ItemPart): boolean {
   const word = (v: string) => v.trim().toUpperCase().replace(/\s+/g, '');
   const typed = (v: string) => (v.trim() === '' ? '' : String(num(v)));
   if (word(a.material) !== word(b.material) || word(a.purity) !== word(b.purity) || num(a.gross) !== num(b.gross)) return false;
-  if (a.labour_type !== b.labour_type || typed(labourOf(a)) !== typed(labourOf(b))) return false;
+  // A Fixed item has its price instead of labour
+  if (isFixed(a) ? typed(a.fixed_price ?? '') !== typed(b.fixed_price ?? '') : a.labour_type !== b.labour_type || typed(labourOf(a)) !== typed(labourOf(b))) {
+    return false;
+  }
   if (a.subItems.length !== b.subItems.length) return false;
   return a.subItems.every((s, i) => {
     const t = b.subItems[i];
@@ -333,8 +359,10 @@ export function itemFromSaved(
     subItems.forEach((s, i) => (s.less = known[i] ?? true));
   }
 
+  // A Fixed metal line keeps the price including GST in fixed_charge
+  const fixedPrice = purity === FIXED ? positive(metal?.fixed_charge) : null;
   return {
-    item: { material: material || 'GOLD', purity, gross: grossText, ...labour, subItems },
+    item: { material: material || 'GOLD', purity, gross: grossText, ...labour, ...(purity === FIXED ? { fixed_price: fixedPrice === null ? '' : show(fixedPrice, 2) } : {}), subItems },
     unfit: reasons.length > 0 ? [...new Set(reasons)].join('; ') : null,
   };
 }

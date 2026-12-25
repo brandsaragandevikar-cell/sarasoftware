@@ -217,6 +217,38 @@ describe('tagDetailsOf', () => {
   });
 });
 
+describe('Fixed price', () => {
+  const fixed = (extra: Partial<ItemPart> = {}) => item({ material: 'SILVER', purity: 'FIXED', gross: '25', labour_percent: '12', fixed_price: '1030', ...extra });
+
+  it('a Fixed row is one metal line with the price, no labour', () => {
+    assert.deepEqual(itemComponents(fixed()), [
+      { component_type: 'METAL', material: 'SILVER', purity: 'FIXED', weight: 25, weight_unit: 'GM', rate_source: 'SILVER_FIXED', fixed_charge: 1030 },
+    ]);
+  });
+
+  it('a Fixed row needs a price, not a weight', () => {
+    assert.deepEqual(itemProblems(fixed({ gross: '' })), []);
+    assert.deepEqual(itemProblems(fixed({ fixed_price: '' })), ['Enter the price including GST']);
+    assert.deepEqual(itemProblems(fixed({ fixed_price: '0' })), ['Enter the price including GST']);
+    assert.deepEqual(itemProblems(fixed({ fixed_price: 'abc' })), ['Price including GST must be a number']);
+    assert.ok(itemProblems(fixed({ gross: 'x' })).includes('Gross Wt must be a number'));
+  });
+
+  it('a saved Fixed product reads back the same', () => {
+    const row = fixed();
+    const { item: read, unfit } = itemFromSaved({ components: itemComponents(row), gross_weight: 25 });
+    assert.equal(read.purity, 'FIXED');
+    assert.equal(read.fixed_price, '1030');
+    assert.equal(unfit, null);
+    assert.ok(sameItem(row, read));
+  });
+
+  it('sameItem compares the fixed price, not the labour', () => {
+    assert.ok(sameItem(fixed(), fixed({ labour_percent: '5' })));
+    assert.ok(!sameItem(fixed(), fixed({ fixed_price: '1050' })));
+  });
+});
+
 describe('the two copies', () => {
   const server = new URL('../../saraappbackend/src/products/item-row.ts', import.meta.url);
   it('the CMS and server copies are identical', { skip: !existsSync(server) && 'the server folder is not next to the CMS' }, () => {

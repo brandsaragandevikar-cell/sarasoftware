@@ -13,7 +13,7 @@ import { useSyncedBranches } from '../store/branchStore';
 import { API_BASE, apiRequest } from '../utils/api';
 import { MAX_FEATURED, blankSubItem, rowName, type BulkRow } from '../utils/bulkProducts';
 import type { CategoryAttribute } from '../utils/categoryAttributes';
-import { sameItem } from '../utils/itemRow';
+import { isFixed, sameItem } from '../utils/itemRow';
 import { purityLabel } from '../utils/liveRates';
 import type { Photo } from '../utils/photoList';
 import { editPayload, editPreviewBody, editProblems, rowFromProduct, type ApiProduct } from '../utils/productEdit';
@@ -284,7 +284,7 @@ export default function ProductForm() {
                   <Plus className="w-4 h-4" /> Add sub-item
                 </button>
               </div>
-              <SubItemsTable subItems={row.subItems} onChange={(subItems) => set({ subItems })} />
+              <SubItemsTable subItems={row.subItems} fixed={isFixed(row)} onChange={(subItems) => set({ subItems })} />
             </div>
           </fieldset>
 

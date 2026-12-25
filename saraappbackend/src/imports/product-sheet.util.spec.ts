@@ -125,3 +125,20 @@ describe('buildWorkbook', () => {
     expect(line).toEqual(['GBG-8829&GBG-8830', 1, 'Stone', 'SPRING', '', 'Yes', 0.7, 'g', 5000, '', 'p1']);
   });
 });
+
+describe('Fixed price products', () => {
+  const fixed = product({ components: [{ component_type: 'METAL', material: 'SILVER', purity: 'FIXED', weight: 4.8, weight_unit: 'GM', rate_source: 'SILVER_FIXED', fixed_charge: 1030 }] });
+
+  it('shows the purity Fixed and no labour', () => {
+    const cells = productCells(fixed, ctx);
+    expect([cells.get('purity'), cells.get('labour_type'), cells.get('labour')]).toEqual(['Fixed', '', '']);
+  });
+
+  it('lists Fixed in the allowed purities of every metal and explains Total + GST', () => {
+    const book = buildWorkbook([fixed], ctx, new Map(), [], { categories: [], subcategories: [], collections: [], stores: [] }, []);
+    const lists = xlsx.utils.sheet_to_json<Record<string, string>>(book.Sheets['Allowed values']);
+    for (const metal of ['Gold purity', 'Silver purity', 'Platinum purity']) expect(lists.map((l) => l[metal]).filter(Boolean)).toContain('Fixed');
+    const help = xlsx.utils.sheet_to_json<unknown[]>(book.Sheets['How to fill'], { header: 1 }).find((r) => r[0] === 'Products' && r[1] === 'Total + GST');
+    expect(help?.slice(2)).toEqual(['Only for Purity Fixed', 'The price on the website today. For Purity Fixed: the price including GST, which you can change.']);
+  });
+});

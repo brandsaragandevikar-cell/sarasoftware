@@ -50,6 +50,14 @@ describe('productFacts: CMS products', () => {
     expect(f).toMatchObject({ primary_metal: 'GOLD', purity: '14K', net_weight: 3 });
   });
 
+  it('a Fixed product shows the purity known elsewhere, never FIXED', () => {
+    const fixedSilver = { component_type: 'METAL', material: 'SILVER', purity: 'FIXED', weight: 25 };
+    expect(productFacts({ name: 'Silver bowl', metadata: { Purity: '999' }, components: [fixedSilver] })).toMatchObject({ primary_metal: 'SILVER', purity: '999' });
+    // Without another purity: the same as a silver product saved without a purity
+    expect(productFacts({ name: 'Silver bowl', components: [fixedSilver] }).purity).toBe(productFacts({ name: 'Silver bowl', components: [{ ...fixedSilver, purity: null }] }).purity);
+    expect(productFacts({ name: 'Gold coin', components: [{ ...fixedSilver, material: 'GOLD' }] }).purity).not.toBe('FIXED');
+  });
+
   it('classifies coins by type or category, not by name', () => {
     expect(productFacts({ name: 'Lakshmi 10g', product_type: 'COIN' }).is_coin).toBe(true);
     expect(productFacts({ name: 'Lakshmi 10g', category: { slug: 'coins-bullion' } })).toMatchObject({ is_coin: true, product_type: 'COIN' });

@@ -1,6 +1,6 @@
 /** "Add Multiple Products": what one table row holds, its checks and what is sent to the server. The item math is in itemRow.ts. */
 import { linksMainFirst, type Photo } from './photoList.ts';
-import { itemComponents, itemProblems, netWeight, newKey, type ItemPart, type LabourType, type TagDetails } from './itemRow.ts';
+import { isFixed, itemComponents, itemProblems, netWeight, newKey, type ItemPart, type LabourType, type TagDetails } from './itemRow.ts';
 
 export { blankSubItem, lessWeight, netWeight } from './itemRow.ts';
 export type { LabourType, SubItem, SubItemType } from './itemRow.ts';
@@ -78,6 +78,7 @@ export const blankRow = (above?: BulkRow): BulkRow => ({
   labour_percent: '',
   labour_fixed: '',
   labour_per_gram: '',
+  fixed_price: '',
   counter: above?.counter ?? '',
   tag_date: above?.tag_date ?? '',
   short_description: '',
@@ -121,7 +122,7 @@ export const rowName = (row: Pick<BulkRow, 'name' | 'item' | 'sub_item'>) =>
 export const isBlank = (row: BulkRow) =>
   ![
     row.sku, row.huid, row.item, row.sub_item, row.name, row.size, row.design_code, row.gross, row.labour_percent, row.labour_fixed,
-    row.labour_per_gram, row.short_description, row.keywords, row.brand,
+    row.labour_per_gram, row.fixed_price ?? '', row.short_description, row.keywords, row.brand,
   ].some((v) => v.trim()) &&
   row.subItems.length === 0 &&
   row.system_images.length === 0 &&
@@ -173,11 +174,12 @@ export function checkRows(rows: BulkRow[], featuredNow = 0): Record<string, stri
 
 /** Body for POST /pricing/product-preview, or null while the row cannot be priced yet. */
 export function previewBody(row: BulkRow, shared: SharedSettings): PreviewBody | null {
-  if (netWeight(row) <= 0 || !row.purity.trim()) return null;
+  // A Fixed row is priced by its typed price, so it needs no weight
+  if (!row.purity.trim() || (!isFixed(row) && netWeight(row) <= 0)) return null;
   return {
     category_id: (row.category_id ?? shared.category_id) || undefined,
     branch_id: (row.branch_ids ?? shared.branch_ids)[0] || undefined,
-    net_weight: netWeight(row),
+    net_weight: Math.max(netWeight(row), 0),
     components: itemComponents(row).map((c) => ({ ...c, metadata: undefined })),
   };
 }
@@ -199,7 +201,7 @@ export function rowPayload(row: BulkRow, shared: SharedSettings) {
     recommended_product_ids: row.recommended_product_ids,
     branch_ids: row.branch_ids ?? shared.branch_ids,
     gross_weight: num(row.gross),
-    net_weight: netWeight(row),
+    net_weight: Math.max(netWeight(row), 0),
     components: itemComponents(row),
     system_photos: linksMainFirst(row.system_images),
     images: row.images.map((img, i) => ({ ...img, sort_order: i })),

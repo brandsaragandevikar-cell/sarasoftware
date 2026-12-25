@@ -10,6 +10,7 @@ import { SearchableMultiSelect } from '../components/SearchableMultiSelect';
 import { useAuthStore } from '../store/authStore';
 import { useSyncedBranches } from '../store/branchStore';
 import { API_BASE, apiRequest } from '../utils/api';
+import { isFixed } from '../utils/itemRow';
 import type { Photo } from '../utils/photoList';
 import { PRODUCT_TYPES, SOLD_OUT_CHOICES } from '../utils/productOptions';
 import {
@@ -359,7 +360,7 @@ export default function ProductBulkForm() {
                 <Plus className="w-4 h-4" /> Add sub-item
               </button>
             </div>
-            <SubItemsTable subItems={selected.subItems} onChange={(subItems) => changeRow(selected.key, { subItems })} />
+            <SubItemsTable subItems={selected.subItems} fixed={isFixed(selected)} onChange={(subItems) => changeRow(selected.key, { subItems })} />
           </div>
 
           <div className={nextPart}>

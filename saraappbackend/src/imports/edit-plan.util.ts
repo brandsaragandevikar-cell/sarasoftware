@@ -7,6 +7,7 @@ import { GOLD_PURITIES, normalizeMetal, normalizePurity } from '../search/produc
 import {
   LABOUR_FIELD,
   TAG_COLUMNS,
+  isFixed,
   itemComponents,
   itemProblems,
   labourOf,
@@ -22,6 +23,7 @@ import {
 } from '../products/item-row';
 import { ATTRIBUTE_PREFIX, DIAMOND_QUALITIES, checkCells, findByName, lookalikeKey, newSlug, simple, type ImportContext, type PlannedProduct } from './import-plan.util';
 import {
+  FIXED_LABEL,
   LABOUR_TYPE_LABELS,
   METAL_LABELS,
   PRODUCT_COLUMNS,
@@ -106,6 +108,8 @@ const OLD_HEADERS = ['Making Charge %', 'Making Fixed Rs', 'Making Rs per gram',
 const READ_ONLY = new Set(PRODUCT_COLUMNS.filter((c) => c.readOnly).map((c) => c.key));
 const ITEM_KEYS = ['metal', 'purity', 'gross', 'labour_type', 'labour'];
 const TAG_KEYS = Object.keys(TAG_COLUMNS) as Array<keyof TagDetails>;
+/** What the download writes in Total + GST for a product without a price */
+const ON_REQUEST = 'on request';
 const NOT_CLEARABLE = new Set(['sku', 'status', 'product_type', 'is_featured', 'on_website_app', 'metal', 'purity', 'gross', 'labour_type']);
 const LABELS = new Map(PRODUCT_COLUMNS.map((c) => [c.key, c.header]));
 const label = (key: string) => LABELS.get(key) ?? `Attribute: ${key.slice(ATTRIBUTE_PREFIX.length)}`;
@@ -213,7 +217,8 @@ function purityProblems(item: ItemPart): string[] {
   const allowed: Record<string, readonly string[]> = { GOLD: GOLD_PURITIES, SILVER: ['92.5', '999'], PLATINUM: ['950'] };
   const options = allowed[item.material];
   const purity = item.purity.trim();
-  return purity && options && !options.includes(purity) ? [`Purity '${purity}' is not valid for ${item.material.toLowerCase()} (use ${options.join(', ')})`] : [];
+  if (!purity || !options || isFixed(item) || options.includes(purity)) return [];
+  return [`Purity '${purity}' is not valid for ${item.material.toLowerCase()} (use ${[...options, FIXED_LABEL].join(', ')})`];
 }
 
 /** The sub-items of a product from its lines on the Sub-items sheet, in the order of the column No. */
@@ -252,15 +257,19 @@ const subItemText = (s: SubItem | undefined) =>
         .join(' · ')
     : '';
 
+const purityText = (item: ItemPart) => (isFixed(item) ? FIXED_LABEL : item.purity);
+
 /** Old and new of the item columns and of every sub-item that differs */
 function itemChanges(before: ItemPart, after: ItemPart): FieldChange[] {
   const same = (a: string, b: string) => a.trim().toUpperCase() === b.trim().toUpperCase() || (a.trim() !== '' && b.trim() !== '' && Number(a) === Number(b));
   const pairs: Array<[string, string, string]> = [
     ['metal', METAL_LABELS[before.material] ?? before.material, METAL_LABELS[after.material] ?? after.material],
-    ['purity', before.purity, after.purity],
+    ['purity', purityText(before), purityText(after)],
     ['gross', before.gross, after.gross],
     ['labour_type', LABOUR_TYPE_LABELS[before.labour_type], LABOUR_TYPE_LABELS[after.labour_type]],
     ['labour', labourOf(before), labourOf(after)],
+    // A Fixed product: its price including GST, typed in Total + GST
+    ...(isFixed(after) ? [['total', isFixed(before) ? (before.fixed_price ?? '') : '', after.fixed_price ?? ''] as [string, string, string]] : []),
   ];
   const changes = pairs.filter(([, from, to]) => !same(from, to)).map(([key, from, to]) => ({ key, label: label(key), from, to }));
   for (let i = 0; i < Math.max(before.subItems.length, after.subItems.length); i++) {
@@ -308,6 +317,13 @@ function readItem(start: ItemPart, cells: Map<string, string>, subLines: SheetLi
     item[LABOUR_FIELD[item.labour_type]] = v.replace(/[,₹%\s]/g, '');
     return null;
   });
+  // Total + GST is read only, except for Purity Fixed: there it is the price. "On request" (no price yet) changes nothing.
+  if (isFixed(item)) {
+    take('total', (v) => {
+      if (v.trim().toLowerCase() !== ON_REQUEST) item.fixed_price = v.replace(/[,₹\s]/g, '');
+      return null;
+    });
+  }
   if (subLines) {
     const read = readSubItems(subLines);
     errors.push(...read.errors);
@@ -591,7 +607,7 @@ function planUpdate(
     // Price details are one unit: written again as a whole from the item as it is after this change
     patch.components = itemComponents(item) as unknown as Array<Record<string, unknown>>;
     fields.gross_weight = Number(item.gross) || 0;
-    fields.net_weight = netWeight(item);
+    fields.net_weight = Math.max(netWeight(item), 0);
   }
   result.patch = patch;
   return touched('is_featured') ? checked.isFeatured : undefined;
@@ -655,7 +671,7 @@ function planCreate(
     product_type: checked.productType ?? 'JEWELLERY',
     on_website_app: details.onWebsite ?? false,
     gross_weight: Number(item.gross),
-    net_weight: net,
+    net_weight: Math.max(net, 0),
     system_photos: linksOf(value('system_photos')),
   };
   const optional: Record<string, unknown> = {

@@ -2,7 +2,7 @@ import * as xlsx from 'xlsx';
 import { describe, expect, it } from 'vitest';
 import { planEdit, readEditSheets, type CurrentProduct, type EditRow } from './edit-plan.util';
 import type { ImportContext } from './import-plan.util';
-import { buildWorkbook } from './product-sheet.util';
+import { buildWorkbook, priceCells } from './product-sheet.util';
 
 const ctx: ImportContext = {
   categories: [
@@ -244,5 +244,90 @@ describe('planEdit', () => {
     const later = products.map((p) => (p.id === 'p1' ? { ...p, updated_at: new Date('2026-12-21T10:00:00Z') } : p));
     const row = rowOf(plan(change(download(), 'A-1', { HUID: 'X2' }), later).rows, 'A-1');
     expect([row.stale, row.warnings]).toEqual([true, ['This product was changed in the CMS after you downloaded the Excel. Replacing may bring back old values']]);
+  });
+});
+
+describe('Fixed price', () => {
+  // A silver bowl sold at a set price of ₹1,030 including GST
+  const fixedMetal = { component_type: 'METAL', material: 'SILVER', purity: 'FIXED', weight: 25, weight_unit: 'GM', rate_source: 'SILVER_FIXED', fixed_charge: 1030 };
+  const bowl = make('f1', 'F-1', { gross_weight: 25, net_weight: 25, components: [fixedMetal] });
+  const unpriced = make('f2', 'F-2', { gross_weight: 0, net_weight: 0, components: [{ ...fixedMetal, weight: 0, fixed_charge: null }] });
+  const list = [...products, bowl, unpriced];
+  const breakup = { making: 0, stone: 0, other: 0, diamond: 0, subtotal: 1000, discount: 0, gst: 30 };
+  const prices = new Map([['f1', priceCells({ price: 1030, metal_rate: null, price_breakup: breakup })], ['f2', priceCells({ price: 0, rate_missing: 'The fixed price is not set, so there is no price.', price_breakup: { ...breakup, subtotal: 0, gst: 0 } })]]);
+  const fixedDownload = () => buildWorkbook(list, ctx, prices, ['Ring size'], allowed, []);
+  const fixedPlan = (book: xlsx.WorkBook) => planEdit(readEditSheets(book), ctx, list, { canDelete: true });
+
+  it('a new line with Purity Fixed and Total + GST becomes a Fixed product, without Gross Wt', () => {
+    const book = fixedDownload();
+    const grid = gridOf(book, 'Products');
+    const headers = grid[0] as string[];
+    const line = headers.map(() => '' as unknown);
+    const set = (h: string, v: unknown) => (line[headers.indexOf(h)] = v);
+    set('Tag No / SKU', 'NEW-F');
+    set('Item', 'BOWL');
+    set('Metal', 'Silver');
+    set('Purity', 'Fixed');
+    set('Total + GST', 1030);
+    put(book, 'Products', [...grid, line]);
+    const row = rowOf(fixedPlan(book).rows, 'NEW-F');
+    expect([row.action, row.errors]).toEqual(['create', []]);
+    expect(row.product?.fields).toMatchObject({ gross_weight: 0, net_weight: 0 });
+    expect(row.product?.components).toEqual([{ component_type: 'METAL', material: 'SILVER', purity: 'FIXED', weight: 0, weight_unit: 'GM', rate_source: 'SILVER_FIXED', fixed_charge: 1030 }]);
+  });
+
+  it('a new Fixed line with a less sub-item but no Gross Wt saves weight 0, never below', () => {
+    const book = fixedDownload();
+    const grid = gridOf(book, 'Products');
+    const headers = grid[0] as string[];
+    const line = headers.map(() => '' as unknown);
+    for (const [h, v] of [['Tag No / SKU', 'NEW-G'], ['Item', 'PLATE'], ['Metal', 'Silver'], ['Purity', 'Fixed'], ['Total + GST', 2060]] as const) line[headers.indexOf(h)] = v;
+    put(book, 'Products', [...grid, line]);
+    put(book, 'Sub-items', [...gridOf(book, 'Sub-items'), ['NEW-G', 1, 'Stone', 'RUBY', '', 'Yes', 0.2, 'g', '', '', '']]);
+    const row = rowOf(fixedPlan(book).rows, 'NEW-G');
+    expect([row.action, row.errors]).toEqual(['create', []]);
+    expect(row.product?.fields).toMatchObject({ gross_weight: 0, net_weight: 0 });
+  });
+
+  it('an unchanged download of Fixed products is unchanged, also after it was saved as a file', () => {
+    const bytes = xlsx.write(fixedDownload(), { type: 'buffer', bookType: 'xlsx', compression: true }) as Buffer;
+    const { rows } = fixedPlan(xlsx.read(bytes, { type: 'buffer' }));
+    expect([rowOf(rows, 'F-1'), rowOf(rows, 'F-2')].map((r) => [r.sku, r.action, r.errors])).toEqual([['F-1', 'unchanged', []], ['F-2', 'unchanged', []]]);
+  });
+
+  it('a new Total + GST changes the fixed price, also for a tagged product', () => {
+    const row = rowOf(fixedPlan(change(fixedDownload(), 'F-1', { 'Total + GST': '₹1,050' })).rows, 'F-1');
+    expect([row.action, row.errors]).toEqual(['update', []]);
+    expect(row.changes).toEqual([{ key: 'total', label: 'Total + GST', from: '1030', to: '1050' }]);
+    expect(row.patch?.components).toEqual([{ ...fixedMetal, fixed_charge: 1050 }]);
+
+    const tagged = list.map((p) => (p.id === 'f1' ? { ...p, jewelleryPieces: [{ id: 'piece' }] } : p));
+    const again = planEdit(readEditSheets(change(fixedDownload(), 'F-1', { 'Total + GST': 1050 })), ctx, tagged, { canDelete: true });
+    expect([rowOf(again.rows, 'F-1').action, rowOf(again.rows, 'F-1').errors]).toEqual(['update', []]);
+  });
+
+  it('On request in Total + GST keeps the price', () => {
+    const { rows } = fixedPlan(change(fixedDownload(), 'F-1', { 'Total + GST': 'On request' }));
+    expect([rowOf(rows, 'F-1').action, rowOf(rows, 'F-1').errors]).toEqual(['unchanged', []]);
+  });
+
+  it('Total + GST of a 22K product is still ignored', () => {
+    const { rows } = fixedPlan(change(fixedDownload(), 'C-3', { 'Total + GST': 99999 }));
+    expect(rowOf(rows, 'C-3').action).toBe('unchanged');
+  });
+
+  it('a product made Fixed takes Total + GST as its price, and needs one', () => {
+    const made = rowOf(fixedPlan(change(fixedDownload(), 'A-1', { Purity: 'Fixed', 'Total + GST': 54000 })).rows, 'A-1');
+    expect([made.action, made.errors]).toEqual(['update', []]);
+    expect(made.changes.map((c) => [c.label, c.from, c.to])).toEqual([['Purity', '22K', 'Fixed'], ['Total + GST', '', '54000']]);
+    expect(made.patch?.components?.[0]).toMatchObject({ purity: 'FIXED', rate_source: 'GOLD_FIXED', fixed_charge: 54000 });
+
+    const missing = rowOf(fixedPlan(change(fixedDownload(), 'A-1', { Purity: 'Fixed' })).rows, 'A-1');
+    expect(missing.errors).toEqual(['Enter the price including GST']);
+  });
+
+  it('refuses a purity that is not one of the metal and names Fixed among the choices', () => {
+    const row = rowOf(fixedPlan(change(fixedDownload(), 'A-1', { Purity: '916' })).rows, 'A-1');
+    expect(row.errors).toEqual(["Purity '916' is not valid for gold (use 24K, 22K, 20K, 18K, 14K, 9K, Fixed)"]);
   });
 });
