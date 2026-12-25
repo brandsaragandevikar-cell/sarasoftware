@@ -5,7 +5,8 @@ import { applyInvoiceRounding } from '../common/utils/document-series.util';
 import { normalizeRatePerBaseUnit } from '../common/utils/metal-rate.util';
 import { setPriceFirstMessage } from '../common/utils/rate-rules.util';
 import { applyPriceHold, type SavedBillItem } from './price-hold.util';
-import { ENGINE_VERSION, calculatePrice, toRupees, type MakingCharge } from './price-kernel';
+import { FIXED_PRICE_MISSING, FIXED_PURITY, fixedLineOf, fixedPriceOf, splitFixedPrice } from './fixed-price.util';
+import { ENGINE_VERSION, calculatePrice, type MakingCharge } from './price-kernel';
 import { discountFromRule, makingFromRule, matchingRules, type ActivePricingRule } from './pricing-rules.util';
 import type {
   ActiveRateRecord,
@@ -24,9 +25,6 @@ import type {
 const CACHE_TTL_MS = 60_000;
 /** Rate used for diamonds saved without a quality */
 export const STANDARD_DIAMOND = 'STANDARD';
-/** Purity of a product sold at a set price: its metal line's fixed_charge is the price including GST */
-export const FIXED_PURITY = 'FIXED';
-const FIXED_PRICE_MISSING = 'The fixed price is not set, so there is no price.';
 const STANDARD_24K_FINENESS = 99.9;
 
 const DEFAULT_BILLING_CONFIG: EffectiveBillingConfig = {
@@ -445,9 +443,7 @@ export class PricingEngineService {
     billingConfig: EffectiveBillingConfig,
   ): Promise<ProductPriceBreakup> {
     const components = product.components ?? [];
-    const fixedLine = components.find(
-      (c) => (c.component_type || '').trim().toUpperCase() === 'METAL' && (c.purity || '').trim().toUpperCase() === FIXED_PURITY,
-    );
+    const fixedLine = fixedLineOf(components);
     if (fixedLine) return this.fixedPriceBreakup(product, fixedLine, snapshot, billingConfig);
     const metals: Array<{ weight: number; rate: number }> = [];
     const diamonds: Array<{ carats: number; rate: number }> = [];
@@ -587,9 +583,7 @@ export class PricingEngineService {
   ): ProductPriceBreakup {
     const material = (line.material || '').trim().toUpperCase() || null;
     const gst = this.gstFor(snapshot, { product_id: product.id, category_id: product.category_id, material, purity: FIXED_PURITY, branch_id: config.branch_id }, config);
-    const total = line.fixed_charge && line.fixed_charge > 0 ? line.fixed_charge : 0;
-    const subtotal = toRupees(new Prisma.Decimal(total).times(100).div(100 + gst.rate));
-    const gstAmount = new Prisma.Decimal(total).minus(subtotal).toNumber();
+    const { subtotal, gst: gstAmount, total } = splitFixedPrice(fixedPriceOf([line]) ?? 0, gst.rate);
     return {
       sku: product.sku,
       price: total,
@@ -757,6 +751,28 @@ export class PricingEngineService {
         branch_id: options?.branchId ?? billingConfig.branch_id,
       };
 
+      const fixedPrice = held ? held.fixed_price : item.auto?.fixed_price;
+      if (fixedPrice !== undefined) {
+        if (enforce && fixedPrice <= 0) throw new BadRequestException(`${item.item_name || 'Item'}: ${FIXED_PRICE_MISSING}`);
+        const line = this.fixedLine(item, fixedPrice, {
+          ...scope,
+          quantity: qty,
+          net_weight_gm: netWt,
+          gross_weight_gm: grossWt,
+          diamond_weight_ct: diamondWt,
+          gst: held ? { rate: held.gst_rate, rule_id: null } : this.gstFor(snapshot, { ...scope, purity: FIXED_PURITY }, billingConfig),
+          overallDiscountPercent: options?.overallDiscountPercent,
+        });
+        if (enforce && options?.requireReason) this.assertReason(item, line.typed_changes, item.override_reason?.trim() || held?.override_reason);
+        totals.subtotal += line.metal_value;
+        totals.discount += line.discount_amount;
+        totals.typedDiscount += line.typed_discount;
+        totals.gst += line.gst_amount;
+        if (material === 'GOLD') totals.gold += netWt * qty;
+        computedItems.push(line);
+        continue;
+      }
+
       // --- Rate ---
       const live = held ? null : await this.resolveComponentRate(snapshot, material, purity);
       const autoRate = held?.rate_per_gm ?? live?.ratePerBaseUnit ?? 0;
@@ -843,11 +859,7 @@ export class PricingEngineService {
       if (typedMaking && final.making !== calculatePrice({ ...base, ...autoMaking, metals }).making) changed('making charge');
       if (final.stone !== calculated.stone) changed('stone charge');
       const reason = item.override_reason?.trim() || (held?.override_reason ?? null);
-      if (enforce && options?.requireReason && typedChanges.length > 0 && (reason?.length ?? 0) < 3) {
-        throw new BadRequestException(
-          `${item.item_name || 'Item'}: the ${typedChanges.join(' and ')} was changed by hand. Please write the reason.`,
-        );
-      }
+      if (enforce && options?.requireReason) this.assertReason(item, typedChanges, reason);
 
       const calculatedTotal = held?.calculated_total ?? calculated.total;
       const typedDiscount = final.discount_rule_id ? 0 : final.discount;
@@ -948,6 +960,79 @@ export class PricingEngineService {
     };
   }
 
+  private assertReason(item: LinePricingInput, changes: string[], reason?: string | null) {
+    if (changes.length > 0 && (reason?.length ?? 0) < 3) {
+      throw new BadRequestException(
+        `${item.item_name || 'Item'}: the ${changes.join(' and ')} was changed by hand. Please write the reason.`,
+      );
+    }
+  }
+
+  /**
+   * A bill or quotation line of a Fixed product: the typed price, GST included. Weight, Live Rate, making and stone
+   * charges do not count, not even typed ones; only a discount changes it.
+   */
+  private fixedLine(
+    item: LinePricingInput,
+    price: number,
+    facts: {
+      material: string;
+      purity: string;
+      quantity: number;
+      net_weight_gm: number;
+      gross_weight_gm: number;
+      diamond_weight_ct: number;
+      gst: { rate: number; rule_id: string | null };
+      overallDiscountPercent?: number;
+    },
+  ): LinePricingComputed {
+    const { held } = item;
+    const full = new Prisma.Decimal(price).times(facts.quantity).toNumber();
+    const percent = facts.overallDiscountPercent ?? item.discount_percent;
+    const split = splitFixedPrice(full, facts.gst.rate, percent !== undefined ? { percent } : { amount: item.discount_amount });
+    const typedChanges = [...new Set([...(held?.typed_changes ?? []), ...(item.changed_facts ?? [])])];
+    const calculatedTotal = held?.calculated_total ?? full;
+    const rateSource: LinePricingComputed['rate_source'] = held ? 'HELD' : price > 0 ? 'FIXED_PRICE' : 'NOT_SET';
+    const common = {
+      quantity: facts.quantity,
+      net_weight_gm: facts.net_weight_gm,
+      gross_weight_gm: facts.gross_weight_gm,
+      diamond_weight_ct: facts.diamond_weight_ct,
+      rate_per_gm: 0,
+      rate_source: rateSource,
+      metal_value: split.subtotal,
+      stone_charge: 0,
+      gst_rate: facts.gst.rate,
+      gst_amount: split.gst,
+      line_total: split.total,
+      typed_discount: split.typed_discount,
+      typed_changes: typedChanges,
+      calculated_total: calculatedTotal,
+      fixed_price: price,
+    };
+    return {
+      ...common,
+      material: facts.material,
+      purity: facts.purity,
+      making_charge: 0,
+      making_charge_percent: 0,
+      discount_amount: split.discount,
+      taxable_amount: split.taxable,
+      snapshot: {
+        engine: ENGINE_VERSION,
+        priced_at: held?.priced_at ?? new Date().toISOString(),
+        ...common,
+        live_rate_id: null,
+        making: { source: 'NONE', rule_id: null, amount: 0 },
+        discount: split.discount,
+        discount_rule_id: null,
+        discount_incl_gst: split.discount_incl_gst,
+        gst_rule_id: facts.gst.rule_id,
+        reason: typedChanges.length > 0 ? item.override_reason?.trim() || (held?.override_reason ?? null) : null,
+      },
+    };
+  }
+
   /**
    * Derives default making, stone, and diamond pricing rules from a JewelleryPiece and its linked Product.
    */
@@ -988,6 +1073,11 @@ export class PricingEngineService {
     if (productStone > 0) stoneFixed = productStone;
     if (diamonds.length === 0 && (piece.diamond_weight_ct ?? 0) > 0) diamonds = [{ carats: piece.diamond_weight_ct!, purity: null }];
 
+    const fixedPrice = fixedPriceOf(components);
+    if (fixedPrice !== undefined) {
+      return { fixed_price: fixedPrice, stone_charge: 0, diamond_weight_ct: diamonds.reduce((sum, d) => sum + d.carats, 0) };
+    }
+
     let rateMissing: string | null = null;
     let diamondValue = 0;
     if (diamonds.length > 0 && (piece.material || 'GOLD').trim().toUpperCase() !== 'DIAMOND') {
@@ -1021,6 +1111,7 @@ export class PricingEngineService {
       ...(Object.values(making).some((v) => v !== undefined) ? { making } : {}),
       stone_charge: defaults.stone_charge,
       rate_missing: defaults.rate_missing,
+      ...(defaults.fixed_price !== undefined ? { fixed_price: defaults.fixed_price } : {}),
     };
   }
 

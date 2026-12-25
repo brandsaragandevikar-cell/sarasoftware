@@ -1,6 +1,9 @@
-import { Injectable, ForbiddenException, Optional } from '@nestjs/common';
+import { BadRequestException, Injectable, ForbiddenException, NotFoundException, Optional } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { PricingEngineService } from '../pricing-engine/pricing-engine.service';
+import { splitFixedPrice } from '../pricing-engine/fixed-price.util';
+import { calculatePrice } from '../pricing-engine/price-kernel';
+import { applyInvoiceRounding } from '../common/utils/document-series.util';
 import { CreateQuotationDto, MakingChargeType } from './dto/create-quotation.dto';
 import { CollectReceiptDto } from './dto/collect-receipt.dto';
 import { Role, PaymentStatus, SchemeOpeningSource, AssignmentStatus } from '@prisma/client';
@@ -26,6 +29,7 @@ export class StaffService {
     staffName: string = 'Sales Executive',
     actorRole?: string,
   ) {
+    if (dto.product_sku?.trim()) return this.quoteProduct(dto, dto.product_sku.trim(), staffName);
     const isFixedMaking = dto.making_charge_type === MakingChargeType.FIXED;
     const priced = await this.pricing.computeLineItemsPricing(
       [
@@ -86,6 +90,69 @@ export class StaffService {
           gstAmount: line.gst_amount,
           roundingAmount: priced.roundingAmount,
           finalPayableTotal: priced.grossBillTotal,
+        },
+        validTill: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString(),
+      },
+    };
+  }
+
+  /** Quotation for a product of the catalogue, by its code: the price of the product, less a typed discount. */
+  private async quoteProduct(dto: CreateQuotationDto, sku: string, staffName: string) {
+    const product = await this.prisma.product.findFirst({
+      where: { sku: { equals: sku, mode: 'insensitive' }, is_deleted: false },
+      include: { components: true },
+    });
+    if (!product) throw new NotFoundException(`No product with code ${sku}`);
+    const price = await this.pricing.calculatePriceBreakup(product.id, { branchId: dto.branch_id });
+    if (price.rate_missing || price.price <= 0) {
+      throw new BadRequestException(`${product.sku}: ${price.rate_missing ?? 'This product has no price.'}`);
+    }
+
+    const parts = price.price_breakup;
+    const typed = dto.discount_amount ?? 0;
+    let amounts: { discount: number; taxable: number; gst: number; total: number };
+    let roundingAmount = 0;
+    if (price.fixed_price) {
+      amounts = splitFixedPrice(price.price, price.gst_rate, { amount: typed });
+    } else {
+      // The bigger of the discount rule and the typed discount applies, as on a bill
+      amounts = calculatePrice({ metals: [], stone: parts.subtotal, typed_discount: { amount: Math.max(parts.discount, typed) }, gst_rate: price.gst_rate });
+      const rounded = applyInvoiceRounding(amounts.total, price.rounding_mode);
+      roundingAmount = rounded.roundingAmount;
+      amounts = { ...amounts, total: rounded.roundedTotal };
+    }
+
+    const metal = product.components.find((c) => c.component_type === 'METAL');
+    return {
+      success: true,
+      data: {
+        quotationId: `QTE-${Date.now().toString().slice(-6)}`,
+        createdAt: new Date().toISOString(),
+        staffName,
+        customerName: dto.customer_name,
+        customerPhone: normalizePhone(dto.customer_phone),
+        product: {
+          id: product.id,
+          sku: product.sku,
+          name: product.name,
+          material: metal?.material ?? '',
+          purity: price.fixed_price ? '' : (metal?.purity ?? ''),
+          weightGm: product.net_weight ?? metal?.weight ?? 0,
+          ratePerGram: price.metal_rate ?? 0,
+        },
+        fixedPrice: Boolean(price.fixed_price),
+        breakup: {
+          goldValue: parts.gold,
+          makingCharge: parts.making,
+          makingChargeRate: 0,
+          makingChargeType: MakingChargeType.FIXED,
+          stoneValue: parts.diamond + parts.stone + parts.other,
+          discount: amounts.discount,
+          taxableSubtotal: amounts.taxable,
+          gstRate: `${price.gst_rate}%`,
+          gstAmount: amounts.gst,
+          roundingAmount,
+          finalPayableTotal: amounts.total,
         },
         validTill: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString(),
       },

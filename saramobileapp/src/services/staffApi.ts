@@ -5,10 +5,12 @@ export interface QuotationRequest {
   customer_name: string;
   customer_phone: string;
   product_id?: string;
-  product_name: string;
-  material: string;
-  purity: string;
-  weight_gm: number;
+  /** Product code: the server takes name, metal, weight and price from the product */
+  product_sku?: string;
+  product_name?: string;
+  material?: string;
+  purity?: string;
+  weight_gm?: number;
   rate_per_gram?: number;
   making_charge_type?: 'FIXED' | 'PERCENT';
   making_charge_value?: number;
@@ -30,6 +32,8 @@ export interface QuotationResult {
     weightGm: number;
     ratePerGram: number;
   };
+  /** Sold at a set price that includes GST */
+  fixedPrice?: boolean;
   breakup: {
     goldValue: number;
     makingCharge: number;

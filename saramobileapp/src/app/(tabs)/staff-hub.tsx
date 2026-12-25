@@ -122,6 +122,8 @@ export default function StaffHubScreen() {
   // Sales Executive Quote State
   const [custName, setCustName] = useState('Ramesh Patel');
   const [custPhone, setCustPhone] = useState('+91 98980 45120');
+  // A product code replaces name, weight, rate and making
+  const [quoteSku, setQuoteSku] = useState('');
   const [productName, setProductName] = useState('Royal Antique 22K Gold Necklace');
   const [weightGm, setWeightGm] = useState('14.85');
   const [goldRate, setGoldRate] = useState('');
@@ -830,8 +832,9 @@ export default function StaffHubScreen() {
   };
 
   const handleGenerateQuote = async () => {
+    const sku = quoteSku.trim();
     const wt = parseFloat(weightGm);
-    if (!wt) {
+    if (!sku && !wt) {
       Alert.alert('Validation Error', 'Please enter a valid weight');
       return;
     }
@@ -845,13 +848,17 @@ export default function StaffHubScreen() {
       branch_id: salesBranchId || undefined,
       customer_name: custName,
       customer_phone: normalizeIndianPhone(custPhone),
-      product_name: productName,
-      material: 'GOLD',
-      purity: '22K',
-      weight_gm: wt,
-      rate_per_gram: typedNumber(goldRate),
-      making_charge_type: 'PERCENT',
-      making_charge_value: typedNumber(makingPct),
+      ...(sku
+        ? { product_sku: sku }
+        : {
+            product_name: productName,
+            material: 'GOLD',
+            purity: '22K',
+            weight_gm: wt,
+            rate_per_gram: typedNumber(goldRate),
+            making_charge_type: 'PERCENT' as const,
+            making_charge_value: typedNumber(makingPct),
+          }),
       discount_amount: parseFloat(discount) || 0,
       });
       setQuotationModal(result);
@@ -1567,23 +1574,43 @@ export default function StaffHubScreen() {
                     />
                   </View>
                 </View>
-                <Text style={styles.fieldLabel}>Product Name</Text>
-                <TextInput style={styles.textInput} value={productName} onChangeText={setProductName} />
+                <Text style={styles.fieldLabel}>Product Code (empty = custom order)</Text>
+                <TextInput
+                  style={styles.textInput}
+                  value={quoteSku}
+                  onChangeText={(code) => {
+                    // The example discount of the form must not lower a product's price unnoticed
+                    if (!quoteSku.trim() && code.trim()) setDiscount('');
+                    setQuoteSku(code);
+                    setQuotationModal(null);
+                  }}
+                  placeholder="e.g. SVR-101"
+                  autoCapitalize="characters"
+                  autoCorrect={false}
+                />
+                {!quoteSku.trim() && (
+                  <>
+                    <Text style={styles.fieldLabel}>Product Name</Text>
+                    <TextInput style={styles.textInput} value={productName} onChangeText={setProductName} />
+                    <View style={styles.inputRow}>
+                      <View style={{ flex: 1, marginRight: 8 }}>
+                        <Text style={styles.fieldLabel}>Weight (gm)</Text>
+                        <TextInput style={styles.textInput} value={weightGm} onChangeText={setWeightGm} keyboardType="numeric" />
+                      </View>
+                      <View style={{ flex: 1 }}>
+                        <Text style={styles.fieldLabel}>22K Rate (empty = today)</Text>
+                        <TextInput style={styles.textInput} value={goldRate} onChangeText={setGoldRate} keyboardType="numeric" />
+                      </View>
+                    </View>
+                  </>
+                )}
                 <View style={styles.inputRow}>
-                  <View style={{ flex: 1, marginRight: 8 }}>
-                    <Text style={styles.fieldLabel}>Weight (gm)</Text>
-                    <TextInput style={styles.textInput} value={weightGm} onChangeText={setWeightGm} keyboardType="numeric" />
-                  </View>
-                  <View style={{ flex: 1 }}>
-                    <Text style={styles.fieldLabel}>22K Rate (empty = today)</Text>
-                    <TextInput style={styles.textInput} value={goldRate} onChangeText={setGoldRate} keyboardType="numeric" />
-                  </View>
-                </View>
-                <View style={styles.inputRow}>
-                  <View style={{ flex: 1, marginRight: 8 }}>
-                    <Text style={styles.fieldLabel}>Making % (empty = rule)</Text>
-                    <TextInput style={styles.textInput} value={makingPct} onChangeText={setMakingPct} keyboardType="numeric" />
-                  </View>
+                  {!quoteSku.trim() && (
+                    <View style={{ flex: 1, marginRight: 8 }}>
+                      <Text style={styles.fieldLabel}>Making % (empty = rule)</Text>
+                      <TextInput style={styles.textInput} value={makingPct} onChangeText={setMakingPct} keyboardType="numeric" />
+                    </View>
+                  )}
                   <View style={{ flex: 1 }}>
                     <Text style={styles.fieldLabel}>Discount (₹)</Text>
                     <TextInput style={styles.textInput} value={discount} onChangeText={setDiscount} keyboardType="numeric" />
@@ -1608,10 +1635,14 @@ export default function StaffHubScreen() {
                         ₹{quotationModal.breakup.finalPayableTotal.toLocaleString('en-IN')}
                       </Text>
                     </View>
+                    <Text style={styles.searchResultSub}>{quotationModal.product.name}</Text>
                     <Text style={styles.searchResultSub}>
-                      Gold: ₹{quotationModal.breakup.goldValue.toLocaleString('en-IN')} • Making: ₹
-                      {quotationModal.breakup.makingCharge.toLocaleString('en-IN')} • GST: ₹
-                      {quotationModal.breakup.gstAmount.toLocaleString('en-IN')}
+                      {quotationModal.fixedPrice
+                        ? `Fixed price, GST included • Without GST: ₹${quotationModal.breakup.taxableSubtotal.toLocaleString('en-IN')}`
+                        : `Metal: ₹${quotationModal.breakup.goldValue.toLocaleString('en-IN')} • Making: ₹${quotationModal.breakup.makingCharge.toLocaleString('en-IN')}`}
+                      {!quotationModal.fixedPrice && quotationModal.breakup.stoneValue > 0 &&
+                        ` • Stones: ₹${quotationModal.breakup.stoneValue.toLocaleString('en-IN')}`}
+                      {` • GST: ₹${quotationModal.breakup.gstAmount.toLocaleString('en-IN')}`}
                     </Text>
                   </View>
                 )}

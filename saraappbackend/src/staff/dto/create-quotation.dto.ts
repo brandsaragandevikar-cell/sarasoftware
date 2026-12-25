@@ -1,4 +1,4 @@
-import { IsString, IsNumber, IsOptional, IsEnum, Min } from 'class-validator';
+import { IsString, IsNumber, IsOptional, IsEnum, Min, ValidateIf } from 'class-validator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { IsIndianMobile } from '../../common/utils/phone.util';
 
@@ -6,6 +6,9 @@ export enum MakingChargeType {
   FIXED = 'FIXED',
   PERCENT = 'PERCENT',
 }
+
+/** With a product code the server knows these; for a custom order staff type them. */
+const withoutCode = (dto: CreateQuotationDto) => !dto.product_sku?.trim();
 
 export class CreateQuotationDto {
   @ApiProperty({ example: 'Ramesh Patel' })
@@ -22,22 +25,31 @@ export class CreateQuotationDto {
   @IsString()
   product_id?: string;
 
-  @ApiProperty({ example: 'Royal Antique 22K Gold Necklace' })
+  @ApiPropertyOptional({ example: 'SVR-101', description: 'Product code: name, metal, weight and price come from the product' })
+  @IsOptional()
   @IsString()
-  product_name!: string;
+  product_sku?: string;
 
-  @ApiProperty({ example: 'GOLD' })
+  @ApiPropertyOptional({ example: 'Royal Antique 22K Gold Necklace' })
+  @ValidateIf(withoutCode)
   @IsString()
-  material!: string;
+  product_name?: string;
 
-  @ApiProperty({ example: '22K' })
+  @ApiPropertyOptional({ example: 'GOLD' })
+  @ValidateIf(withoutCode)
   @IsString()
-  purity!: string;
+  material?: string;
 
-  @ApiProperty({ example: 14.85, description: 'Net gold weight in grams' })
+  @ApiPropertyOptional({ example: '22K' })
+  @ValidateIf(withoutCode)
+  @IsString()
+  purity?: string;
+
+  @ApiPropertyOptional({ example: 14.85, description: 'Net gold weight in grams' })
+  @ValidateIf(withoutCode)
   @IsNumber()
   @Min(0.01)
-  weight_gm!: number;
+  weight_gm?: number;
 
   @ApiPropertyOptional({ example: 'branch-uuid', description: 'Optional showroom branch ID for branch tax & rounding rules' })
   @IsOptional()
@@ -69,5 +81,6 @@ export class CreateQuotationDto {
   @ApiPropertyOptional({ example: 500, description: 'Discount in INR' })
   @IsOptional()
   @IsNumber()
+  @Min(0)
   discount_amount?: number;
 }

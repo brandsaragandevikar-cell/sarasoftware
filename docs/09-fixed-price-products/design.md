@@ -1,6 +1,6 @@
 # Purity dropdown and Fixed price: step 1, products
 
-Date: 24 December 2026. Status: draft, waiting for approval. Step 2 (bills charge the same fixed price) comes after this one.
+Date: 24 December 2026. Status: step 1 built 24 December 2026; step 2 (bills, quotations, tags) built 25 December 2026, see section 7.
 
 ## 1. What you asked for
 
@@ -34,7 +34,7 @@ Why: some items are sold at a set price, not by weight × Live Rate.
 | Rounding | None: the price is exactly what you typed. |
 | Purity shown to customers | "Fixed" is not a purity: the website and app show the purity of the tagged piece or of the ERP sheet when it is known, otherwise the same as for a product without a purity today. |
 | Products Excel | Purity can be Fixed. For a Fixed row, Total + GST is the price including GST and can be changed; for other rows it stays read only. The check page shows old → new. |
-| Bills, quotations, price tags | Step 2. Until then they price by weight, as today. |
+| Bills, quotations, price tags | Step 2: see section 7. |
 | "Also apply ... to all pending pieces" (Edit Product) | Unchanged in step 1: those products keep the purity of their own piece. |
 
 ## 3. The screens
@@ -86,3 +86,18 @@ Parts:
 ## 6. Left to the builder
 
 Wording of notes and hints, the exact look of the Fixed row, test data.
+
+## 7. Step 2: bills, quotations and price tags
+
+| Question | Decision |
+|---|---|
+| Price on a bill | The typed price, GST included, for each piece. Weight, Live Rate, making and stone charges do not count, not even when a manager types them. |
+| Discount | Allowed, within the same limits. It comes off the price including GST: ₹1,030 less ₹30 = ₹1,000. The bill saves its part without GST, so the amounts add up. Pricing Rule discounts do not apply. |
+| Pending bill | Keeps its price for 24 hours, like other items. |
+| No price set | The bill or quotation is refused: "The fixed price is not set, so there is no price." |
+| Bill PDF | "Fixed" in the Rate column, "-" for Making. |
+| Barcode screen | Shows the fixed price. Tagging a piece or correcting its weight keeps the price of a Fixed product. |
+| Quotation (mobile app) | A Product Code box. With a code, the price comes from the product; without one, a custom order as before. |
+
+Built in `fixed-price.util.ts` (the split) and `computeLineItemsPricing` (the line), so all of these use one calculation.
+No database change.
