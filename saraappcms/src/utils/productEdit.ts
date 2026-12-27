@@ -1,6 +1,6 @@
 /** Edit Product: a saved product as one row of the item table, and what is sent back when it is saved. */
 import { MAX_FEATURED, blankRow, keywordProblems, keywordsOf, rowName, type BulkRow, type PreviewBody } from './bulkProducts.ts';
-import { TAG_COLUMNS, isFixed, itemComponents, itemFromSaved, itemProblems, netWeight, tagDetailsOf, type SavedComponent, type TagDetails } from './itemRow.ts';
+import { TAG_COLUMNS, isFixed, itemComponents, itemFromSaved, itemProblems, netWeight, tagDetailsOf, tagProblems, type SavedComponent, type TagDetails } from './itemRow.ts';
 import { linksMainFirst } from './photoList.ts';
 
 /** A product as GET /admin/products/:id gives it */
@@ -107,7 +107,7 @@ export function editProblems(row: BulkRow, opts: { checkPrice: boolean; featured
   if (!row.sku.trim()) problems.push('Tag No is missing');
   if (!rowName(row)) problems.push('Name on website is missing');
   if (opts.checkPrice) problems.push(...itemProblems(row));
-  problems.push(...keywordProblems(row));
+  problems.push(...tagProblems(row), ...keywordProblems(row));
   if (row.is_featured && opts.featuredElsewhere + 1 > MAX_FEATURED) problems.push(`The homepage can feature only ${MAX_FEATURED} products`);
   return problems;
 }

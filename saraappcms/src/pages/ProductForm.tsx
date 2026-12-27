@@ -7,6 +7,7 @@ import { FormSection } from '../components/product-row/FormSection';
 import { ItemTable, type Preview } from '../components/product-row/ItemTable';
 import { SubItemsTable } from '../components/product-row/SubItemsTable';
 import { cell, nextPart, partTitle, tallCell } from '../components/product-row/styles';
+import { TagDetailsPart } from '../components/product-row/TagDetailsPart';
 import { SearchableMultiSelect } from '../components/SearchableMultiSelect';
 import { useAuthStore } from '../store/authStore';
 import { useSyncedBranches } from '../store/branchStore';
@@ -57,8 +58,6 @@ const listOf = <T extends Option = Option>(json: unknown): T[] => {
   while (data && !Array.isArray(data)) data = (data as { data?: unknown }).data;
   return (data as T[]) ?? [];
 };
-/** The ERP writes tag dates in many ways; only a real date gets the date box */
-const isDay = (v: string) => v === '' || /^\d{4}-\d{2}-\d{2}$/.test(v);
 
 /** Edit Product: one row of the item table of Add Multiple Products, filled with the saved product. */
 export default function ProductForm() {
@@ -291,6 +290,10 @@ export default function ProductForm() {
           <div className={nextPart}>
             <SystemPhotos photos={row.system_images} onChange={editPhotos('system_images')} {...photoForm} />
           </div>
+
+          <div className={nextPart}>
+            <TagDetailsPart row={row} preview={preview} onChange={set} />
+          </div>
         </FormSection>
 
         <FormSection icon={Globe} title="Website & app">
@@ -303,17 +306,13 @@ export default function ProductForm() {
 
           {/* In this order every row is full with 6, 4 and 2 columns, as on Add Multiple Products */}
           <div className={`${nextPart} grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 min-[100rem]:grid-cols-6 gap-4 text-xs text-ink-400`}>
-            <label className="sm:col-span-2">
+            <label className="sm:col-span-2 xl:col-span-3">
               <span className="block mb-1">Name on website</span>
               <input type="text" placeholder={rowName({ ...row, name: '' })} value={row.name} onChange={(e) => set({ name: e.target.value })} className={tallCell} />
             </label>
-            <label>
+            <label className="sm:col-span-2 xl:col-span-1">
               <span className="block mb-1">Counter Name</span>
               <input type="text" value={row.counter} onChange={(e) => set({ counter: e.target.value })} className={tallCell} />
-            </label>
-            <label>
-              <span className="block mb-1">Tag Date</span>
-              <input type={isDay(row.tag_date) ? 'date' : 'text'} value={row.tag_date} onChange={(e) => set({ tag_date: e.target.value })} className={tallCell} />
             </label>
             <label>
               <span className="block mb-1">Product Type</span>

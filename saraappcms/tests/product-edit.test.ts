@@ -87,6 +87,14 @@ describe('editPayload', () => {
     assert.deepEqual(sent.tag_details, { huid: 'NEW1' });
   });
 
+  it('sends only the tag details of System details that were changed; an emptied one as empty text', () => {
+    const { row } = rowFromProduct(product({ metadata: { Item: 'BANGLES', 'Vch No': 1204, Pcs: '2', MRP: '1,50,000', 'Di. Wt': '3.99', 'Labour Rate': 850 } }));
+    assert.deepEqual([row.vch_no, row.pcs, row.mrp, row.di_wt, row.labour_rate], ['1204', '2', '150000', '3.99', '850']);
+    const sent = editPayload({ ...row, center: 'MAIN', pcs: '', di_wt: '4.1' }, row, { writePrice: false, attributes: {} });
+    assert.deepEqual(sent.tag_details, { center: 'MAIN', pcs: '', di_wt: '4.1' });
+    assert.equal('components' in sent, false);
+  });
+
   it('empties brand, category and description with null', () => {
     const { row } = rowFromProduct(product({ brand: 'SARA' }));
     const sent = editPayload({ ...row, brand: ' ', category_id: null, short_description: '' }, row, { writePrice: false, attributes: { ring_size: ' ' } });

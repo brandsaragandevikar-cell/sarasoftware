@@ -1,6 +1,6 @@
 /** "Add Multiple Products": what one table row holds, its checks and what is sent to the server. The item math is in itemRow.ts. */
 import { linksMainFirst, type Photo } from './photoList.ts';
-import { isFixed, itemComponents, itemProblems, netWeight, newKey, type ItemPart, type LabourType, type TagDetails } from './itemRow.ts';
+import { BLANK_TAGS, TAG_COLUMNS, isFixed, itemComponents, itemProblems, netWeight, newKey, tagProblems, type ItemPart, type LabourType, type TagDetails } from './itemRow.ts';
 
 export { blankSubItem, lessWeight, netWeight } from './itemRow.ts';
 export type { LabourType, SubItem, SubItemType } from './itemRow.ts';
@@ -63,14 +63,10 @@ export const MAX_KEYWORD_LENGTH = 60;
 
 /** A new row keeps the metal, purity and labour type of the row above, because a tray is usually of one kind. */
 export const blankRow = (above?: BulkRow): BulkRow => ({
+  ...BLANK_TAGS,
   key: newKey(),
   sku: '',
-  huid: '',
-  item: '',
-  sub_item: '',
   name: '',
-  size: '',
-  design_code: '',
   material: above?.material ?? 'GOLD',
   purity: above?.purity ?? '22K',
   gross: '',
@@ -118,11 +114,15 @@ const num = (v: string) => (v.trim() === '' ? 0 : Number(v) || 0);
 export const rowName = (row: Pick<BulkRow, 'name' | 'item' | 'sub_item'>) =>
   (row.name.trim() || [row.item, row.sub_item].map((t) => t.trim()).filter(Boolean).join(' ')).replace(/\s+/g, ' ');
 
+const TAG_KEYS = Object.keys(TAG_COLUMNS) as Array<keyof TagDetails>;
+/** Taken over from the row above, so they do not show that somebody typed in a row */
+const FROM_ABOVE: Array<keyof TagDetails> = ['counter', 'tag_date'];
+
 /** A row nobody typed in; it is skipped when saving. */
 export const isBlank = (row: BulkRow) =>
   ![
-    row.sku, row.huid, row.item, row.sub_item, row.name, row.size, row.design_code, row.gross, row.labour_percent, row.labour_fixed,
-    row.labour_per_gram, row.fixed_price ?? '', row.short_description, row.keywords, row.brand,
+    row.sku, row.name, row.gross, row.labour_percent, row.labour_fixed, row.labour_per_gram, row.fixed_price ?? '',
+    row.short_description, row.keywords, row.brand, ...TAG_KEYS.filter((k) => !FROM_ABOVE.includes(k)).map((k) => row[k]),
   ].some((v) => v.trim()) &&
   row.subItems.length === 0 &&
   row.system_images.length === 0 &&
@@ -165,7 +165,7 @@ export function checkRows(rows: BulkRow[], featuredNow = 0): Record<string, stri
     else if (firstRowOf.has(sku)) list.push(`Tag No is the same as in row ${firstRowOf.get(sku)! + 1}`);
     else firstRowOf.set(sku, i);
     if (!rowName(row)) list.push('Item is missing');
-    list.push(...itemProblems(row), ...keywordProblems(row));
+    list.push(...itemProblems(row), ...tagProblems(row), ...keywordProblems(row));
     if (row.is_featured && ++featured > MAX_FEATURED) list.push(`The homepage can feature only ${MAX_FEATURED} products`);
     if (list.length) problems[row.key] = list;
   });
@@ -205,14 +205,6 @@ export function rowPayload(row: BulkRow, shared: SharedSettings) {
     components: itemComponents(row),
     system_photos: linksMainFirst(row.system_images),
     images: row.images.map((img, i) => ({ ...img, sort_order: i })),
-    tag_details: {
-      huid: row.huid.trim(),
-      item: row.item.trim(),
-      sub_item: row.sub_item.trim(),
-      size: row.size.trim(),
-      design_code: row.design_code.trim(),
-      counter: row.counter.trim(),
-      tag_date: row.tag_date,
-    },
+    tag_details: Object.fromEntries(TAG_KEYS.map((k) => [k, row[k].trim()]).filter(([, v]) => v)),
   };
 }

@@ -253,7 +253,7 @@ describe('Fixed price', () => {
   const bowl = make('f1', 'F-1', { gross_weight: 25, net_weight: 25, components: [fixedMetal] });
   const unpriced = make('f2', 'F-2', { gross_weight: 0, net_weight: 0, components: [{ ...fixedMetal, weight: 0, fixed_charge: null }] });
   const list = [...products, bowl, unpriced];
-  const breakup = { making: 0, stone: 0, other: 0, diamond: 0, subtotal: 1000, discount: 0, gst: 30 };
+  const breakup = { gold: 1000, making: 0, stone: 0, other: 0, diamond: 0, subtotal: 1000, discount: 0, gst: 30 };
   const prices = new Map([['f1', priceCells({ price: 1030, metal_rate: null, price_breakup: breakup })], ['f2', priceCells({ price: 0, rate_missing: 'The fixed price is not set, so there is no price.', price_breakup: { ...breakup, subtotal: 0, gst: 0 } })]]);
   const fixedDownload = () => buildWorkbook(list, ctx, prices, ['Ring size'], allowed, []);
   const fixedPlan = (book: xlsx.WorkBook) => planEdit(readEditSheets(book), ctx, list, { canDelete: true });
@@ -329,5 +329,74 @@ describe('Fixed price', () => {
   it('refuses a purity that is not one of the metal and names Fixed among the choices', () => {
     const row = rowOf(fixedPlan(change(fixedDownload(), 'A-1', { Purity: '916' })).rows, 'A-1');
     expect(row.errors).toEqual(["Purity '916' is not valid for gold (use 24K, 22K, 20K, 18K, 14K, 9K, Fixed)"]);
+  });
+});
+
+describe('tag details of System details', () => {
+  const diamond = { component_type: 'DIAMOND', material: 'DIAMOND', weight: 0.55, weight_unit: 'CT', metadata: { label: 'DIAMOND', less: true, n: 1 } };
+  const erp = { 'Di. Wt': '3.99', 'Labour Rate': 850 };
+  const list = [
+    make('t1', 'T-1', { metadata: { Item: 'RING', 'Vch No': '1204', 'Vch Date': '05/04/2026', Pcs: 2, MRP: '1,50,000', 'Tag Gen. Date': '15/11/2025' } }),
+    make('t2', 'T-2', { gross_weight: 4.91, metadata: { 'Tag Di. Wt': '0.5' }, components: [metal, diamond] }),
+    make('t3', 'T-3', { metadata: { ...erp, Pcs: 1 } }),
+  ];
+  const breakup = { gold: 54624, diamond: 45500, making: 6555, stone: 0, other: 0, subtotal: 106679, discount: 0, gst: 3200, total: 109879 };
+  const prices = new Map(list.map((p) => [p.id, priceCells({ price: 109879, metal_rate: 11380, price_breakup: breakup })]));
+  const sheet = () => buildWorkbook(list, ctx, prices, [], allowed, []);
+  const own = { ...ctx, existing: new Map(list.map((p) => [p.sku, { id: p.id, category_id: null }])) };
+  const check = (book: xlsx.WorkBook, sku: string) => rowOf(planEdit(readEditSheets(book), own, list, { canDelete: true }).rows, sku);
+
+  it('an unchanged download has no changes', () => {
+    expect(['T-1', 'T-2', 'T-3'].map((sku) => [check(sheet(), sku).action, check(sheet(), sku).errors])).toEqual([['unchanged', []], ['unchanged', []], ['unchanged', []]]);
+  });
+
+  it('saves the filled-in columns: numbers without commas, days as dates', () => {
+    const row = check(change(sheet(), 'T-1', { 'Vch No': 'V/77', 'Vch Date': '06-04-2026', 'Center Name': 'MAIN', Pcs: 3, 'Labour Rate': '₹ 1,250', 'Di. Wt': 0.75, 'Di. Amt': '45,500', 'Cost MRP': 125000 }), 'T-1');
+    expect(labels(row)).toEqual(['Vch No', 'Vch Date', 'Center Name', 'Pcs', 'Labour Rate', 'Di. Amt', 'Di. Wt', 'Cost MRP']);
+    expect(row.patch).toMatchObject({
+      metadata: { 'Vch No': 'V/77', 'Vch Date': '2026-04-06', 'Center Name': 'MAIN', Pcs: '3', 'Tag Labour Rate': '1250', 'Tag Di. Wt': '0.75', 'Di. Amt': '45500', 'Cost MRP': '125000' },
+      removeMetadata: [],
+      fields: {},
+    });
+    // Information only: the price details stay as they are
+    expect(row.patch?.components).toBeUndefined();
+  });
+
+  it('refuses words in a number column', () => {
+    const row = check(change(sheet(), 'T-1', { Pcs: 'two', MRP: -5 }), 'T-1');
+    expect([row.action, row.errors]).toEqual(['error', ['Pcs must be a number', 'MRP must be a number']]);
+  });
+
+  it('CLEAR empties a detail, also one that came with the first ERP import', () => {
+    const row = check(change(sheet(), 'T-3', { Pcs: 'CLEAR', 'Di. Wt': 'CLEAR' }), 'T-3');
+    expect(row.patch).toMatchObject({ metadata: { 'Tag Di. Wt': '' }, removeMetadata: ['Pcs'] });
+  });
+
+  it('never takes calculated amounts, so another Live Rate is not a change', () => {
+    const book = change(sheet(), 'T-2', { 'Di. Wt': 0.9, 'Di. Amt': 99999, 'Metal Amt': 1, 'Oth. Item Wt': 1, 'Oth. Item Amt': 1 });
+    expect(check(book, 'T-2').action).toBe('unchanged');
+  });
+
+  it('reads an older Excel: Tag Date instead of Tag Gen. Date and without the new columns', () => {
+    const grid = gridOf(sheet(), 'Products');
+    const added = ['Vch No', 'Vch Date', 'Center Name', 'Pcs', 'Labour Rate', 'Oth Gold Wt', 'Di. Pcs', 'Di. Amt', 'Di. Wt', 'Oth. Item Wt', 'Cost MRP', 'MRP', 'Metal Amt', 'Oth. Item Amt'];
+    const keep = (grid[0] as string[]).map((h, i) => (added.includes(h) ? -1 : i)).filter((i) => i >= 0);
+    const old = () => put(sheet(), 'Products', grid.map((r, n) => keep.map((i) => (n === 0 && r[i] === 'Tag Gen. Date' ? 'Tag Date' : r[i]))));
+    expect(readEditSheets(old()).unknown).toEqual([]);
+    expect(check(old(), 'T-1').action).toBe('unchanged');
+    expect(check(change(old(), 'T-1', { 'Tag Date': '16-11-2025' }), 'T-1').patch?.metadata).toEqual({ 'Tag Gen. Date': '2025-11-16' });
+  });
+
+  it('adds a new product with its tag details; Di. Wt comes from its Diamond sub-item when it has one', () => {
+    const added = (sku: string, withDiamond: boolean) => {
+      const grid = gridOf(sheet(), 'Products');
+      const headers = grid[0] as string[];
+      const cells: Record<string, string | number> = { 'Tag No / SKU': sku, Item: 'RING', Metal: 'Gold', Purity: '18K', 'Gross Wt': 5, 'Vch No': 88, Pcs: 1, 'Di. Wt': 0.4, 'Di. Amt': 1000 };
+      const book = put(sheet(), 'Products', [...grid, headers.map((h) => cells[h] ?? '')]);
+      if (withDiamond) put(book, 'Sub-items', [...gridOf(book, 'Sub-items'), [sku, 1, 'Diamond', '', '', 'Yes', 0.4, 'ct', '', '', '']]);
+      return check(book, sku);
+    };
+    expect(added('N-1', false).product?.metadata).toEqual({ Item: 'RING', 'Vch No': '88', Pcs: '1', 'Tag Di. Wt': '0.4', 'Di. Amt': '1000' });
+    expect(added('N-2', true).product?.metadata).toEqual({ Item: 'RING', 'Vch No': '88', Pcs: '1' });
   });
 });

@@ -5,16 +5,21 @@
 import * as xlsx from 'xlsx';
 import { GOLD_PURITIES, normalizeMetal, normalizePurity } from '../search/product-facts.util';
 import {
+  ERP_VALUE,
   LABOUR_FIELD,
   TAG_COLUMNS,
+  TAG_NUMBERS,
+  hasDiamond,
   isFixed,
   itemComponents,
   itemProblems,
   labourOf,
   netWeight,
   newKey,
+  plainNumber,
   sameItem,
   tagDetailsOf,
+  tagProblems,
   type ItemPart,
   type LabourType,
   type SubItem,
@@ -128,6 +133,10 @@ const codeOf = (labels: Record<string, string>, v: string): string | undefined =
 };
 const labourTypeOf = (v: string): LabourType | undefined => (v.trim() === '%' ? 'PERCENT' : (codeOf({ ...LABOUR_TYPE_LABELS, PER_GM: 'per gm' }, v)?.replace('PER_GM', 'PER_GRAM') as LabourType | undefined));
 const tagDateOf = (v: string) => tagDetailsOf({ [TAG_COLUMNS.tag_date]: v }).tag_date;
+/** A tag detail as it is saved: a day as 2025-11-15, "₹ 1,250" as 1250 */
+const tagValueOf = (key: keyof TagDetails, v: string) => (key === 'tag_date' || key === 'vch_date' ? tagDateOf(v) : key in TAG_NUMBERS ? plainNumber(v) : tidy(v));
+/** Calculated for a product with a Diamond sub-item, so then the file's values are not used */
+const DIAMOND_KEYS = ['di_wt', 'di_amt'] as const;
 
 function cellText(value: unknown): { text: string; error?: string } {
   if (value === null || value === undefined) return { text: '' };
@@ -179,10 +188,15 @@ export function readEditSheets(book: xlsx.WorkBook) {
 /** Writes a value the same way however it was typed, so "22 kt" and "22K" or "yes" and "Yes" are not a change. */
 function canonical(key: string, value: string, ctx: ImportContext): string {
   const v = tidy(value);
+  if (key in TAG_NUMBERS) {
+    const plain = plainNumber(v);
+    return plain && Number.isFinite(Number(plain)) ? String(Number(plain)) : plain;
+  }
   switch (key) {
     case 'name':
       return v.replace(/\s+/g, ' ');
     case 'tag_date':
+    case 'vch_date':
       return tagDateOf(v);
     case 'product_type':
       return codeOf(PRODUCT_TYPE_LABELS, v) ?? v;
@@ -530,11 +544,15 @@ function planUpdate(
   // Another category: a subcategory of the old one no longer fits, unless the sheet names a new one
   if (changed.has('category') && !changed.has('subcategory') && before.get('subcategory')) changed.set('subcategory', '');
 
+  const item = readItem(beforeItem, cells, subLines, errors);
+  if (hasDiamond(beforeItem) || hasDiamond(item)) for (const key of DIAMOND_KEYS) changed.delete(key);
+
   const merged = (key: string) => (changed.has(key) ? changed.get(key)! : (before.get(key) ?? ''));
   const touched = (key: string) => changed.has(key);
   const details = checkDetails(merged, touched, attributeKeys, ctx, bySku, current.id, current, errors, warnings);
 
-  const tags = Object.fromEntries(TAG_KEYS.map((k) => [k, merged(k)])) as unknown as TagDetails;
+  const tags = Object.fromEntries(TAG_KEYS.map((k) => [k, tagValueOf(k, merged(k))])) as unknown as TagDetails;
+  errors.push(...tagProblems(tags));
   const name = tidy(merged('name')).replace(/\s+/g, ' ') || [tags.item, tags.sub_item].map((t) => t.trim()).filter(Boolean).join(' ');
   if (touched('name') && !name) errors.push('Name on website cannot be empty while Item is empty');
   if (touched('sku')) {
@@ -542,7 +560,6 @@ function planUpdate(
     if (owner && owner.id !== current.id) errors.push(`Tag No ${merged('sku')} is already used by ${owner.is_deleted ? 'a deleted product' : 'another product'}`);
   }
 
-  const item = readItem(beforeItem, cells, subLines, errors);
   const tableChanged = !sameItem(beforeItem, item);
   if (tableChanged) {
     const weighed = (i: ItemPart) => JSON.stringify([i.material, i.purity.trim().toUpperCase(), Number(i.gross) || 0, i.subItems.map((s) => [s.type, s.less, Number(s.weight) || 0])]);
@@ -579,8 +596,9 @@ function planUpdate(
   for (const [key, value] of changed) {
     if ((TAG_KEYS as string[]).includes(key)) {
       const column = TAG_COLUMNS[key as keyof TagDetails];
-      const text = key === 'tag_date' ? tagDateOf(value) : tidy(value);
-      if (text) patch.metadata[column] = text;
+      const text = tagValueOf(key as keyof TagDetails, value);
+      // Emptied: kept empty when the first ERP import has a value, or that one would come back
+      if (text || (ERP_VALUE[key as keyof TagDetails] ?? '') in ((current.metadata ?? {}) as object)) patch.metadata[column] = text;
       else patch.removeMetadata.push(column);
     } else if (key === 'sku') fields.sku = value.trim();
     else if (key === 'name') fields.name = name;
@@ -633,7 +651,7 @@ function planCreate(
   const { errors, warnings, sku } = result;
   for (const [key, value] of cells) if (value.toUpperCase() === CLEAR) cells.delete(key);
   const value = (key: string) => cells.get(key) ?? '';
-  const tags = Object.fromEntries(TAG_KEYS.map((k) => [k, k === 'tag_date' ? tagDateOf(value(k)) : tidy(value(k))])) as unknown as TagDetails;
+  const tags = Object.fromEntries(TAG_KEYS.map((k) => [k, tagValueOf(k, value(k))])) as unknown as TagDetails;
   const name = tidy(value('name')).replace(/\s+/g, ' ') || [tags.item, tags.sub_item].filter(Boolean).join(' ');
   result.name = name;
   if (!name) errors.push('Item or Name on website is missing');
@@ -641,6 +659,8 @@ function planCreate(
 
   const start: ItemPart = { material: 'GOLD', purity: '', gross: '', labour_type: 'PERCENT', labour_percent: '', labour_fixed: '', labour_per_gram: '', subItems: [] };
   const item = readItem(start, cells, subLines ?? [], errors);
+  if (hasDiamond(item)) for (const key of DIAMOND_KEYS) tags[key] = '';
+  errors.push(...tagProblems(tags));
   errors.push(...itemProblems(item), ...purityProblems(item));
   const attributeKeys = [...cells.keys()].filter((k) => k.startsWith(ATTRIBUTE_PREFIX));
   const details = checkDetails(value, (key) => cells.has(key), attributeKeys, ctx, bySku, undefined, undefined, errors, warnings);
