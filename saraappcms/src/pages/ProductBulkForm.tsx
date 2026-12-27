@@ -6,6 +6,7 @@ import { FormSection } from '../components/product-row/FormSection';
 import { ItemTable, type Preview } from '../components/product-row/ItemTable';
 import { SubItemsTable } from '../components/product-row/SubItemsTable';
 import { cell, nextPart, partTitle, tallCell } from '../components/product-row/styles';
+import { TagDetailsPart } from '../components/product-row/TagDetailsPart';
 import { SearchableMultiSelect } from '../components/SearchableMultiSelect';
 import { useAuthStore } from '../store/authStore';
 import { useSyncedBranches } from '../store/branchStore';
@@ -366,6 +367,10 @@ export default function ProductBulkForm() {
           <div className={nextPart}>
             <SystemPhotos key={`system-${selected.key}`} photos={selected.system_images} onChange={(change) => changePhotos(selected.key, 'system_images', change)} {...photoForm} />
           </div>
+
+          <div className={nextPart}>
+            <TagDetailsPart row={selected} preview={previews[selected.key]} onChange={(patch) => changeRow(selected.key, patch)} />
+          </div>
         </FormSection>
 
         {/* Photos and details of the chosen row; the title says which row */}
@@ -380,17 +385,13 @@ export default function ProductBulkForm() {
 
           {/* In this order every row is full with 6, 4 and 2 columns */}
           <div className={`${nextPart} grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 min-[100rem]:grid-cols-6 gap-4 text-xs text-ink-400`}>
-            <label className="sm:col-span-2">
+            <label className="sm:col-span-2 xl:col-span-3">
               <span className="block mb-1">Name on website</span>
               <input type="text" placeholder={rowName({ ...selected, name: '' })} value={selected.name} onChange={(e) => changeRow(selected.key, { name: e.target.value })} className={tallCell} />
             </label>
-            <label>
+            <label className="sm:col-span-2 xl:col-span-1">
               <span className="block mb-1">Counter Name</span>
               <input type="text" value={selected.counter} onChange={(e) => changeRow(selected.key, { counter: e.target.value })} className={tallCell} />
-            </label>
-            <label>
-              <span className="block mb-1">Tag Date</span>
-              <input type="date" value={selected.tag_date} onChange={(e) => changeRow(selected.key, { tag_date: e.target.value })} className={tallCell} />
             </label>
             <label>
               <span className="block mb-1">Product Type</span>

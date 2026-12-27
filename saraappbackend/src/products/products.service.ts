@@ -16,6 +16,7 @@ import { CreateProductDto, ProductTagDetailsDto } from './dto/create-product.dto
 import { UpdateProductDto } from './dto/update-product.dto';
 import { ProductQueryDto, ProductSortOrder } from './dto/product-query.dto';
 import { productFacts, type ProductForFacts } from '../search/product-facts.util';
+import { ERP_VALUE, TAG_COLUMNS, type TagDetails } from './item-row';
 import { websiteProductWhereNow } from './website-visibility';
 
 const PIECE_CATALOG_SUMMARY_SELECT = {
@@ -62,24 +63,15 @@ function componentMetadata(metadata: unknown): Prisma.InputJsonValue | undefined
   return value && value.source !== 'PRICE_SETUP' ? (value as Prisma.InputJsonValue) : undefined;
 }
 
-/** Tag details use the ERP sheet's column names, so typed and imported products are read the same way. */
-const TAG_COLUMNS: Record<keyof ProductTagDetailsDto, string> = {
-  huid: 'HUID',
-  item: 'Item',
-  sub_item: 'Sub Item Name',
-  size: 'Size',
-  design_code: 'Design Code',
-  counter: 'Cntr Name',
-  tag_date: 'Tag Gen. Date',
-};
-
 /** Product metadata with the typed tag details added. A detail that is not sent stays; an empty one is removed. */
 export function withTagDetails(current: unknown, details: ProductTagDetailsDto): Prisma.InputJsonObject {
   const metadata = { ...(current && typeof current === 'object' && !Array.isArray(current) ? current : {}) } as Record<string, Prisma.InputJsonValue>;
-  for (const [key, column] of Object.entries(TAG_COLUMNS)) {
-    const value = details[key as keyof ProductTagDetailsDto];
+  for (const [key, column] of Object.entries(TAG_COLUMNS) as Array<[keyof TagDetails, string]>) {
+    const value = details[key];
     if (value === undefined) continue;
-    if (value.trim()) metadata[column] = value.trim();
+    // Emptied here: kept empty, or the value of the first ERP import would come back
+    const erp = ERP_VALUE[key];
+    if (value.trim() || (erp && erp in metadata)) metadata[column] = value.trim();
     else delete metadata[column];
   }
   return metadata;

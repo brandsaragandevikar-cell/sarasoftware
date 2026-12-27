@@ -4,7 +4,7 @@
  */
 import * as xlsx from 'xlsx';
 import { GOLD_PURITIES, productFacts, type ProductForFacts } from '../search/product-facts.util';
-import { isFixed, itemFromSaved, labourOf, lessWeight, netWeight, tagDetailsOf, type LabourType, type SavedComponent, type SubItemType } from '../products/item-row';
+import { TAG_NUMBERS, hasDiamond, isFixed, itemFromSaved, labourOf, lessWeight, netWeight, subItemTotals, tagDetailsOf, type LabourType, type SavedComponent, type SubItemType } from '../products/item-row';
 import { ATTRIBUTE_PREFIX, DIAMOND_QUALITIES, type ImportContext } from './import-plan.util';
 
 export const PRODUCT_SHEET = 'Products';
@@ -19,17 +19,25 @@ export interface SheetColumn {
   aliases?: string[];
   /** Written for reading; the upload never changes anything from it */
   readOnly?: boolean;
+  /** When the upload changes it, if not always or never */
+  upload?: string;
   help: string;
 }
 
+/** In the order of the shop's own sheet. The upload finds columns by name, so their order in a file does not matter. */
 export const PRODUCT_COLUMNS: SheetColumn[] = [
   { key: 'action', header: 'Action', help: 'DELETE deletes the product, after you confirm it on the check page.' },
   { key: 'sku', header: 'Tag No / SKU', aliases: ['SKU', 'Tag No'], help: 'Finds a new product. Changing it changes the Tag No of the product.' },
-  { key: 'huid', header: 'HUID', help: '' },
+  { key: 'vch_no', header: 'Vch No', help: 'Only for the shop.' },
+  { key: 'vch_date', header: 'Vch Date', help: 'For example 2026-04-05 or 05-04-2026.' },
   { key: 'item', header: 'Item', help: '' },
+  { key: 'huid', header: 'HUID', help: '' },
   { key: 'sub_item', header: 'Sub Item Name', help: '' },
-  { key: 'size', header: 'Size', help: '' },
   { key: 'design_code', header: 'Design Code', help: '' },
+  { key: 'center', header: 'Center Name', help: 'Only for the shop.' },
+  { key: 'counter', header: 'Counter Name', help: '' },
+  { key: 'labour', header: 'Labour', help: '% for % of Amount, rupees for Fixed, rupees per gram for Per gram. 0 = no labour. CLEAR = labour from the Pricing Rules.' },
+  { key: 'pcs', header: 'Pcs', help: 'A number.' },
   { key: 'metal', header: 'Metal', help: 'Gold, Silver or Platinum. Diamonds are sub-items.' },
   { key: 'purity', header: 'Purity', help: 'Gold: 24K, 22K, 20K, 18K, 14K, 9K. Silver: 92.5 or 999. Platinum: 950. Fixed: a set price, typed in Total + GST.' },
   { key: 'gross', header: 'Gross Wt', help: 'Grams.' },
@@ -37,15 +45,24 @@ export const PRODUCT_COLUMNS: SheetColumn[] = [
   { key: 'net', header: 'Net Wt', readOnly: true, help: 'Gross Wt minus Less Wt.' },
   { key: 'rate', header: 'Rate / g', readOnly: true, help: 'Live Rate of the metal.' },
   { key: 'labour_type', header: 'Labour Rate Type', help: '% of Amount, Fixed or Per gram.' },
-  { key: 'labour', header: 'Labour', help: '% for % of Amount, rupees for Fixed, rupees per gram for Per gram. 0 = no labour. CLEAR = labour from the Pricing Rules.' },
+  { key: 'size', header: 'Size', help: '' },
+  { key: 'labour_rate', header: 'Labour Rate', help: 'Only information. The labour of the price is in Labour Rate Type and Labour.' },
   { key: 'labour_amount', header: 'Labour Amt', readOnly: true, help: '' },
+  { key: 'oth_gold_wt', header: 'Oth Gold Wt', help: 'Grams. Only information.' },
   { key: 'other_amount', header: 'Other Amt', readOnly: true, help: 'Stones, diamonds and other sub-items.' },
+  { key: 'di_pcs', header: 'Di. Pcs', help: 'A number.' },
+  { key: 'di_amt', header: 'Di. Amt', upload: 'Only without a Diamond sub-item', help: 'Rupees, only information. With a Diamond sub-item: calculated from the Live Rate.' },
+  { key: 'di_wt', header: 'Di. Wt', upload: 'Only without a Diamond sub-item', help: 'Carat, only information. With a Diamond sub-item: the total of the Diamond sub-items.' },
+  { key: 'oth_item_wt', header: 'Oth. Item Wt', readOnly: true, help: 'The Stone and Other sub-items, LESS WT included.' },
+  { key: 'cost_mrp', header: 'Cost MRP', help: 'Rupees. Only information, it does not change the price.' },
+  { key: 'mrp', header: 'MRP', help: 'Rupees. Only information, it does not change the price.' },
+  { key: 'metal_amount', header: 'Metal Amt', readOnly: true, help: 'Net Wt x Rate / g.' },
+  { key: 'oth_item_amt', header: 'Oth. Item Amt', readOnly: true, help: 'The Stone and Other sub-items.' },
   { key: 'total_before_gst', header: 'Total (no GST)', readOnly: true, help: '' },
   { key: 'gst', header: 'GST', readOnly: true, help: '' },
-  { key: 'total', header: 'Total + GST', readOnly: true, help: 'The price on the website today. For Purity Fixed: the price including GST, which you can change.' },
+  { key: 'total', header: 'Total + GST', readOnly: true, upload: 'Only for Purity Fixed', help: 'The price on the website today. For Purity Fixed: the price including GST, which you can change.' },
   { key: 'name', header: 'Name on website', aliases: ['Name'], help: 'CLEAR = Item and Sub Item Name.' },
-  { key: 'counter', header: 'Counter Name', help: '' },
-  { key: 'tag_date', header: 'Tag Date', help: 'For example 2025-11-15 or 15-11-2025.' },
+  { key: 'tag_date', header: 'Tag Gen. Date', aliases: ['Tag Date'], help: 'For example 2025-11-15 or 15-11-2025.' },
   { key: 'product_type', header: 'Product Type', help: 'Jewellery, Coin or bar, Accessory, Watch, or Murti or frame.' },
   { key: 'brand', header: 'Brand', help: '' },
   { key: 'category', header: 'Category', help: 'A category from the "Allowed values" sheet.' },
@@ -88,12 +105,12 @@ export const STATUS_LABELS: Record<string, string> = { ACTIVE: 'Active', DRAFT: 
 export const SUB_TYPE_LABELS: Record<SubItemType, string> = { STONE: 'Stone', DIAMOND: 'Diamond', OTHER: 'Other' };
 export const METAL_LABELS: Record<string, string> = { GOLD: 'Gold', SILVER: 'Silver', PLATINUM: 'Platinum' };
 
-/** Price columns, from the pricing engine */
 /** How the purity code FIXED is written in the Excel */
 export const FIXED_LABEL = 'Fixed';
 
-export const PRICE_KEYS = ['rate', 'labour_amount', 'other_amount', 'total_before_gst', 'gst', 'total'] as const;
-const NUMBER_KEYS = new Set(['gross', 'less', 'net', 'labour', ...PRICE_KEYS]);
+/** Price columns, from the pricing engine. di_amt only counts for a product with a Diamond sub-item. */
+export const PRICE_KEYS = ['rate', 'metal_amount', 'labour_amount', 'other_amount', 'di_amt', 'total_before_gst', 'gst', 'total'] as const;
+const NUMBER_KEYS = new Set<string>(['gross', 'less', 'net', 'labour', 'oth_item_wt', 'oth_item_amt', ...Object.keys(TAG_NUMBERS), ...PRICE_KEYS]);
 const SUB_NUMBER_KEYS = new Set(['no', 'weight', 'amount', 'labour']);
 
 /** A product with everything the sheet shows */
@@ -152,11 +169,8 @@ export function productCells(p: SheetProduct, ctx: Pick<ImportContext, 'categori
       : { less: show(lessWeight(item)), net: show(netWeight(item)) };
   const cells: Array<[string, string]> = [
     ['sku', p.sku],
-    ['huid', tags.huid],
-    ['item', tags.item],
-    ['sub_item', tags.sub_item],
-    ['size', tags.size],
-    ['design_code', tags.design_code],
+    // Their columns have the same keys. Di. Wt and Di. Amt here are the typed ones
+    ...Object.entries(tags),
     ['metal', METAL_LABELS[item.material] ?? item.material],
     ['purity', isFixed(item) ? FIXED_LABEL : item.purity],
     ['gross', item.gross],
@@ -166,8 +180,6 @@ export function productCells(p: SheetProduct, ctx: Pick<ImportContext, 'categori
     ['labour_type', isFixed(item) ? '' : LABOUR_TYPE_LABELS[item.labour_type]],
     ['labour', isFixed(item) ? '' : labourOf(item)],
     ['name', p.name],
-    ['counter', tags.counter],
-    ['tag_date', tags.tag_date],
     ['product_type', PRODUCT_TYPE_LABELS[p.product_type ?? 'JEWELLERY'] ?? p.product_type ?? ''],
     ['brand', p.brand ?? ''],
     ['category', (parent ?? category)?.name ?? ''],
@@ -210,16 +222,27 @@ export function subItemLines(p: SheetProduct): Array<Map<string, string>> {
   );
 }
 
+/** The columns calculated from the price and the sub-items. Di. Wt and Di. Amt stay as typed until there is a Diamond sub-item. */
+function calculatedCells(p: SheetProduct, price: PriceCells): Record<string, number | string> {
+  const { item } = sheetItem(p);
+  const { di_wt, ...others } = subItemTotals(item);
+  const { di_amt, ...priced } = price;
+  return { ...priced, ...others, ...(hasDiamond(item) ? { di_wt, di_amt } : {}) };
+}
+
 /** The price columns of one product, from the pricing engine; On request when there is no price */
 export function priceCells(
-  priced: { price: number; metal_rate?: number | null; rate_missing?: string; price_breakup: { making: number; stone: number; other: number; diamond: number; subtotal: number; discount: number; gst: number } } | undefined,
+  priced: { price: number; metal_rate?: number | null; rate_missing?: string; price_breakup: { gold: number; making: number; stone: number; other: number; diamond: number; subtotal: number; discount: number; gst: number } } | undefined,
 ): PriceCells {
-  if (!priced || priced.rate_missing || !priced.price) return { rate: '', labour_amount: '', other_amount: '', total_before_gst: '', gst: '', total: 'On request' };
+  if (!priced || priced.rate_missing || !priced.price) return { rate: '', metal_amount: '', labour_amount: '', other_amount: '', di_amt: '', total_before_gst: '', gst: '', total: 'On request' };
   const b = priced.price_breakup;
   return {
     rate: priced.metal_rate ?? '',
+    // A Fixed price has no rate: its metal is not priced apart
+    metal_amount: priced.metal_rate ? b.gold : '',
     labour_amount: b.making,
     other_amount: b.stone + b.other + b.diamond,
+    di_amt: b.diamond,
     total_before_gst: b.subtotal - b.discount,
     gst: b.gst,
     total: priced.price,
@@ -255,7 +278,7 @@ export function buildWorkbook(
   notes: string[][],
 ): xlsx.WorkBook {
   const at = PRODUCT_COLUMNS.findIndex((c) => c.key === 'slug');
-  const columns = [
+  const columns: SheetColumn[] = [
     ...PRODUCT_COLUMNS.slice(0, at),
     ...attributes.map((a) => ({ key: `${ATTRIBUTE_PREFIX}${a}`, header: `Attribute: ${a}`, help: '' })),
     ...PRODUCT_COLUMNS.slice(at),
@@ -263,10 +286,10 @@ export function buildWorkbook(
   const tooLong: string[][] = [];
   const lines = products.map((p) => {
     const cells = productCells(p, ctx);
-    const price = prices.get(p.id) ?? priceCells(undefined);
+    const calculated = calculatedCells(p, prices.get(p.id) ?? priceCells(undefined));
     const extra: Record<string, string> = { last_changed: p.updated_at.toISOString(), product_id: p.id };
     return columns.map(({ key, header }) => {
-      const value = key in price ? price[key as keyof PriceCells] : (extra[key] ?? cells.get(key) ?? '');
+      const value = calculated[key] ?? extra[key] ?? cells.get(key) ?? '';
       if (typeof value === 'string' && value.length > MAX_CELL) {
         tooLong.push([p.sku, header, EXCEL_TEXT_LIMIT_NOTE]);
         return '';
@@ -288,14 +311,15 @@ export function buildWorkbook(
     ['DELETE in the column Action', 'Deletes the product, after you confirm it on the check page. Taking a line out of this file deletes nothing.'],
     ['New product', 'Add a line at the end of Products and leave Product ID empty. Its sub-items go on Sub-items with the same Tag No.'],
     ['Sheet Sub-items', 'The complete list: a product gets exactly the sub-items listed there. Without the Sub-items sheet, sub-items stay as they are.'],
-    ['Read only', 'Less Wt, Net Wt, Rate / g, Labour Amt, Other Amt, Total (no GST), GST, Total + GST and Slug come from the CMS and the Live Rates.'],
+    ['Read only', 'Less Wt, Net Wt, Rate / g, Metal Amt, Labour Amt, Other Amt, Oth. Item Wt, Oth. Item Amt, Total (no GST), GST, Total + GST and Slug come from the CMS and the Live Rates.'],
+    ['Di. Wt and Di. Amt', 'The values you fill in, until the product has a Diamond sub-item. Then they are calculated and an upload does not change them.'],
     ['Purity Fixed', 'The product costs the price in Total + GST, GST included, whatever the Live Rates. Labour and sub-item amounts are not added.'],
     ['Do not change', 'Product ID and Last Changed. They connect each line with its product.'],
     ...notes,
     ...tooLong,
     [],
     ['Sheet', 'Column', 'Changed by upload', 'How to fill it in'],
-    ...columns.map((c) => [PRODUCT_SHEET, c.header, c.key === 'total' ? 'Only for Purity Fixed' : 'readOnly' in c && c.readOnly ? 'No' : 'Yes', c.help || (c.key.startsWith(ATTRIBUTE_PREFIX) ? 'Only for categories with this filter, see "Allowed values".' : '')]),
+    ...columns.map((c) => [PRODUCT_SHEET, c.header, c.upload ?? (c.readOnly ? 'No' : 'Yes'), c.help || (c.key.startsWith(ATTRIBUTE_PREFIX) ? 'Only for categories with this filter, see "Allowed values".' : '')]),
     ...SUB_ITEM_COLUMNS.map((c) => [SUB_ITEM_SHEET, c.header, c.readOnly ? 'No' : 'Yes', c.help]),
   ]);
   help['!cols'] = [{ wch: 28 }, { wch: 26 }, { wch: 18 }, { wch: 110 }];

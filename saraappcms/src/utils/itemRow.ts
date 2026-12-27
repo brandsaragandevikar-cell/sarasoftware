@@ -50,6 +50,19 @@ export interface TagDetails {
   design_code: string;
   counter: string;
   tag_date: string;
+  vch_no: string;
+  vch_date: string;
+  center: string;
+  pcs: string;
+  /** Only information: the labour of the price is the item row's own */
+  labour_rate: string;
+  oth_gold_wt: string;
+  di_pcs: string;
+  /** Carat. Used until the item has a Diamond sub-item, as is di_amt */
+  di_wt: string;
+  di_amt: string;
+  cost_mrp: string;
+  mrp: string;
 }
 
 /** Tag details are stored in the product's metadata under the ERP sheet's column names. */
@@ -61,7 +74,38 @@ export const TAG_COLUMNS: Record<keyof TagDetails, string> = {
   design_code: 'Design Code',
   counter: 'Cntr Name',
   tag_date: 'Tag Gen. Date',
+  vch_no: 'Vch No',
+  vch_date: 'Vch Date',
+  center: 'Center Name',
+  pcs: 'Pcs',
+  labour_rate: 'Tag Labour Rate',
+  oth_gold_wt: 'Oth Gold Wt',
+  di_pcs: 'Di. Pcs',
+  di_wt: 'Tag Di. Wt',
+  di_amt: 'Di. Amt',
+  cost_mrp: 'Cost MRP',
+  mrp: 'MRP',
 };
+
+/**
+ * Columns of the first ERP import that Price Setup and the website read, so a value typed here has a column of its own.
+ * Until there is one (an empty one counts too) the ERP's value is shown.
+ */
+export const ERP_VALUE: Partial<Record<keyof TagDetails, string>> = { labour_rate: 'Labour Rate', di_wt: 'Di. Wt' };
+
+/** Tag details that hold a number, with their names */
+export const TAG_NUMBERS: Partial<Record<keyof TagDetails, string>> = {
+  pcs: 'Pcs',
+  labour_rate: 'Labour Rate',
+  oth_gold_wt: 'Oth Gold Wt',
+  di_pcs: 'Di. Pcs',
+  di_wt: 'Di. Wt',
+  di_amt: 'Di. Amt',
+  cost_mrp: 'Cost MRP',
+  mrp: 'MRP',
+};
+
+export const BLANK_TAGS = Object.fromEntries(Object.keys(TAG_COLUMNS).map((key) => [key, ''])) as unknown as TagDetails;
 
 /** A price line as it is saved with a product. */
 export interface SavedComponent {
@@ -133,6 +177,18 @@ const gramsOf = (s: SubItem) => num(s.weight) * (s.type === 'DIAMOND' ? CARAT_IN
 
 export const lessWeight = (item: Pick<ItemPart, 'subItems'>) => grams(item.subItems.reduce((sum, s) => sum + (s.less ? gramsOf(s) : 0), 0));
 export const netWeight = (item: Pick<ItemPart, 'gross' | 'subItems'>) => grams(num(item.gross) - lessWeight(item));
+
+export const hasDiamond = (item: Pick<ItemPart, 'subItems'>) => item.subItems.some((s) => s.type === 'DIAMOND');
+
+/** Di. Wt (carat), and the weight and amount of the stones and other parts, LESS WT included */
+export function subItemTotals(item: Pick<ItemPart, 'subItems'>): { di_wt: number; oth_item_wt: number; oth_item_amt: number } {
+  const sum = (diamond: boolean, field: 'weight' | 'amount') => item.subItems.reduce((t, s) => t + ((s.type === 'DIAMOND') === diamond ? num(s[field]) : 0), 0);
+  return { di_wt: grams(sum(true, 'weight')), oth_item_wt: grams(sum(false, 'weight')), oth_item_amt: Math.round(sum(false, 'amount') * 100) / 100 };
+}
+
+/** What is wrong with the numbers of the tag details */
+export const tagProblems = (tags: TagDetails): string[] =>
+  Object.entries(TAG_NUMBERS).flatMap(([key, name]) => (isBad(tags[key as keyof TagDetails]) ? [`${name} must be a number`] : []));
 
 /**
  * Price lines in the form the pricing engine reads. The metal rate itself is never saved: it comes from Live Rates.
@@ -242,10 +298,23 @@ function isoDate(value: unknown): string {
   return /^\d{4}-\d{2}-\d{2}/.test(raw) ? raw.slice(0, 10) : raw;
 }
 
+/** "₹ 1,25,000" as 125000 */
+export const plainNumber = (value: unknown) => text(value).replace(/[,₹\s]/g, '');
+
+/** An Excel error the ERP sheet was saved with, such as #N/A */
+const isExcelError = (value: unknown) => /^#(N\/A|REF!|VALUE!|NAME\?|DIV\/0!|NUM!|NULL!)$/i.test(text(value));
+
 export function tagDetailsOf(metadata: unknown): TagDetails {
   const meta = objectOf(metadata);
   const details = Object.fromEntries(Object.entries(TAG_COLUMNS).map(([key, column]) => [key, text(meta[column])])) as unknown as TagDetails;
   details.tag_date = isoDate(meta[TAG_COLUMNS.tag_date]);
+  details.vch_date = isoDate(meta[TAG_COLUMNS.vch_date]);
+  for (const key of ['vch_no', 'vch_date', 'center'] as const) if (isExcelError(details[key])) details[key] = '';
+  for (const key of Object.keys(TAG_NUMBERS) as Array<keyof TagDetails>) {
+    const erp = ERP_VALUE[key];
+    const n = valueOf(plainNumber(meta[TAG_COLUMNS[key]] ?? (erp ? meta[erp] : undefined)));
+    details[key] = n !== null && n >= 0 ? show(n, 3) : '';
+  }
   return details;
 }
 

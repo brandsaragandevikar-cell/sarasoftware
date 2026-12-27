@@ -15,6 +15,11 @@ describe('toPublicProduct', () => {
     const json = JSON.stringify(safe);
     for (const secret of ['Labour', 'Oth. Amt', 'Tag No', 'HUID', 'purchase_inward_id', 'is_blocked_for_dispatch', 'design_code']) expect(json).not.toContain(secret);
   });
+  it('never sends the tag details of System details, and they do not change the diamond weight customers see', () => {
+    const tags = { 'Vch No': 'V-1', 'Vch Date': '2026-04-05', 'Center Name': 'MAIN', Pcs: '2', 'Tag Labour Rate': '900', 'Oth Gold Wt': '0.4', 'Di. Pcs': '14', 'Di. Amt': '45500', 'Tag Di. Wt': '9.9', 'Cost MRP': '125000', MRP: '150000' };
+    const metadata = { Item: 'D.RING', 'Di. Wt': '3.99' };
+    expect(toPublicProduct({ id: 'p2', name: 'Ring', metadata: { ...metadata, ...tags } })).toEqual(toPublicProduct({ id: 'p2', name: 'Ring', metadata }));
+  });
   it('never sends the photos that are only for the CMS', () => {
     expect(safe).not.toHaveProperty('system_photos');
     expect(JSON.stringify(safe)).not.toContain('counter.jpg');

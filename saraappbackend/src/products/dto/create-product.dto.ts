@@ -1,3 +1,4 @@
+import { applyDecorators } from '@nestjs/common';
 import {
   ArrayMaxSize,
   IsArray,
@@ -9,6 +10,7 @@ import {
   IsObject,
   IsOptional,
   IsString,
+  Matches,
   MaxLength,
   Min,
   ValidateNested,
@@ -44,6 +46,16 @@ export class ProductImageDto {
   @IsBoolean()
   is_primary?: boolean;
 }
+
+/** A number of the tag, sent as typed; an empty text removes it */
+const TagNumber = (name: string) =>
+  applyDecorators(
+    ApiPropertyOptional({ example: '2' }),
+    IsOptional(),
+    IsString(),
+    MaxLength(20),
+    Matches(/^(\d+(\.\d*)?|\.\d+)?$/, { message: `${name} must be a number` }),
+  );
 
 /** Details of the shop's own tag. Kept with the product under the ERP sheet's column names; never shown to customers. */
 export class ProductTagDetailsDto {
@@ -88,6 +100,48 @@ export class ProductTagDetailsDto {
   @IsString()
   @MaxLength(20)
   tag_date?: string;
+
+  @ApiPropertyOptional({ example: '1204' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(80)
+  vch_no?: string;
+
+  @ApiPropertyOptional({ example: '2026-04-05' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(20)
+  vch_date?: string;
+
+  @ApiPropertyOptional({ example: 'MAIN' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(80)
+  center?: string;
+
+  @TagNumber('Pcs')
+  pcs?: string;
+
+  @TagNumber('Labour Rate')
+  labour_rate?: string;
+
+  @TagNumber('Oth Gold Wt')
+  oth_gold_wt?: string;
+
+  @TagNumber('Di. Pcs')
+  di_pcs?: string;
+
+  @TagNumber('Di. Wt')
+  di_wt?: string;
+
+  @TagNumber('Di. Amt')
+  di_amt?: string;
+
+  @TagNumber('Cost MRP')
+  cost_mrp?: string;
+
+  @TagNumber('MRP')
+  mrp?: string;
 }
 
 export class CreateProductDto {

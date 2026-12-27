@@ -50,6 +50,11 @@ describe('rowPayload', () => {
     ]);
   });
 
+  it('sends the tag details that are filled in', () => {
+    const sent = rowPayload(row({ huid: ' HN143I ', tag_date: '2026-04-05', vch_no: ' 1204 ', center: 'MAIN', pcs: '2', cost_mrp: '125000', mrp: ' ' }), shared);
+    assert.deepEqual(sent.tag_details, { huid: 'HN143I', item: 'RING', tag_date: '2026-04-05', vch_no: '1204', center: 'MAIN', pcs: '2', cost_mrp: '125000' });
+  });
+
   it('leaves out a brand and a description that nobody typed', () => {
     const sent = rowPayload(row(), { ...shared, brand: ' ' });
     assert.equal(sent.brand, undefined);
@@ -60,7 +65,7 @@ describe('rowPayload', () => {
 describe('isBlank', () => {
   it('keeps a row that has only one of the new details, so nothing typed is lost', () => {
     assert.equal(isBlank(blankRow()), true);
-    for (const typed of [{ short_description: 'x' }, { keywords: 'x' }, { brand: 'x' }, { recommended_product_ids: ['p1'] }, { is_featured: true }, { system_images: [photo] }]) {
+    for (const typed of [{ short_description: 'x' }, { keywords: 'x' }, { brand: 'x' }, { recommended_product_ids: ['p1'] }, { is_featured: true }, { system_images: [photo] }, { vch_no: '1204' }, { pcs: '1' }, { mrp: '5000' }]) {
       assert.equal(isBlank({ ...blankRow(), ...typed }), false, JSON.stringify(typed));
     }
   });
@@ -163,5 +168,25 @@ describe('Fixed price rows', () => {
 
   it('a row with only a fixed price typed is not blank', () => {
     assert.equal(isBlank({ ...blankRow(), fixed_price: '1030' }), false);
+  });
+});
+
+describe('tag details of System details', () => {
+  it('a draft saved before they existed opens with empty boxes', () => {
+    const old = JSON.parse(JSON.stringify(row({ huid: 'HN143I' }))) as Partial<BulkRow>;
+    for (const key of ['vch_no', 'vch_date', 'center', 'pcs', 'labour_rate', 'oth_gold_wt', 'di_pcs', 'di_wt', 'di_amt', 'cost_mrp', 'mrp'] as const) delete old[key];
+    const opened = restoreRow(old);
+    assert.deepEqual([opened.huid, opened.vch_no, opened.pcs, opened.mrp], ['HN143I', '', '', '']);
+    assert.equal(rowPayload(opened, shared).sku, 'A-1');
+  });
+
+  it('a new row does not take the voucher of the row above', () => {
+    const next = blankRow(row({ counter: 'DBG-1', tag_date: '2026-04-05', vch_no: '1204', pcs: '2' }));
+    assert.deepEqual([next.counter, next.tag_date, next.vch_no, next.pcs], ['DBG-1', '2026-04-05', '', '']);
+  });
+
+  it('names a number box that holds something else', () => {
+    const wrong = row({ pcs: '-1' });
+    assert.deepEqual(checkRows([wrong])[wrong.key], ['Pcs must be a number']);
   });
 });

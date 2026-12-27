@@ -94,7 +94,9 @@ describe('subItemLines', () => {
 describe('priceCells', () => {
   it('writes the price parts, or On request without a price', () => {
     const breakup = { gold: 54624, diamond: 0, making: 6555, stone: 5000, other: 0, subtotal: 66179, discount: 0, gst: 1985, total: 68164 };
-    expect(priceCells({ price: 68164, metal_rate: 11380, price_breakup: breakup })).toEqual({ rate: 11380, labour_amount: 6555, other_amount: 5000, total_before_gst: 66179, gst: 1985, total: 68164 });
+    expect(priceCells({ price: 68164, metal_rate: 11380, price_breakup: breakup })).toEqual({
+      rate: 11380, metal_amount: 54624, labour_amount: 6555, other_amount: 5000, di_amt: 0, total_before_gst: 66179, gst: 1985, total: 68164,
+    });
     expect(priceCells({ price: 0, price_breakup: breakup, rate_missing: 'Set the price first' }).total).toBe('On request');
   });
 });
@@ -107,10 +109,16 @@ describe('buildWorkbook', () => {
     expect(book.SheetNames).toEqual(['Products', 'Sub-items', 'How to fill', 'Allowed values']);
   });
 
-  it('writes the headers in the order of the screen, with the filters before Slug', () => {
+  it("writes the headers in the order of the shop's own sheet, with the filters before Slug", () => {
     const [headers] = xlsx.utils.sheet_to_json<string[]>(book.Sheets.Products, { header: 1 });
-    expect(headers.slice(0, 4)).toEqual(['Action', 'Tag No / SKU', 'HUID', 'Item']);
-    expect(headers.slice(-4)).toEqual(['Attribute: Ring size', 'Slug', 'Last Changed', 'Product ID']);
+    expect(headers).toEqual([
+      'Action', 'Tag No / SKU', 'Vch No', 'Vch Date', 'Item', 'HUID', 'Sub Item Name', 'Design Code', 'Center Name', 'Counter Name', 'Labour', 'Pcs',
+      'Metal', 'Purity', 'Gross Wt', 'Less Wt', 'Net Wt', 'Rate / g', 'Labour Rate Type', 'Size', 'Labour Rate', 'Labour Amt', 'Oth Gold Wt', 'Other Amt',
+      'Di. Pcs', 'Di. Amt', 'Di. Wt', 'Oth. Item Wt', 'Cost MRP', 'MRP', 'Metal Amt', 'Oth. Item Amt', 'Total (no GST)', 'GST', 'Total + GST',
+      'Name on website', 'Tag Gen. Date', 'Product Type', 'Brand', 'Category', 'Subcategory', 'Collection', 'Store', 'Status', 'Show on website / app',
+      'When sold out', 'Short Description', 'Search Keywords', 'Feature on homepage', 'Recommended Products', 'System Photos', 'Website Photos', 'Description',
+      'Attribute: Ring size', 'Slug', 'Last Changed', 'Product ID',
+    ]);
     expect(headers).toHaveLength(PRODUCT_COLUMNS.length + 1);
   });
 
@@ -140,5 +148,47 @@ describe('Fixed price products', () => {
     for (const metal of ['Gold purity', 'Silver purity', 'Platinum purity']) expect(lists.map((l) => l[metal]).filter(Boolean)).toContain('Fixed');
     const help = xlsx.utils.sheet_to_json<unknown[]>(book.Sheets['How to fill'], { header: 1 }).find((r) => r[0] === 'Products' && r[1] === 'Total + GST');
     expect(help?.slice(2)).toEqual(['Only for Purity Fixed', 'The price on the website today. For Purity Fixed: the price including GST, which you can change.']);
+  });
+});
+
+describe('tag details', () => {
+  const diamond = { component_type: 'DIAMOND', material: 'DIAMOND', purity: 'VS-GH', weight: 0.55, weight_unit: 'CT', metadata: { label: 'DIAMOND', less: true, n: 2 } };
+  const typed = { 'Vch No': '1204', 'Vch Date': '2026-04-05', 'Center Name': 'MAIN', Pcs: '2', 'Tag Labour Rate': '900', 'Oth Gold Wt': '0.4', 'Di. Pcs': '14', 'Tag Di. Wt': '0.5', 'Di. Amt': '40000', 'Cost MRP': '125000', MRP: '150000' };
+  const breakup = { gold: 54624, diamond: 45500, making: 6555, stone: 5000, other: 0, subtotal: 111679, discount: 0, gst: 3350, total: 115029 };
+  const lineOf = (p: SheetProduct, price: Parameters<typeof priceCells>[0]) => {
+    const book = buildWorkbook([p], ctx, new Map([['p1', priceCells(price)]]), [], { categories: [], subcategories: [], collections: [], stores: [] }, []);
+    const [line] = xlsx.utils.sheet_to_json<Record<string, unknown>>(book.Sheets.Products, { defval: '' });
+    return (...headers: string[]) => headers.map((h) => line[h]);
+  };
+  const priced = { price: 115029, metal_rate: 11380, price_breakup: breakup };
+
+  it('writes the typed details, numbers as numbers', () => {
+    const cell = lineOf(product({ metadata: { ...typed } }), undefined);
+    expect(cell('Vch No', 'Vch Date', 'Center Name', 'Pcs', 'Labour Rate', 'Oth Gold Wt', 'Di. Pcs', 'Cost MRP', 'MRP')).toEqual(['1204', '2026-04-05', 'MAIN', 2, 900, 0.4, 14, 125000, 150000]);
+  });
+
+  it('calculates Metal Amt and the other items', () => {
+    expect(lineOf(product(), { ...priced, price_breakup: { ...breakup, diamond: 0 } })('Metal Amt', 'Oth. Item Wt', 'Oth. Item Amt', 'Di. Wt', 'Di. Amt')).toEqual([54624, 0.7, 5000, '', '']);
+    // On request: no metal amount, but the sub-items are known
+    expect(lineOf(product(), undefined)('Metal Amt', 'Oth. Item Wt', 'Oth. Item Amt')).toEqual(['', 0.7, 5000]);
+  });
+
+  it('writes the typed Di. Wt and Di. Amt until there is a Diamond sub-item, then the calculated ones', () => {
+    expect(lineOf(product({ metadata: { ...typed } }), priced)('Di. Wt', 'Di. Amt')).toEqual([0.5, 40000]);
+    const withDiamond = product({ metadata: { ...typed }, components: [...product().components, diamond] });
+    expect(lineOf(withDiamond, priced)('Di. Wt', 'Di. Amt')).toEqual([0.55, 45500]);
+    expect(lineOf(withDiamond, undefined)('Di. Wt', 'Di. Amt')).toEqual([0.55, '']);
+  });
+
+  it('has no Metal Amt for a Fixed price: its metal and labour are not priced apart', () => {
+    const fixed = { price: 1030, metal_rate: null, price_breakup: { ...breakup, gold: 1000, diamond: 0, stone: 0 } };
+    expect(lineOf(product(), fixed)('Rate / g', 'Metal Amt')).toEqual(['', '']);
+  });
+
+  it('says in How to fill which of them an upload changes', () => {
+    const book = buildWorkbook([product()], ctx, new Map(), [], { categories: [], subcategories: [], collections: [], stores: [] }, []);
+    const rows = xlsx.utils.sheet_to_json<unknown[]>(book.Sheets['How to fill'], { header: 1 });
+    const changed = (header: string) => rows.find((r) => r[0] === 'Products' && r[1] === header)?.[2];
+    expect(['Vch No', 'Metal Amt', 'Oth. Item Wt', 'Oth. Item Amt', 'Di. Wt', 'Di. Amt'].map(changed)).toEqual(['Yes', 'No', 'No', 'No', 'Only without a Diamond sub-item', 'Only without a Diamond sub-item']);
   });
 });

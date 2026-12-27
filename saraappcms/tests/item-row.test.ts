@@ -2,15 +2,19 @@ import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { describe, it } from 'node:test';
 import {
+  BLANK_TAGS,
   LESS_WT,
   blankSubItem,
+  hasDiamond,
   itemComponents,
   itemFromSaved,
   itemProblems,
   lessWeight,
   netWeight,
   sameItem,
+  subItemTotals,
   tagDetailsOf,
+  tagProblems,
   type ItemPart,
   type SavedComponent,
   type SubItem,
@@ -203,17 +207,60 @@ describe('itemFromSaved', () => {
 describe('tagDetailsOf', () => {
   it('reads the ERP columns and writes dates as YYYY-MM-DD', () => {
     assert.deepEqual(tagDetailsOf({ HUID: 'Q717JL', Item: 'BANGLES', Size: 0, 'Cntr Name': 'DBG-1', 'Tag Gen. Date': '15/11/2025' }), {
+      ...BLANK_TAGS,
       huid: 'Q717JL',
       item: 'BANGLES',
-      sub_item: '',
       size: '0',
-      design_code: '',
       counter: 'DBG-1',
       tag_date: '2025-11-15',
     });
     assert.equal(tagDetailsOf({ 'Tag Gen. Date': 45976 }).tag_date, '2025-11-15');
     assert.equal(tagDetailsOf({ 'Tag Gen. Date': '2026-01-02' }).tag_date, '2026-01-02');
     assert.equal(tagDetailsOf({ 'Tag Gen. Date': 'next week' }).tag_date, 'next week');
+  });
+
+  it('reads the voucher, center and amounts of the tag', () => {
+    const tags = tagDetailsOf({
+      'Vch No': 1204, 'Vch Date': '05-04-2026', 'Center Name': 'MAIN', Pcs: 2, 'Oth Gold Wt': '0.450', 'Di. Pcs': '14', 'Di. Amt': '₹ 45,500.50', 'Cost MRP': '1,25,000', MRP: 150000,
+    });
+    assert.deepEqual(
+      [tags.vch_no, tags.vch_date, tags.center, tags.pcs, tags.oth_gold_wt, tags.di_pcs, tags.di_amt, tags.cost_mrp, tags.mrp],
+      ['1204', '2026-04-05', 'MAIN', '2', '0.45', '14', '45500.5', '125000', '150000'],
+    );
+  });
+
+  it('shows Labour Rate and Di. Wt of the first ERP import until one is typed, also when that one is empty', () => {
+    const erp = { 'Labour Rate': 850, 'Di. Wt': '3.99' };
+    const of = (meta: object) => [tagDetailsOf(meta).labour_rate, tagDetailsOf(meta).di_wt];
+    assert.deepEqual(of(erp), ['850', '3.99']);
+    assert.deepEqual(of({ ...erp, 'Tag Labour Rate': '900', 'Tag Di. Wt': '4.1' }), ['900', '4.1']);
+    assert.deepEqual(of({ ...erp, 'Tag Labour Rate': '', 'Tag Di. Wt': '' }), ['', '']);
+  });
+
+  it('shows Excel errors and words in a number column as empty', () => {
+    const tags = tagDetailsOf({ 'Vch No': '#N/A', 'Vch Date': '#N/A', 'Center Name': '#REF!', Pcs: '#N/A', MRP: 'abc', 'Cost MRP': -5 });
+    assert.deepEqual([tags.vch_no, tags.vch_date, tags.center, tags.pcs, tags.mrp, tags.cost_mrp], ['', '', '', '', '', '']);
+  });
+});
+
+describe('tag details: checks and totals', () => {
+  it('number columns must hold a number of 0 or more', () => {
+    assert.deepEqual(tagProblems({ ...BLANK_TAGS, pcs: '2', mrp: '0', vch_no: 'AB/12' }), []);
+    assert.deepEqual(tagProblems({ ...BLANK_TAGS, pcs: 'two', di_wt: '-1', cost_mrp: '12a' }), ['Pcs must be a number', 'Di. Wt must be a number', 'Cost MRP must be a number']);
+  });
+
+  it('adds up the stones and other parts, LESS WT included, and the diamonds in carat', () => {
+    const part = (extra: Partial<SubItem>): SubItem => ({ ...blankSubItem(), ...extra });
+    const subItems = [
+      part({ type: 'STONE', weight: '0.7', amount: '5000' }),
+      part({ type: 'OTHER', name: LESS_WT, weight: '0.3' }),
+      part({ type: 'OTHER', weight: '', amount: '250.5', less: false }),
+    ];
+    assert.deepEqual(subItemTotals({ subItems }), { di_wt: 0, oth_item_wt: 1, oth_item_amt: 5250.5 });
+    assert.equal(hasDiamond({ subItems }), false);
+    const withDiamonds = [...subItems, part({ type: 'DIAMOND', weight: '0.55' }), part({ type: 'DIAMOND', weight: '0.2' })];
+    assert.deepEqual(subItemTotals({ subItems: withDiamonds }), { di_wt: 0.75, oth_item_wt: 1, oth_item_amt: 5250.5 });
+    assert.equal(hasDiamond({ subItems: withDiamonds }), true);
   });
 });
 
