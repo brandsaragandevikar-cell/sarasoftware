@@ -17,6 +17,7 @@ import { DataTable, type Column } from '../components/DataTable/DataTable';
 import { SummaryCards } from '../components/DataTable/SummaryCards';
 import { apiRequest, API_BASE } from '../utils/api';
 import { purityLabel } from '../utils/liveRates';
+import { tagDetailsOf } from '../utils/itemRow';
 import { bulkEditChanges, savedBulkValues, type BulkEditProduct } from '../utils/bulkEdit';
 import { previewUrl } from './website/websiteApi';
 import { downloadProductsExcel } from '../utils/productExcel';
@@ -45,6 +46,8 @@ interface Product extends BulkEditProduct {
   category?: { name: string };
   collection?: { name: string };
   created_at?: string;
+  /** Tag details of the shop, such as Center Name */
+  metadata?: unknown;
   facts?: { materials: string[]; purity: string | null; net_weight: number | null; gross_weight: number | null };
   jewelleryPieces?: Array<{
     id: string;
@@ -324,7 +327,8 @@ export default function Products() {
         ),
       },
       { id: 'category', header: 'Category', type: 'choice', value: (p) => p.category?.name },
-      { id: 'collection', header: 'Collection', type: 'choice', value: (p) => p.collection?.name },
+      { id: 'collection', header: 'Collection', type: 'choice', value: (p) => p.collection?.name, hidden: true },
+      { id: 'center', header: 'Center Name', type: 'choice', value: (p) => tagDetailsOf(p.metadata).center },
       { id: 'metal', header: 'Metal', type: 'choice', value: (p) => p.facts?.materials.map((m) => m.charAt(0) + m.slice(1).toLowerCase()) },
       { id: 'purity', header: 'Purity', type: 'choice', value: (p) => p.facts?.purity },
       { id: 'net_weight', header: 'Net Weight', type: 'weight', value: (p) => p.facts?.net_weight, total: true },
