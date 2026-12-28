@@ -19,6 +19,8 @@ import { useSyncedBranches } from '../store/branchStore';
 import { getRolePermissionSpec } from '../config/rolePermissions';
 import { formatIndianPhone } from '../utils/phone';
 import { API_BASE } from '../utils/api';
+import { centerCards } from '../utils/centerCounts';
+import { SummaryCards } from '../components/DataTable/SummaryCards';
 import { goldRateTrend, productsByCategory, type NamedValue, type RatePoint } from '../utils/chartData';
 
 const ProductsByCategoryChart = lazy(() => import('../components/charts/Charts').then((m) => ({ default: m.ProductsByCategoryChart })));
@@ -44,6 +46,7 @@ export default function Dashboard() {
     rates: 0,
   });
   const [loading, setLoading] = useState(true);
+  const [productCards, setProductCards] = useState<Array<{ label: string; value: number; color?: string }>>([]);
   const [categoryData, setCategoryData] = useState<NamedValue[]>([]);
   const [rateTrend, setRateTrend] = useState<RatePoint[]>([]);
 
@@ -69,7 +72,7 @@ export default function Dashboard() {
           historyRes?.ok ? historyRes.json().catch(() => []) : [],
         ]);
 
-        let productArray: Array<{ status?: string; category?: { name?: string } | null }> = [];
+        let productArray: Array<{ status?: string; category?: { name?: string } | null; metadata?: unknown }> = [];
         if (Array.isArray(products)) productArray = products;
         else if (Array.isArray(products?.data)) productArray = products.data;
         else if (products?.data && Array.isArray(products.data.data)) productArray = products.data.data;
@@ -82,6 +85,12 @@ export default function Dashboard() {
 
         if (active) {
           setCategoryData(productsByCategory(productArray));
+          // Only the roles that manage products get the Center Name from the server
+          setProductCards(
+            perms.canViewCatalog && productsRes?.ok
+              ? [{ label: 'Total Products', value: productArray.length, color: 'text-info-400' }, ...centerCards(productArray)]
+              : [],
+          );
           setRateTrend(goldRateTrend(historyList, Date.now()));
           setStats({
             products: activeCount,
@@ -218,6 +227,13 @@ export default function Dashboard() {
           </div>
         ))}
       </div>
+
+      {productCards.length > 0 && (
+        <section aria-label="Products in the business">
+          <h3 className="text-base font-semibold text-heading mb-4">Products in the business</h3>
+          <SummaryCards cards={productCards} />
+        </section>
+      )}
 
       {!loading && (
         <Suspense fallback={<div className="h-80" />}>

@@ -3,8 +3,6 @@ import {
   Calculator,
   Package,
   LayoutDashboard,
-  Settings as SettingsIcon,
-  LogOut,
   TrendingUp,
   Grid,
   MapPin,
@@ -25,6 +23,7 @@ import { NavLink, Routes, Route, Navigate } from 'react-router-dom';
 import { ProductExcel } from './components/product-excel/ProductExcel';
 import Login from './pages/Login';
 import { ThemeToggle } from './components/ThemeToggle';
+import { UserMenu } from './components/UserMenu';
 import { useAuthStore } from './store/authStore';
 import { getRolePermissionSpec } from './config/rolePermissions';
 import { API_BASE } from './utils/api';
@@ -44,6 +43,7 @@ const SchemeReports = lazy(() => import('./pages/SchemeReports'));
 const Users = lazy(() => import('./pages/Users'));
 const Customers = lazy(() => import('./pages/Customers'));
 const Invoices = lazy(() => import('./pages/Invoices'));
+const Profile = lazy(() => import('./pages/Profile'));
 const Settings = lazy(() => import('./pages/Settings'));
 const WebsiteContent = lazy(() => import('./pages/WebsiteContent'));
 const PricingRules = lazy(() => import('./pages/PricingRules'));
@@ -105,17 +105,6 @@ function App() {
       ? 'bg-info-500/10 text-info-400'
       : 'text-ink-400 hover:text-heading hover:bg-fg/5'
     }`;
-
-  const handleSignOut = () => {
-    clearAuth();
-  };
-
-  const initials = (user?.name || 'User')
-    .split(' ')
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((p) => p[0]?.toUpperCase())
-    .join('');
 
   return (
     <div className="h-screen bg-canvas text-body font-sans text-[14px] flex overflow-hidden">
@@ -256,30 +245,16 @@ function App() {
               <span className="font-medium">Website</span>
             </NavLink>
           )}
-
-          <NavLink to="/settings" className={navLinkClass}>
-            <SettingsIcon className="w-5 h-5" />
-            <span className="font-medium">Settings</span>
-          </NavLink>
         </nav>
-
-        <div className="p-2 border-t border-fg/5">
-          <button
-            onClick={handleSignOut}
-            className="flex items-center space-x-3 px-4 py-3 w-full text-ink-400 hover:text-danger-400 hover:bg-danger-500/10 rounded-xl transition-colors"
-          >
-            <LogOut className="w-5 h-5" />
-            <span className="font-medium">Sign Out / Switch Role</span>
-          </button>
-        </div>
       </aside>
 
       {/* Main Content */}
       <main className="flex-1 overflow-y-auto overflow-x-hidden relative bg-canvas">
         {/* Top Header: layer 30 keeps it above the scrolling page and the table headers (20),
             below lists that open over the page (40) and pop-up windows (50). */}
-        <header className="h-16 flex items-center justify-between px-8 border-b border-fg/5 sticky top-0 z-30 bg-canvas/80 backdrop-blur-md">
-          <div className="flex items-center gap-2 flex-wrap">
+        <header className="h-16 flex items-center justify-between px-4 sm:px-8 border-b border-fg/5 sticky top-0 z-30 bg-canvas/80 backdrop-blur-md">
+          {/* Not on a phone, so that the account menu fits; Profile shows the role and branches there */}
+          <div className="hidden sm:flex items-center gap-2 flex-wrap min-w-0">
             <span
               className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold border ${perms.badgeClass}`}
             >
@@ -296,19 +271,9 @@ function App() {
             )}
           </div>
 
-          <div className="flex items-center space-x-4">
+          <div className="flex items-center space-x-4 shrink-0 ml-auto">
             <ThemeToggle />
-            {user && (
-              <div className="text-right hidden sm:block">
-                <p className="text-sm font-semibold text-heading">{user.name}</p>
-                <p className="text-[11px] text-ink-400 font-mono">
-                  {user.employee_code || user.mobile || user.email}
-                </p>
-              </div>
-            )}
-            <div className="w-10 h-10 rounded-full bg-info-500/20 border border-info-500/30 flex items-center justify-center text-info-400 font-bold">
-              {initials || 'U'}
-            </div>
+            <UserMenu />
           </div>
         </header>
 
@@ -399,6 +364,7 @@ function App() {
                 perms.canViewCatalog ? <ProductExcel /> : <Navigate to="/" replace />
               }
             />
+            <Route path="/profile" element={<Profile />} />
             <Route path="/settings" element={<Settings />} />
             <Route path="/website" element={canOpenWebsite ? <WebsiteContent /> : <Navigate to="/" replace />} />
             <Route path="*" element={<Navigate to="/" replace />} />
