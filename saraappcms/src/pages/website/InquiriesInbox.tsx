@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { AlertCircle, Loader2, MessageCircle, Phone, RefreshCw, Search } from 'lucide-react';
+import { PageJump } from '../../components/DataTable/PageJump';
 import { useAuthStore } from '../../store/authStore';
 import { INQUIRY_STATUS, INQUIRY_TYPES } from './websiteConfig';
 import { inputClass, websiteApi } from './websiteApi';
@@ -179,7 +180,7 @@ export function InquiriesInbox() {
             {data.meta.totalPages > 1 && (
               <div className="flex items-center justify-between border-t border-fg/5 px-4 py-3 text-[13px] text-ink-400">
                 <span>
-                  Page {data.meta.page} of {data.meta.totalPages} · {data.meta.total} inquiries
+                  <PageJump page={page} pageCount={data.meta.totalPages} onGo={setPage} /> · {data.meta.total} inquiries
                 </span>
                 <div className="space-x-2">
                   <button disabled={page <= 1} onClick={() => setPage((p) => p - 1)} className="rounded-md border border-fg/10 px-3 py-1 disabled:opacity-40">Previous</button>

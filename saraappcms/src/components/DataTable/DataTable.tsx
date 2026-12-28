@@ -1,4 +1,4 @@
-import { useDeferredValue, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
   getCoreRowModel,
   getPaginationRowModel,
@@ -6,6 +6,7 @@ import {
   useReactTable,
   type ColumnDef,
   type PaginationState,
+  type Row,
   type RowSelectionState,
   type SortingState,
 } from '@tanstack/react-table';
@@ -31,6 +32,9 @@ import { ColumnFilter } from './ColumnFilter';
 import { ExportMenus } from './ExportMenus';
 import { DATE_PRESETS, dayOf } from './dateRanges';
 import { compareValues, describeFilter, findRows, isActive, isEmpty, isNumeric, searchTextOf, sumOf, textOf } from './filters.ts';
+import { LongRows } from './LongRows';
+import { PageJump } from './PageJump';
+import { PAGE_SIZES } from './pages.ts';
 import { Popover } from './Popover';
 import type { CellValue, Column, Filter, Filters } from './types.ts';
 import { useColumnWidths } from './useColumnWidths';
@@ -96,8 +100,6 @@ interface DataTableProps<T extends object> {
   canExport?: boolean;
   /** For a long list: the server searches, sorts, filters and pages it. `data` is then not used. */
   server?: ServerSource<T>;
-  /** Choices for "Show N rows". Default: up to 500. */
-  pageSizes?: number[];
   /** Change this number to load the server list again (after a bill or customer changed) */
   refreshKey?: number;
   /** Makes the Excel of Download itself, from the chosen rows (Products: every detail, ready to upload again) */
@@ -105,9 +107,8 @@ interface DataTableProps<T extends object> {
 }
 
 const MANY = 10;
-const PAGE_SIZES = [10, 25, 50, 100, 500];
-/** For the long lists (Bills, Customers): very large pages, served by the server */
-export const LONG_PAGE_SIZES = [10, 25, 50, 100, 500, 50000, 100000];
+/** A page with more rows than this draws only the rows near the visible part */
+const LONG_PAGE = 100;
 const toolButton = 'flex items-center gap-2 px-3 py-2 bg-surface-3 text-heading border border-fg/10 rounded-lg text-sm font-medium transition hover:bg-fg/10';
 const pageButton = 'px-2 py-2 border border-fg/10 bg-surface-3 text-ink-400 hover:bg-fg/10 disabled:opacity-40 transition';
 const count = (n: number) => n.toLocaleString('en-IN');
@@ -143,7 +144,6 @@ export function DataTable<T extends object>({
   progress,
   canExport = true,
   server,
-  pageSizes = PAGE_SIZES,
   refreshKey = 0,
   excelDownload,
 }: DataTableProps<T>) {
@@ -158,6 +158,8 @@ export function DataTable<T extends object>({
   const [pagination, setPagination] = useState<PaginationState>({ pageIndex: 0, pageSize: 10 });
   const [rowSelection, setRowSelection] = useState<RowSelectionState>({});
   const sizing = useColumnWidths();
+  const headerRow = useRef<HTMLTableRowElement>(null);
+  const scrollBox = useRef<HTMLDivElement>(null);
 
   const firstPage = () => setPagination((p) => ({ ...p, pageIndex: 0 }));
   const changeView = (next: View) => {
@@ -314,6 +316,16 @@ export function DataTable<T extends object>({
   if (pagination.pageIndex >= pageCount) setPagination((p) => ({ ...p, pageIndex: pageCount - 1 }));
   const pageRows = table.getRowModel().rows;
   const sortedRows = table.getSortedRowModel().rows;
+  const longPage = pageRows.length > LONG_PAGE;
+  useLayoutEffect(() => {
+    if (longPage) sizing.hold(headerRow.current!);
+    else sizing.release();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- sizing is new on every render
+  }, [longPage, sizing.widths]);
+  // Another page starts at its first row
+  useEffect(() => {
+    if (scrollBox.current) scrollBox.current.scrollTop = 0;
+  }, [pagination]);
   // Only rows that are found: a ticked row that a filter hides is never deleted or downloaded
   const selected = sortedRows.filter((r) => rowSelection[r.id]);
   const from = foundCount === 0 ? 0 : pagination.pageIndex * pagination.pageSize + 1;
@@ -342,6 +354,24 @@ export function DataTable<T extends object>({
   const pinned = 'sticky z-10 bg-inherit';
   const SELECT_WIDTH = 44;
   const tableWidth = sizing.widths ? shown.reduce((s, c) => s + sizing.widthOf(c.id)!, SELECT_WIDTH + (actions ? (sizing.widthOf('actions') ?? 160) : 0)) : undefined;
+
+  const drawRow = (row: Row<T>) => (
+    <tr key={row.id} className={row.getIsSelected() ? 'bg-surface-3' : 'bg-surface hover:bg-surface-2'}>
+      <td className={`${pinned} px-3 py-3 border-b border-fg/5`} style={{ left: 0 }}>
+        <input type="checkbox" aria-label="Select row" checked={row.getIsSelected()} onChange={row.getToggleSelectedHandler()} />
+      </td>
+      {shown.map((c, i) => (
+        <td
+          key={c.id}
+          className={`px-4 py-3 border-b border-fg/5 text-sm text-ink-300 ${i === 0 ? pinned : ''} ${isNumeric(c.type) && !c.cell ? 'tabular-nums' : ''} ${sizing.widths ? 'overflow-hidden break-words' : ''}`}
+          style={{ left: i === 0 ? SELECT_WIDTH : undefined }}
+        >
+          {c.cell ? c.cell(row.original) : textOf(c.type, c.value(row.original)) || <span className="text-ink-500">-</span>}
+        </td>
+      ))}
+      {actions && <td className="px-4 py-3 border-b border-fg/5">{actions(row.original)}</td>}
+    </tr>
+  );
 
   return (
     <div className="w-full bg-surface border border-fg/5 rounded-2xl overflow-hidden flex flex-col shadow-2xl">
@@ -452,14 +482,14 @@ export function DataTable<T extends object>({
         )}
       </div>
 
-      <div className="overflow-auto max-h-[75vh]">
+      <div ref={scrollBox} className="overflow-auto max-h-[75vh]">
         <table
           aria-label={title}
           className={`text-left border-separate border-spacing-0 ${tableWidth ? 'table-fixed' : 'w-full'}`}
           style={{ width: tableWidth }}
         >
           <thead className="sticky top-0 z-20 bg-surface-2">
-            <tr className="bg-surface-2">
+            <tr ref={headerRow} className="bg-surface-2">
               <th className={`${pinned} px-3 py-3 border-b border-fg/5`} style={{ left: 0, width: SELECT_WIDTH, minWidth: SELECT_WIDTH }}>
                 <input
                   type="checkbox"
@@ -510,25 +540,11 @@ export function DataTable<T extends object>({
               )}
             </tr>
           </thead>
-          <tbody>
-            {pageRows.map((row) => (
-              <tr key={row.id} className={row.getIsSelected() ? 'bg-surface-3' : 'bg-surface hover:bg-surface-2'}>
-                <td className={`${pinned} px-3 py-3 border-b border-fg/5`} style={{ left: 0 }}>
-                  <input type="checkbox" aria-label="Select row" checked={row.getIsSelected()} onChange={row.getToggleSelectedHandler()} />
-                </td>
-                {shown.map((c, i) => (
-                  <td
-                    key={c.id}
-                    className={`px-4 py-3 border-b border-fg/5 text-sm text-ink-300 ${i === 0 ? pinned : ''} ${isNumeric(c.type) && !c.cell ? 'tabular-nums' : ''} ${sizing.widths ? 'overflow-hidden break-words' : ''}`}
-                    style={{ left: i === 0 ? SELECT_WIDTH : undefined }}
-                  >
-                    {c.cell ? c.cell(row.original) : textOf(c.type, c.value(row.original)) || <span className="text-ink-500">-</span>}
-                  </td>
-                ))}
-                {actions && <td className="px-4 py-3 border-b border-fg/5">{actions(row.original)}</td>}
-              </tr>
-            ))}
-          </tbody>
+          {longPage ? (
+            <LongRows rows={pageRows} columnCount={shown.length + (actions ? 2 : 1)} scrollBox={scrollBox} drawRow={drawRow} />
+          ) : (
+            <tbody>{pageRows.map(drawRow)}</tbody>
+          )}
         </table>
         {pageRows.length === 0 && (
           <div className="px-6 py-16 text-center text-ink-500">
@@ -556,13 +572,15 @@ export function DataTable<T extends object>({
               onChange={(e) => setPagination({ pageIndex: 0, pageSize: Number(e.target.value) })}
               className="bg-canvas border border-fg/10 text-ink-300 text-sm rounded-lg p-1.5 outline-none focus:ring-1 focus:ring-info-500"
             >
-              {pageSizes.map((n) => <option key={n} value={n}>Show {n.toLocaleString('en-IN')}</option>)}
+              {PAGE_SIZES.map((n) => <option key={n} value={n}>Show {n.toLocaleString('en-IN')}</option>)}
             </select>
           </div>
           <nav aria-label="Pages" className="inline-flex -space-x-px">
             <button type="button" aria-label="First page" onClick={() => table.firstPage()} disabled={!table.getCanPreviousPage()} className={`${pageButton} rounded-l-md`}><ChevronsLeft className="h-4 w-4" /></button>
             <button type="button" aria-label="Previous page" onClick={() => table.previousPage()} disabled={!table.getCanPreviousPage()} className={pageButton}><ChevronLeft className="h-4 w-4" /></button>
-            <span className="px-4 py-2 border border-fg/10 bg-surface text-sm text-ink-300">Page {count(pagination.pageIndex + 1)} of {count(pageCount)}</span>
+            <span className="px-4 py-2 border border-fg/10 bg-surface text-sm text-ink-300">
+              <PageJump page={pagination.pageIndex + 1} pageCount={pageCount} onGo={(page) => setPagination((p) => ({ ...p, pageIndex: page - 1 }))} />
+            </span>
             <button type="button" aria-label="Next page" onClick={() => table.nextPage()} disabled={!table.getCanNextPage()} className={pageButton}><ChevronRight className="h-4 w-4" /></button>
             <button type="button" aria-label="Last page" onClick={() => table.lastPage()} disabled={!table.getCanNextPage()} className={`${pageButton} rounded-r-md`}><ChevronsRight className="h-4 w-4" /></button>
           </nav>
