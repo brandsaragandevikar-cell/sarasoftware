@@ -18,6 +18,7 @@ import { SummaryCards } from '../components/DataTable/SummaryCards';
 import { apiRequest, API_BASE } from '../utils/api';
 import { purityLabel } from '../utils/liveRates';
 import { tagDetailsOf } from '../utils/itemRow';
+import { centerCards } from '../utils/centerCounts';
 import { bulkEditChanges, savedBulkValues, type BulkEditProduct } from '../utils/bulkEdit';
 import { previewUrl } from './website/websiteApi';
 import { downloadProductsExcel } from '../utils/productExcel';
@@ -277,6 +278,7 @@ export default function Products() {
 
   const activeCount = filteredProducts.filter(p => p.status === 'ACTIVE').length;
   const inactiveCount = filteredProducts.filter(p => p.status !== 'ACTIVE').length;
+  const centers = useMemo(() => centerCards(filteredProducts), [filteredProducts]);
 
   const columns = useMemo<Column<Product>[]>(
     () => [
@@ -427,6 +429,8 @@ export default function Products() {
           { label: 'Barcode Enrichment Queue', value: queueItems.filter((q) => !q.isCatalogReady).length, color: 'text-cyan-400' },
         ]} 
       />
+
+      <SummaryCards cards={centers} />
 
       <div className="flex flex-wrap items-center justify-between gap-3 mb-6">
         <div className="flex gap-2">
