@@ -1781,23 +1781,53 @@ model WebsitePage {
   updated_at      DateTime @updatedAt
 }
 
+/// How the text of an article is written: plain text (all articles before 29 Dec 2026), the visual editor, or own HTML and CSS.
+enum WebsiteBlogFormat {
+  TEXT
+  RICH
+  HTML
+}
+
 model WebsiteBlogPost {
-  id              String    @id @default(uuid())
+  id              String                @id @default(uuid())
   title           String
-  slug            String    @unique
+  slug            String                @unique
   excerpt         String?
+  /// Card image in the list
   cover_image     String?
+  /// Wide picture at the top of the article; without it the card image is shown there
+  banner_image    String?
+  /// RICH and HTML are cleaned by website/blog-html.ts before they are saved
   content         String
+  content_format  WebsiteBlogFormat     @default(TEXT)
+  content_css     String?
   author          String?
-  tags            String[]  @default([])
+  tags            String[]              @default([])
+  categories      WebsiteBlogCategory[] @relation("BlogPostCategories")
   published_at    DateTime?
   seo_title       String?
   seo_description String?
-  status          Status    @default(DRAFT)
-  created_at      DateTime  @default(now())
-  updated_at      DateTime  @updatedAt
+  /// Main search words, for the SEO check in the CMS only
+  focus_keyword   String?
+  /// Earlier addresses that forward to this article, e.g. "/blogs/Gold_and_Silver_Prices"
+  old_addresses   String[]              @default([])
+  status          Status                @default(DRAFT)
+  created_at      DateTime              @default(now())
+  updated_at      DateTime              @updatedAt
 
   @@index([status, published_at])
+}
+
+model WebsiteBlogCategory {
+  id          String            @id @default(uuid())
+  name        String            @unique
+  slug        String            @unique
+  /// Introduction on the category page
+  description String?
+  sort_order  Int               @default(0)
+  posts       WebsiteBlogPost[] @relation("BlogPostCategories")
+  created_at  DateTime          @default(now())
+  updated_at  DateTime          @updatedAt
 }
 
 model WebsiteGalleryItem {
