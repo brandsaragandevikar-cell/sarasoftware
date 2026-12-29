@@ -94,3 +94,36 @@ test('a department is saved for the chosen branch and type', async ({ page }) =>
   await expect(page.getByLabel('Branch')).toHaveValue(last);
   await expect(page.getByLabel('Type')).toHaveValue('PURCHASE');
 });
+
+test('when the chosen branch is switched off meanwhile, the branch on the screen is the one that is sent', async ({ page }) => {
+  let closed = '';
+  let sent: any;
+  await page.route('**/api/branches', async (route) => {
+    const response = await route.fetch();
+    const json = await response.json();
+    const drop = (list: any[]) => list.filter((b) => b.id !== closed);
+    await route.fulfill({ response, json: Array.isArray(json) ? drop(json) : { ...json, data: drop(json.data) } });
+  });
+  await page.route('**/api/masters/counters', async (route) => {
+    if (route.request().method() !== 'POST') return route.fallback();
+    sent = route.request().postDataJSON();
+    await route.fulfill({ status: 400, json: { message: 'Stopped by the test' } });
+  });
+  await signIn(page, 'admin');
+  await page.goto('/masters');
+  await page.getByRole('button', { name: /^Selling Counters/ }).click();
+  const branch = page.getByLabel('Branch');
+  closed = await branch.inputValue();
+  expect(closed).not.toBe('');
+  // The list is loaded again when the person comes back to the window later
+  await page.clock.setFixedTime(Date.now() + 60_000);
+  await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+  await expect(branch.locator(`option[value="${closed}"]`)).toHaveCount(0);
+
+  await page.getByLabel('Counter Code').fill('ctr-x');
+  await page.getByLabel('Counter Name').fill('Any');
+  await page.getByRole('button', { name: 'Create Selling Counter' }).click();
+  await expect.poll(() => sent?.code).toBe('CTR-X');
+  expect(sent.branch_id).not.toBe(closed);
+  expect(sent.branch_id).toBe(await branch.inputValue());
+});

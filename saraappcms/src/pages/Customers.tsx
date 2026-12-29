@@ -397,7 +397,8 @@ export default function Customers() {
         });
         const data = await res.json();
         if (!res.ok) throw new Error(data.message || 'Failed to register customer');
-        notify.done(data.message);
+        if (data.alreadyExists) notify.check(data.message);
+        else notify.done(data.message);
         setIsCreateOpen(false);
       }
       setCreateForm({

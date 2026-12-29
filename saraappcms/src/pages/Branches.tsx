@@ -25,7 +25,7 @@ import { SummaryCards } from '../components/DataTable/SummaryCards';
 import { API_BASE } from '../utils/api';
 import { PasswordInput } from '../components/PasswordInput';
 import { ImageField } from './website/ImageField';
-import { indiaDay, showDate } from '../utils/date';
+import { indiaDay, indiaInputToIso, showDate } from '../utils/date';
 import { askConfirm } from '../store/askStore';
 import { notify } from '../utils/notify';
 
@@ -413,7 +413,8 @@ export default function Branches() {
         body: JSON.stringify({
           employee_id: transferTargetEmployee.employeeId,
           destination_branch_id: transferForm.destination_branch_id,
-          effective_date: transferForm.effective_date,
+          // Midnight in India; the server reads a day without a time as 5:30 am
+          effective_date: indiaInputToIso(`${transferForm.effective_date}T00:00`),
           reason: transferForm.reason,
         }),
       });

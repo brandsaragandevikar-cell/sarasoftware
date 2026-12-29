@@ -82,3 +82,31 @@ test('a photo that arrives while a question is open stays in the table', async (
   await page.getByLabel('Tag No, row 1').click();
   await expect(page.getByAltText('Photo 1')).toBeVisible();
 });
+
+test('the table cannot be cleared while it is being saved', async ({ page }) => {
+  let answer!: () => void;
+  const held = new Promise<void>((resolve) => (answer = resolve));
+  await page.route('**/api/admin/products/bulk', async (route) => {
+    await held;
+    await route.fulfill({ status: 400, json: { message: 'Stopped by the test' } });
+  });
+  await signIn(page, 'admin');
+  await page.goto('/products/bulk');
+  await page.getByRole('button', { name: 'Category', exact: true }).click();
+  await page.getByRole('listbox').getByRole('option', { name: 'Rings', exact: true }).click();
+  await page.getByLabel('Tag No, row 1').fill('E2E-C1');
+  await page.getByLabel('Item, row 1', { exact: true }).fill('Test Ring');
+  await page.getByLabel('Purity').first().selectOption('22K');
+  await page.getByLabel('Gross weight, row 1').fill('10');
+  await page.getByLabel('Labour percent, row 1').fill('10');
+  await expect(page.getByLabel('Price of row 1')).toContainText('₹80,443');
+  const clear = page.getByRole('button', { name: 'Clear table' });
+  await expect(clear).toBeEnabled();
+  await page.getByRole('button', { name: /^Save/ }).click();
+  await expect(page.getByLabel('Tag No, row 1')).toBeDisabled();
+  await expect(clear).toBeDisabled();
+  answer();
+  await expect(page.getByText('Stopped by the test')).toBeVisible();
+  await expect(clear).toBeEnabled();
+  await expect(page.getByLabel('Tag No, row 1')).toHaveValue('E2E-C1');
+});

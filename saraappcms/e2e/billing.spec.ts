@@ -179,6 +179,25 @@ test('after a reversal the piece goes back in stock only when that is chosen', a
   expect(reversed).toEqual(Array(3).fill({ reason: 'Wrong size', reversal_type: 'RETURN' }));
 });
 
+test('when only the restock fails, the list is loaded again and the message says the bill is reversed', async ({ page }) => {
+  await page.route('**/api/invoices/*/reverse', (route) => route.fulfill({ json: { message: 'Reversal saved', data: { id: 'rev-1' } } }));
+  await page.route('**/api/invoices/reversals/rev-1/restock', (route) => route.fulfill({ status: 400, json: { message: 'The counter is closed' } }));
+  await signIn(page, 'admin');
+  await page.goto('/invoices');
+  await row(page, 'E2E Buyer').getByRole('button', { name: 'Reverse' }).click();
+  const reverse = page.getByRole('dialog', { name: 'Reverse this bill?' });
+  await reverse.getByRole('textbox').fill('Wrong size');
+  await reverse.getByRole('button', { name: 'Reverse bill' }).click();
+  await page.waitForLoadState('networkidle');
+  let reloads = 0;
+  page.on('request', (r) => void (/\/api\/invoices\?/.test(r.url()) && (reloads += 1)));
+  await page.getByRole('button', { name: 'Restock to counter' }).click();
+  await expect(notice(page, 'error')).toContainText('The bill is reversed, but the piece is not back in stock');
+  await expect(notice(page, 'error')).toContainText('The counter is closed');
+  await expect(notice(page, 'success')).toHaveCount(0);
+  await expect.poll(() => reloads).toBeGreaterThan(0);
+});
+
 test('the balance can be paid', async ({ page }) => {
   await signIn(page, 'manager');
   await page.goto('/invoices');

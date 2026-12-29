@@ -30,7 +30,7 @@ import { PurityInput } from '../components/PurityInput';
 import { BalancePaymentDialog } from '../components/BalancePaymentDialog';
 import { purityForMaterial } from '../utils/liveRates';
 import { askConfirm, askText } from '../store/askStore';
-import { notify } from '../utils/notify';
+import { errorText, notify } from '../utils/notify';
 
 interface BranchOption {
   id: string;
@@ -936,6 +936,7 @@ export default function Invoices() {
           yes: 'Restock to counter',
           no: 'Keep for inspection',
         });
+        let restockProblem = '';
         if (restockNow) {
           await apiRequest(`/invoices/reversals/${revRes.data.id}/restock`, token, {
             method: 'POST',
@@ -943,9 +944,12 @@ export default function Invoices() {
               restock_decision: 'RESTOCK_TO_COUNTER',
               inspection_note: 'Verified physically intact at return desk',
             }),
+          }).catch((err: unknown) => {
+            restockProblem = errorText(err);
           });
         }
-        notify.done(revRes.message);
+        if (restockProblem) notify.error(`The bill is reversed, but the piece is not back in stock: ${restockProblem}`);
+        else notify.done(revRes.message);
         await fetchInvoices();
       } catch (err) {
         notify.error(err, 'Reversal failed');

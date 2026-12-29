@@ -25,3 +25,20 @@ test('the start of a planned rate is read as Indian time', async ({ page }) => {
   await page.getByRole('button', { name: 'Plan rates' }).click();
   await expect.poll(() => sent?.effective_from).toBe('2027-01-15T04:30:00.000Z');
 });
+
+test('a branch transfer starts at midnight in India, not at 5:30', async ({ page }) => {
+  let sent: any;
+  await page.route('**/api/admin/branches/transfer-employee', async (route) => {
+    sent = route.request().postDataJSON();
+    await route.fulfill({ status: 400, json: { message: 'Stopped by the test' } });
+  });
+  await signIn(page, 'admin');
+  await page.clock.setFixedTime('2026-12-31T19:00:00Z'); // 1 January, 12:30 am in India
+  await page.goto('/branches');
+  await page.getByRole('button', { name: /^Staff Roster \([1-9]/ }).first().click();
+  await page.getByRole('button', { name: 'Transfer', exact: true }).first().click();
+  const form = page.locator('form').filter({ hasText: 'Effective Date' });
+  await expect(field(form, 'Effective Date')).toHaveValue('2027-01-01');
+  await form.getByRole('button', { name: 'Confirm Transfer' }).click();
+  await expect.poll(() => sent?.effective_date).toBe('2026-12-31T18:30:00.000Z');
+});

@@ -26,6 +26,11 @@ export const test = base.extend({
 
 export async function signIn(page: Page, who: keyof typeof STAFF): Promise<void> {
   await page.goto('/');
+  await fillLogin(page, who);
+}
+
+/** Signs in on the login page that is open already. */
+export async function fillLogin(page: Page, who: keyof typeof STAFF): Promise<void> {
   await page.getByPlaceholder('+91 98980 45120').fill(STAFF[who]);
   await page.getByPlaceholder('••••••••').fill(process.env.E2E_PASSWORD!);
   await page.getByRole('button', { name: 'Sign In' }).click();

@@ -18,6 +18,10 @@ stock, the database, the website, the mobile app and the WhatsApp app are as bef
 - **Weight correction in Barcode Dept:** net weight, gross weight and reason in one window.
 - **Suppliers, Counters, Departments and Collections:** every box has a label, and an error stands under the box.
 - **Dates and times** are always India time, also on a computer set to another time zone.
+- **After a reversal:** if only putting the piece back in stock fails, the message says that the bill is reversed, and the list
+  shows it.
+- **Branch transfer:** starts at midnight in India on the chosen day. Before, it started at 5:30 am.
+- **Customer exists already:** shown in yellow, not in green.
 - **Login page:** the demo logins are only on a developer's PC, no longer in the live files.
 
 ## What developers use from now on
@@ -39,7 +43,7 @@ New libraries: `sonner`, `dayjs`, `react-hook-form`, `zod`, `@hookform/resolvers
 | Check | Result |
 |---|---|
 | CMS tests | 162 pass (138 before) |
-| CMS browser tests (new) | 53 pass |
+| CMS browser tests (new) | 60 pass |
 | Backend tests | 494 pass, as before |
 | Backend tests on an empty test database | 32 pass (normally skipped) |
 | Website tests | 55 pass, as before |

@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { api, expect, post, signIn, test } from './support/app';
+import { api, expect, fillLogin, post, signIn, test } from './support/app';
 
 test.describe.configure({ mode: 'parallel' });
 
@@ -51,6 +51,29 @@ test('the Back button while a delete question is open counts as Cancel', async (
   await page.waitForLoadState('networkidle');
   expect(deletes).toEqual([]);
   expect(await exists(page, 'E2E Back')).toBe(true);
+});
+
+test('the end of the login while a delete question is open counts as Cancel', async ({ page }) => {
+  const deletes = await open(page, 'E2E Login End');
+  let endLogin!: () => void;
+  const held = new Promise<void>((resolve) => (endLogin = resolve));
+  await page.route('**/api/auth/me', async (route) => {
+    await held;
+    await route.fulfill({ status: 401, json: { message: 'Unauthorized' } });
+  }, { times: 1 });
+  await page.reload();
+  await askDelete(page, 'E2E Login End');
+  await expect(question(page)).toBeVisible();
+  endLogin();
+  await expect(page.getByRole('button', { name: 'Sign In' })).toBeVisible();
+  await expect(question(page)).toBeHidden();
+
+  // After the next login the old question does not come back
+  await fillLogin(page, 'admin');
+  await expect(rowOf(page, 'E2E Login End')).toBeVisible();
+  await expect(page.locator('dialog[open]')).toHaveCount(0);
+  expect(deletes).toEqual([]);
+  expect(await exists(page, 'E2E Login End')).toBe(true);
 });
 
 test('the page behind a question cannot be clicked', async ({ page }) => {

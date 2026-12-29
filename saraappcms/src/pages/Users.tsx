@@ -381,7 +381,8 @@ export default function Users() {
         });
         const data = await res.json();
         if (!res.ok) throw new Error(data.message || 'Failed to create person');
-        notify.done(data.message || 'Account created successfully');
+        if (data.alreadyExists) notify.check(data.message);
+        else notify.done(data.message || 'Account created successfully');
       }
 
       setIsModalOpen(false);

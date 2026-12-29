@@ -284,7 +284,7 @@ export default function ProductBulkForm() {
           <h2 className="text-[20px] font-semibold text-heading mb-1">Add Multiple Products</h2>
           <p className="text-ink-400">One row is one product. All rows are saved together.</p>
         </div>
-        <button type="button" onClick={() => void clearAll()} className="px-4 py-2 text-ink-400 hover:text-heading">Clear table</button>
+        <button type="button" onClick={() => void clearAll()} disabled={saving} className="px-4 py-2 text-ink-400 hover:text-heading disabled:opacity-50">Clear table</button>
       </div>
 
       <fieldset disabled={saving} className="space-y-4 min-w-0">

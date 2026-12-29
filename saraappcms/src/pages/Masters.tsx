@@ -79,13 +79,13 @@ export default function Masters() {
     void loadAll();
   }, [loadAll]);
 
-  // The first branch is chosen until the person chooses another
-  const firstBranch = branches[0]?.id;
+  // The first branch is chosen until the person chooses another, and again when the chosen one is no longer in the list
   useEffect(() => {
-    if (!firstBranch) return;
-    if (!counterForm.getValues('branch_id')) counterForm.setValue('branch_id', firstBranch);
-    if (!deptForm.getValues('branch_id')) deptForm.setValue('branch_id', firstBranch);
-  }, [firstBranch, counterForm, deptForm]);
+    if (branches.length === 0) return;
+    const inList = (id: string) => branches.some((b) => b.id === id);
+    if (!inList(counterForm.getValues('branch_id'))) counterForm.setValue('branch_id', branches[0].id);
+    if (!inList(deptForm.getValues('branch_id'))) deptForm.setValue('branch_id', branches[0].id);
+  }, [branches, counterForm, deptForm]);
 
   const createSupplier = supplierForm.handleSubmit(async (values) => {
     try {
