@@ -1,6 +1,6 @@
 # Old website addresses: design
 
-Status: waiting for the owner's approval (29 December 2026). Nothing is built yet.
+Status: approved by the owner on 29 December 2026, with the suggestions in section 5.
 Branch: `claude/adoring-chebyshev-8e2b82`, on top of `feat/blog-cms`.
 
 ## 1. What and why
