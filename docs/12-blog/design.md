@@ -1,6 +1,6 @@
 # Blog in the CMS: design
 
-Status: waiting for the owner's approval. No code is changed yet.
+Status: approved by the owner on 29 December 2026, with the RSS feed and the Google part (section 10) added the same day.
 Branch: `feat/blog-cms`, built on `feat/frontend-foundation`.
 
 ## 1. What and why
@@ -34,7 +34,10 @@ Points that were missing in the list and are part of this design:
 - **Text for photos** (alt text), for blind visitors and Google Images.
 - **Old links keep working**, see 6.
 - **Unsafe code is removed**, see 5.
-- **Leaving with unsaved text** asks first.
+- **Leaving with unsaved text** asks first. While someone writes, a safety copy stays in the browser: after a closed
+  window or a power cut the CMS offers it again.
+- **The login ends after 60 minutes.** The live CMS then only says "Unauthorized". In Website a small window asks for
+  the password again, keeps the text and finishes the saving. The 60 minutes stay as they are.
 
 ## 3. Screens in the CMS
 
@@ -129,7 +132,7 @@ Own CSS limited to its article was chosen over a frame on the website (bad for G
 and over CSS without limits (one wrong line could break the whole website).
 
 **Database, only additions:** table `WebsiteBlogCategory` and its link to articles; on the article `banner_image`,
-`content_format` (`TEXT` for all existing ones, `RICH`, `HTML`), `content_css`, `old_addresses`. Row security is on for
+`content_format` (`TEXT` for all existing ones, `RICH`, `HTML`), `content_css`, `old_addresses`, `focus_keyword`. Row security is on for
 the new tables. The server of today keeps working with the new columns, so going back is possible.
 
 **API:** the existing `/api/admin/website/blog` and `/api/website/blog` get the new fields; nothing is renamed or
@@ -145,7 +148,31 @@ The server goes live before the website and the CMS, because both ask it for the
 Comments, view counts, videos inside an article (a link works), several languages per article, automatic translation,
 a history of versions. Each can be added later.
 
-## 10. How it is checked
+## 10. Google and RSS
+
+What the website has already: page titles, addresses for Google (canonical), sitemap, breadcrumbs, shop data.
+
+Added for the blog:
+
+- **RSS feed** at `/blog/feed.xml` with the newest 50 articles, a link on the blog page, and the address of the old feed
+  forwards to it.
+- **Category pages** with their own title and an own introduction text (new field in the category window).
+- **Complete article data for Google** (`BlogPosting`): photo, dates, author, publisher, category, number of words.
+- **"In this article"**: jump links to the headings of a long article.
+- **Links between articles** of the same category.
+- **Sitemap** with category pages, photos and the true date of the last change. Pages without a known date no longer
+  claim "changed now", because Google ignores dates that are always new.
+- **Faster and steadier pages:** photos in the text have a fixed size and load when they are needed.
+- **SEO check in the CMS:** the writer enters the main search words and sees in green or yellow: title length, search
+  words in title, address, first paragraph and description, length of the text, headings, text for photos, link to an
+  own page. Next to it a preview of the Google result. The check advises; it never blocks saving.
+
+Not done, on purpose: hidden keywords, bought links, invented reviews or stars. Google punishes these.
+
+**Order of going live:** as long as the old website shows the same 36 articles, Google sees them twice. So the imported
+articles become Active when the domain moves to the new website, not before.
+
+## 11. How it is checked
 
 - Every part gets a test that fails first. Tests use the throwaway database, never the live one.
 - Cleaning: a list of attack examples, and CSS that tries to leave its article.
