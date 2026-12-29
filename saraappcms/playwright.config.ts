@@ -13,6 +13,7 @@ export default defineConfig({
   reporter: [['list']],
   globalTeardown: './e2e/support/stop-database.mjs',
   use: {
+    actionTimeout: 10_000,
     baseURL: 'http://127.0.0.1:4173',
     channel: 'chrome', // the Chrome of this PC
     locale: 'en-IN',
