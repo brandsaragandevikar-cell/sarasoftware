@@ -313,7 +313,7 @@ export default function BarcodeDept() {
     if (!tagTarget) return;
     setSaving(true);
     try {
-      const res = await apiRequest<{ message: string }>(`/barcode-dept/pieces/${tagTarget.id}/tag`, token, {
+      const res = await apiRequest<{ message: string; blockedForDispatch?: boolean }>(`/barcode-dept/pieces/${tagTarget.id}/tag`, token, {
         method: 'POST',
         body: JSON.stringify({
           actual_gross_weight_gm: tagForm.actual_gross_weight_gm,
@@ -327,7 +327,9 @@ export default function BarcodeDept() {
           mismatch_reason: tagForm.mismatch_reason || undefined,
         }),
       });
-      notify.done(res.message);
+      // Tagged, but a supervisor must correct the weight first: this message stays
+      if (res.blockedForDispatch) notify.error(res.message);
+      else notify.done(res.message);
       setTagTarget(null);
       await loadAll();
     } catch (err) {

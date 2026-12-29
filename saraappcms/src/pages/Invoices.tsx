@@ -39,6 +39,13 @@ interface BranchOption {
   city?: string;
 }
 
+/** The server answers OK also when WhatsApp did not take the message; then `success` is false */
+interface WhatsAppAnswer {
+  success: boolean;
+  message: string;
+}
+const tellDelivery = ({ success, message }: WhatsAppAnswer) => (success ? notify.done(message) : notify.error(message));
+
 interface WhatsAppDeliveryRow {
   id: string;
   recipientPhone: string;
@@ -837,9 +844,15 @@ export default function Invoices() {
 
   /** Throws when the server refuses, so the window stays open and shows why */
   const savePayment = async (inv: InvoiceRow, payment: { amount: number; payment_mode: string }) => {
-    const res = await apiRequest<{ message: string }>(`/invoices/${inv.id}/payments`, token, { method: 'POST', body: JSON.stringify(payment) });
+    try {
+      const res = await apiRequest<{ message: string }>(`/invoices/${inv.id}/payments`, token, { method: 'POST', body: JSON.stringify(payment) });
+      notify.done(res.message);
+    } catch (err) {
+      // fetch throws a TypeError when no answer came. A second click could then pay twice, so the window closes.
+      if (!(err instanceof TypeError)) throw err;
+      notify.error('No answer from the server. The payment may be saved already: please check the balance of the bill before you pay again.');
+    }
     setPayTarget(null);
-    notify.done(res.message);
     void fetchInvoices();
   };
 
@@ -860,7 +873,7 @@ export default function Invoices() {
     if (!waModalInvoice) return;
     setWaSending(true);
     try {
-      const res = await apiRequest<{ message: string }>(
+      const res = await apiRequest<WhatsAppAnswer>(
         `/invoices/${waModalInvoice.id}/send-whatsapp`,
         token,
         {
@@ -870,7 +883,7 @@ export default function Invoices() {
           }),
         },
       );
-      notify.done(res.message);
+      tellDelivery(res);
       await fetchInvoices();
       setWaModalInvoice(null);
     } catch (err) {
@@ -883,12 +896,12 @@ export default function Invoices() {
   const handleRetryWhatsApp = useCallback(
     async (invoiceId: string, attemptId: string) => {
       try {
-        const res = await apiRequest<{ message: string }>(
+        const res = await apiRequest<WhatsAppAnswer>(
           `/invoices/${invoiceId}/whatsapp/${attemptId}/retry`,
           token,
           { method: 'POST' },
         );
-        notify.done(res.message);
+        tellDelivery(res);
         await fetchInvoices();
       } catch (err) {
         notify.error(err, 'Retry failed');

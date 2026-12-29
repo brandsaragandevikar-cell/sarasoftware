@@ -13,6 +13,9 @@ export async function answer(page: Page, action: () => Promise<void>, reply: { y
   return question;
 }
 
+/** The messages of one kind: green goes away by itself, an error stays. */
+export const notice = (page: Page, kind: 'success' | 'warning' | 'error') => page.locator(`[data-sonner-toast][data-type="${kind}"]`);
+
 /** Does the action and returns the message that follows. */
 export async function message(page: Page, action: () => Promise<unknown>): Promise<string> {
   const notices = page.locator('[data-sonner-toast]');

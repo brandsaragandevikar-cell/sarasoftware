@@ -18,6 +18,10 @@ function AskForm({ id, question }: { id: number; question: Question | TextQuesti
   const [problem, setProblem] = useState<string | null>(null);
   const boxId = useId();
   const cancel = () => answerQuestion(id, null);
+  // A red question is answered with its button only: a barcode scanner types into the box and ends with Enter.
+  // The number of rows to delete cannot be scanned by accident, so there Enter works.
+  const buttonOnly = Boolean(question.danger && wanted && wanted.mustEqual === undefined);
+  const startsInBox = wanted !== null && !(buttonOnly && !wanted.required);
 
   return (
     <Dialog title={question.title} onCancel={cancel}>
@@ -38,9 +42,12 @@ function AskForm({ id, question }: { id: number; question: Question | TextQuesti
               id={boxId}
               type="text"
               autoComplete="off"
-              data-autofocus
+              data-autofocus={startsInBox || undefined}
               value={typed}
               onFocus={(e) => e.target.select()}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' && buttonOnly) e.preventDefault();
+              }}
               onChange={(e) => {
                 setTyped(e.target.value);
                 setProblem(null);
@@ -52,7 +59,7 @@ function AskForm({ id, question }: { id: number; question: Question | TextQuesti
             {problem && <p id={`${boxId}-problem`} role="alert" className="mt-1 text-danger-400">{problem}</p>}
           </div>
         )}
-        <DialogButtons no={question.no} yes={question.yes} danger={question.danger} focus={wanted ? undefined : question.danger ? 'no' : 'yes'} onCancel={cancel} />
+        <DialogButtons no={question.no} yes={question.yes} danger={question.danger} focus={startsInBox ? undefined : question.danger ? 'no' : 'yes'} onCancel={cancel} />
       </form>
     </Dialog>
   );

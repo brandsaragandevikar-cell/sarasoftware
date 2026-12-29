@@ -1,4 +1,5 @@
 import { expect, signIn, test } from './support/app';
+import { notice } from './support/popups';
 
 test.describe.configure({ mode: 'parallel' });
 
@@ -44,6 +45,26 @@ test('a weight is corrected only with real numbers and a reason', async ({ page 
   expect(sent).toEqual([right, right]);
 });
 
+test('a piece that is blocked because of its weight is shown as a problem', async ({ page }) => {
+  let answer = { success: true, blockedForDispatch: true, message: 'Barcode BC-1 assigned, but piece is BLOCKED for dispatch due to weight mismatch' };
+  await page.route('**/api/barcode-dept/pieces', (route) => route.fulfill({ json: { data: [PIECE] } }));
+  await page.route('**/api/barcode-dept/pieces/piece-1/tag', (route) => route.fulfill({ json: answer }));
+  await signIn(page, 'admin');
+  await page.goto('/barcode-dept');
+  await page.getByRole('button', { name: /Tagging & Labels/ }).click();
+  const tag = async () => {
+    await page.getByRole('button', { name: 'Verify' }).click();
+    await page.getByRole('button', { name: /^Generate Barcode/ }).click();
+  };
+  await tag();
+  await expect(notice(page, 'error')).toContainText('BLOCKED for dispatch');
+  await expect(notice(page, 'success')).toHaveCount(0);
+
+  answer = { success: true, blockedForDispatch: false, message: 'Barcode BC-1 tagged' };
+  await tag();
+  await expect(notice(page, 'success')).toContainText('Barcode BC-1 tagged');
+});
+
 test('a message never takes the cursor out of the scan box', async ({ page }) => {
   await page.route('**/api/selling-counters/stock*', (route) => route.fulfill({ json: { data: [{ ...PIECE, currentStatus: 'AVAILABLE' }] } }));
   await signIn(page, 'admin');
@@ -66,4 +87,7 @@ test('a message never takes the cursor out of the scan box', async ({ page }) =>
   await scan('XX-9');
   await expect(page.getByRole('listitem').filter({ hasText: "Piece 'XX-9' is not Available" })).toBeVisible();
   await expect(box).toBeFocused();
+  // The next scan replaces the wrong code
+  await scan('BC-1');
+  await expect(box).toHaveValue('');
 });

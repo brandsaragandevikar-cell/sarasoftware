@@ -1,17 +1,20 @@
 # Stage 1, frontend foundation: result
 
-Date: 29 December 2026. Branch: `feat/frontend-foundation`. Only the CMS changed. In the backend there is one file with test
-data, and the port can be set with `PORT` (3000 without it, as before). Prices, bill totals, GST, stock, the database, the website, the mobile app and the WhatsApp app are as before.
+Date: 29 December 2026. Branch: `feat/frontend-foundation`. Only the CMS changed. In the backend
+there is one file with test data, and the port can be set with `PORT` (3000 without it, as before). Prices, bill totals, GST,
+stock, the database, the website, the mobile app and the WhatsApp app are as before.
 
 ## What you will notice in the CMS
 
-- **Messages** appear at the top right and go away by themselves; an error stays until it is closed. Before, a browser pop-up stopped the page
-  until OK was clicked. The words are the same.
-- **Questions** (delete, approve, reverse, reject) open in a window of the CMS. Escape and Cancel change nothing. In a red
-  question the cursor stands on Cancel, so Enter from a barcode scanner deletes nothing.
+- **Messages** appear at the top right and go away by themselves; an error stays until it is closed. Before, a
+  browser pop-up stopped the page until OK was clicked. The words are the same. Also errors: a WhatsApp message that was not
+  delivered, and a piece that is blocked because of its weight.
+- **Questions** (delete, approve, reverse, reject) open in a window of the CMS. Escape and Cancel change nothing. A red question
+  is answered with its button only, so a scan or Enter deletes, cancels or reverses nothing.
 - **More than 10 rows to delete:** type the number of rows, as before.
 - **Balance payment:** one window with amount and payment mode, instead of two pop-ups where "UPI" was typed by hand. If the
-  server refuses, the window stays open with what was typed. Two quick clicks pay once.
+  server refuses, the window stays open with what was typed. Two quick clicks pay once. If the internet breaks before the
+  answer comes, the CMS asks to check the balance first, because the payment may be saved already.
 - **Weight correction in Barcode Dept:** net weight, gross weight and reason in one window.
 - **Suppliers, Counters, Departments and Collections:** every box has a label, and an error stands under the box.
 - **Dates and times** are always India time, also on a computer set to another time zone.
@@ -36,12 +39,12 @@ New libraries: `sonner`, `dayjs`, `react-hook-form`, `zod`, `@hookform/resolvers
 | Check | Result |
 |---|---|
 | CMS tests | 162 pass (138 before) |
-| CMS browser tests (new) | 50 pass |
+| CMS browser tests (new) | 53 pass |
 | Backend tests | 494 pass, as before |
 | Backend tests on an empty test database | 32 pass (normally skipped) |
 | Website tests | 55 pass, as before |
 | Code check and live build | no errors |
-| First load of the CMS | 238.4 KB, 11.9 KB more than before (limit 20 KB) |
+| First load of the CMS | 238.5 KB, 12 KB more than before (limit 20 KB) |
 | Demo logins in the live files | none |
 
 The 20 tests for a real Meilisearch server were not run; they need such a server and nothing about search changed.

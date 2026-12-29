@@ -8,7 +8,7 @@ export interface Question {
   yes: string;
   /** Default: Cancel */
   no?: string;
-  /** Red button, and the cursor starts on Cancel */
+  /** Red button. The cursor starts on Cancel, or in the text box when a text is required; Enter in that box does nothing */
   danger?: boolean;
 }
 export interface TextQuestion extends Question {

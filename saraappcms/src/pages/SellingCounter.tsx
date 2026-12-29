@@ -411,6 +411,8 @@ export default function SellingCounter() {
                         if (e.key === 'Enter') {
                           e.preventDefault();
                           handleBarcodeQuickSelect(d);
+                          // The next scan replaces a code that was not found
+                          e.currentTarget.select();
                         }
                       }}
                       className="bg-canvas border border-fg/10 rounded-lg px-3 py-1.5 text-xs text-heading font-mono"
@@ -509,6 +511,8 @@ export default function SellingCounter() {
                   if (e.key === 'Enter') {
                     e.preventDefault();
                     handleHandoverScanAdd();
+                    // The next scan replaces a code that was not found
+                    e.currentTarget.select();
                   }
                 }}
                 className="flex-1 bg-canvas border border-fg/10 rounded-xl px-4 py-2.5 text-sm text-heading font-mono"

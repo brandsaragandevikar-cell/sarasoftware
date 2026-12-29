@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 import { api, expect, field, signIn, test } from './support/app';
-import { answer, message, payBalance } from './support/popups';
+import { answer, message, notice, payBalance } from './support/popups';
 
 test.describe.configure({ mode: 'serial' });
 
@@ -84,6 +84,54 @@ test('a refused balance payment keeps the window open, and two quick clicks pay 
   expect(sent).toEqual([right, right]);
 });
 
+test('no answer to a balance payment: it may be saved already, so the window does not offer to pay again', async ({ page }) => {
+  let sent = 0;
+  await page.route('**/api/invoices/*/payments', (route) => {
+    sent += 1;
+    return route.abort('connectionreset');
+  });
+  await signIn(page, 'manager');
+  await page.goto('/invoices');
+  await row(page, 'E2E Buyer').getByRole('button', { name: /^Pay Balance/ }).click();
+  const pay = page.getByRole('dialog', { name: 'Balance payment' });
+  await pay.getByLabel('Amount').fill('1000');
+  const reloaded = page.waitForResponse((r) => /\/api\/invoices\?/.test(r.url()));
+  await pay.getByRole('button', { name: 'Save payment' }).click();
+  await expect(pay).toBeHidden();
+  await expect(notice(page, 'error')).toContainText('The payment may be saved already');
+  await reloaded;
+  expect(sent).toBe(1);
+});
+
+test('a WhatsApp message that was not delivered is an error, not a success', async ({ page }) => {
+  let answer = { success: false, message: 'WhatsApp delivery failed: number not on WhatsApp' };
+  await page.route('**/api/invoices/*/send-whatsapp', (route) => route.fulfill({ json: answer }));
+  await page.route('**/api/invoices/*/whatsapp/wa-1/retry', (route) => route.fulfill({ json: { success: false, message: 'Retry failed: still not on WhatsApp' } }));
+  await page.route(/\/api\/invoices\?/, async (route) => {
+    const response = await route.fetch();
+    const json = await response.json();
+    for (const b of json.data) b.whatsappDeliveries = [{ id: 'wa-1', status: 'FAILED' }];
+    await route.fulfill({ response, json });
+  });
+  await signIn(page, 'manager');
+  await page.goto('/invoices');
+  const send = async () => {
+    await row(page, 'E2E Buyer').getByRole('button', { name: 'WhatsApp' }).click();
+    await page.getByRole('button', { name: 'Send Invoice PDF' }).click();
+  };
+  await send();
+  await expect(notice(page, 'error')).toContainText('number not on WhatsApp');
+  await row(page, 'E2E Buyer').getByRole('button', { name: 'Retry WA' }).click();
+  await expect(notice(page, 'error').filter({ hasText: 'Retry failed' })).toBeVisible();
+  await expect(notice(page, 'success')).toHaveCount(0);
+
+  answer = { success: true, message: 'Invoice sent on WhatsApp' };
+  await send();
+  await expect(notice(page, 'success')).toContainText('Invoice sent on WhatsApp');
+  // The list may still be loading when the test ends
+  await page.unrouteAll({ behavior: 'ignoreErrors' });
+});
+
 test('after a reversal the piece goes back in stock only when that is chosen', async ({ page }) => {
   const reversed: any[] = [];
   const restocked: any[] = [];
@@ -106,6 +154,16 @@ test('after a reversal the piece goes back in stock only when that is chosen', a
     await expect(restock).toBeVisible();
   };
   const saved = (n: number) => expect(page.getByRole('listitem').filter({ hasText: `Reversal ${n} saved` })).toBeVisible();
+
+  // A barcode scanner types a code and ends with Enter: that is no reason and no yes
+  await row(page, 'E2E Buyer').getByRole('button', { name: 'Reverse' }).click();
+  await expect(reverse.getByRole('textbox')).toBeFocused();
+  await page.keyboard.type('SARA-RG-001');
+  await page.keyboard.press('Enter');
+  await page.waitForTimeout(300);
+  await expect(reverse).toBeVisible();
+  expect(reversed).toEqual([]);
+  await reverse.getByRole('button', { name: 'Cancel' }).click();
 
   await start();
   await restock.getByRole('button', { name: 'Keep for inspection' }).click();
@@ -135,6 +193,14 @@ test('a pending bill is cancelled only after a yes', async ({ page }) => {
   await signIn(page, 'manager');
   await page.goto('/invoices');
   const cancel = () => row(page, 'E2E-PENDING-1').getByRole('button', { name: 'Cancel' }).click();
+
+  // The reason is filled in already, so the cursor starts on "Keep bill": a scan or Enter cancels nothing
+  await cancel();
+  const ask = page.getByRole('dialog', { name: 'Cancel this pending bill?' });
+  await expect(ask.getByRole('button', { name: 'Keep bill' })).toBeFocused();
+  await page.keyboard.type('SARA-RG-001');
+  await page.keyboard.press('Enter');
+  await expect(ask).toBeHidden();
 
   await answer(page, cancel, { yes: false });
   await page.waitForTimeout(500);
