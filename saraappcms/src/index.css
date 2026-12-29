@@ -108,7 +108,8 @@
   --sara-heading-size: 20px;
 
   /* sidebar (aside) */
-  --sara-aside-width: calc(var(--spacing) * 65); /* 260px */
+  --sara-aside-width: calc(var(--spacing) * 65); /* 227.5px, as 1rem is 14px here */
+  --sara-aside-width-small: calc(var(--spacing) * 16 + 1px); /* icon 17.5px, padding 19.25px at each side, line 1px */
   --sara-aside-font-size: 12px;
 }
 

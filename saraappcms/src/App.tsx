@@ -19,15 +19,17 @@ import {
   Truck,
   Globe,
 } from 'lucide-react';
-import { NavLink, Routes, Route, Navigate } from 'react-router-dom';
+import { Routes, Route, Navigate } from 'react-router-dom';
 import { ProductExcel } from './components/product-excel/ProductExcel';
 import Login from './pages/Login';
 import { ThemeToggle } from './components/ThemeToggle';
 import { UserMenu } from './components/UserMenu';
+import { MenuLink, MenuToggle } from './components/Menu';
 import { AskDialog } from './components/AskDialog';
 import { SignInAgain } from './components/SignInAgain';
 import { Notices } from './components/Notices';
 import { useAuthStore } from './store/authStore';
+import { useMenuStore } from './store/menuStore';
 import { getRolePermissionSpec } from './config/rolePermissions';
 import { API_BASE } from './utils/api';
 import { WEBSITE_CONTENT_ROLES, WEBSITE_INQUIRY_ROLES } from './pages/website/websiteConfig';
@@ -60,6 +62,7 @@ const StockLedger = lazy(() => import('./pages/StockLedger'));
 
 function App() {
   const { token, user, setUser, clearAuth } = useAuthStore();
+  const smallMenu = useMenuStore((m) => m.small);
 
   useEffect(() => {
     if (user?.role === 'CUSTOMER') {
@@ -104,150 +107,91 @@ function App() {
   const canAccessCustomers =
     perms.canViewCustomers360 || role === 'CASHIER' || role === 'MANAGER' || hasSpecialDayBilling;
 
-  const navLinkClass = ({ isActive }: { isActive: boolean }) =>
-    `flex items-center space-x-3 px-3.5 py-2.5 rounded-lg transition-colors ${isActive
-      ? 'bg-info-500/10 text-info-400'
-      : 'text-ink-400 hover:text-heading hover:bg-fg/5'
-    }`;
-
   return (
     <div className="h-screen bg-canvas text-body font-sans text-[14px] flex overflow-hidden">
       {/* Sidebar */}
-      <aside className="w-(--sara-aside-width) shrink-0 text-(length:--sara-aside-font-size) bg-surface border-r border-fg/5 flex flex-col transition-all">
-        <div className="h-16 flex items-center px-6 border-b border-fg/5">
-          <div className="flex items-center space-x-3">
-            <div className="w-9 h-9 rounded-lg bg-gradient-to-br from-gold-400 to-gold-600 flex items-center justify-center">
+      <aside
+        id="menu"
+        aria-label="Menu"
+        className={`${smallMenu ? 'w-(--sara-aside-width-small)' : 'w-(--sara-aside-width)'} shrink-0 overflow-hidden text-(length:--sara-aside-font-size) bg-surface border-r border-fg/5 flex flex-col transition-all`}
+      >
+        <div className={`h-16 shrink-0 flex items-center border-b border-fg/5 ${smallMenu ? 'justify-center' : 'px-6'}`}>
+          <div className={`flex items-center ${smallMenu ? '' : 'space-x-3'}`}>
+            <div className="w-9 h-9 shrink-0 rounded-lg bg-gradient-to-br from-gold-400 to-gold-600 flex items-center justify-center">
               <span className="text-on-accent font-bold text-[18px]">S</span>
             </div>
-            <h1 className="text-[20px] font-semibold tracking-tight text-heading">
+            <h1 className={smallMenu ? 'sr-only' : 'text-[20px] font-semibold tracking-tight text-heading whitespace-nowrap'}>
               SARA <span className="text-ink-400 font-normal">CMS</span>
             </h1>
           </div>
         </div>
 
-        <nav className="flex-1 px-2 py-2 space-y-2 overflow-y-auto">
-          <NavLink to="/" className={navLinkClass}>
-            <LayoutDashboard className="w-5 h-5" />
-            <span className="font-medium">Dashboard &amp; Role View</span>
-          </NavLink>
+        {/* A scroll bar would take half the width of the small menu; the wheel still scrolls it */}
+        <nav className={`flex-1 px-2 py-2 space-y-2 overflow-y-auto ${smallMenu ? '[scrollbar-width:none]' : ''}`}>
+          <MenuLink to="/" icon={LayoutDashboard} label="Dashboard & Role View" />
 
           {perms.canViewRates && (
-            <NavLink to="/rates" className={navLinkClass}>
-              <TrendingUp className="w-5 h-5" />
-              <span className="font-medium">
-                Live Rates {!perms.canEditRates ? '(View)' : ''}
-              </span>
-            </NavLink>
+            <MenuLink to="/rates" icon={TrendingUp} label={perms.canEditRates ? 'Live Rates' : 'Live Rates (View)'} />
           )}
 
           {(perms.canEditRates || perms.canApprovePricing) && (
-            <NavLink to="/pricing-rules" className={navLinkClass}>
-              <Calculator className="w-5 h-5" />
-              <span className="font-medium">Pricing Rules</span>
-            </NavLink>
+            <MenuLink to="/pricing-rules" icon={Calculator} label="Pricing Rules" />
           )}
 
           {perms.canViewPurchase && (
-            <NavLink to="/purchase-inwards" className={navLinkClass}>
-              <PackagePlus className="w-5 h-5" />
-              <span className="font-medium">Purchase Inward</span>
-            </NavLink>
+            <MenuLink to="/purchase-inwards" icon={PackagePlus} label="Purchase Inward" />
           )}
 
           {perms.canViewBarcodeDept && (
-            <NavLink to="/barcode-dept" className={navLinkClass}>
-              <Barcode className="w-5 h-5" />
-              <span className="font-medium">Barcode Dept</span>
-            </NavLink>
+            <MenuLink to="/barcode-dept" icon={Barcode} label="Barcode Dept" />
           )}
 
           {perms.canViewCatalog && (
             <>
-              <NavLink to="/products" className={navLinkClass}>
-                <Package className="w-5 h-5" />
-                <span className="font-medium">Products</span>
-              </NavLink>
+              <MenuLink to="/products" icon={Package} label="Products" />
 
-              <NavLink to="/categories" className={navLinkClass}>
-                <Grid className="w-5 h-5" />
-                <span className="font-medium">Categories</span>
-              </NavLink>
+              <MenuLink to="/categories" icon={Grid} label="Categories" />
 
-              <NavLink to="/collections" className={navLinkClass}>
-                <Grid className="w-5 h-5" />
-                <span className="font-medium">Collections</span>
-              </NavLink>
+              <MenuLink to="/collections" icon={Grid} label="Collections" />
 
-              <NavLink to="/recommendations" className={navLinkClass}>
-                <Sparkles className="w-5 h-5" />
-                <span className="font-medium">Recommendations</span>
-              </NavLink>
+              <MenuLink to="/recommendations" icon={Sparkles} label="Recommendations" />
             </>
           )}
 
           {perms.canViewSellingCounter && (
-            <NavLink to="/selling-counter" className={navLinkClass}>
-              <Store className="w-5 h-5" />
-              <span className="font-medium">Selling Counter</span>
-            </NavLink>
+            <MenuLink to="/selling-counter" icon={Store} label="Selling Counter" />
           )}
 
           {perms.canViewBilling && (
-            <NavLink to="/invoices" className={navLinkClass}>
-              <Receipt className="w-5 h-5" />
-              <span className="font-medium">Jewellery Bills</span>
-            </NavLink>
+            <MenuLink to="/invoices" icon={Receipt} label="Jewellery Bills" />
           )}
 
           {perms.canViewSchemes && (
-            <NavLink to="/schemes" className={navLinkClass}>
-              <Coins className="w-5 h-5 text-gold-400" />
-              <span className="font-medium text-gold-400">Jewellery Schemes</span>
-            </NavLink>
+            <MenuLink to="/schemes" icon={Coins} label="Jewellery Schemes" gold />
           )}
 
           {perms.canViewStockLedger && (
-            <NavLink to="/stock-ledger" className={navLinkClass}>
-              <Layers className="w-5 h-5" />
-              <span className="font-medium">Stock &amp; Trace</span>
-            </NavLink>
+            <MenuLink to="/stock-ledger" icon={Layers} label="Stock & Trace" />
           )}
 
           {perms.canManageMasters && (
-            <NavLink to="/masters" className={navLinkClass}>
-              <Truck className="w-5 h-5" />
-              <span className="font-medium">Suppliers &amp; Counters</span>
-            </NavLink>
+            <MenuLink to="/masters" icon={Truck} label="Suppliers & Counters" />
           )}
 
           {canAccessCustomers && (
-            <NavLink to="/customers" className={navLinkClass}>
-              <UsersIcon className="w-5 h-5" />
-              <span className="font-medium">
-                {perms.canViewCustomers360 ? 'Customers & 360°' : 'Customers & Requests'}
-              </span>
-            </NavLink>
+            <MenuLink to="/customers" icon={UsersIcon} label={perms.canViewCustomers360 ? 'Customers & 360°' : 'Customers & Requests'} />
           )}
 
           {perms.canManageUsers && (
-            <NavLink to="/users" className={navLinkClass}>
-              <UserCog className="w-5 h-5" />
-              <span className="font-medium">Users &amp; Staff</span>
-            </NavLink>
+            <MenuLink to="/users" icon={UserCog} label="Users & Staff" />
           )}
 
           {perms.canViewBranches && (
-            <NavLink to="/branches" className={navLinkClass}>
-              <MapPin className="w-5 h-5" />
-              <span className="font-medium">Branches</span>
-            </NavLink>
+            <MenuLink to="/branches" icon={MapPin} label="Branches" />
           )}
 
           {canOpenWebsite && (
-            <NavLink to="/website" className={navLinkClass}>
-              <Globe className="w-5 h-5" />
-              <span className="font-medium">Website</span>
-            </NavLink>
+            <MenuLink to="/website" icon={Globe} label="Website" />
           )}
         </nav>
       </aside>
@@ -256,7 +200,8 @@ function App() {
       <main className="flex-1 overflow-y-auto overflow-x-hidden relative bg-canvas">
         {/* Top Header: layer 30 keeps it above the scrolling page and the table headers (20),
             below lists that open over the page (40) and pop-up windows (50). */}
-        <header className="h-16 flex items-center justify-between px-4 sm:px-8 border-b border-fg/5 sticky top-0 z-30 bg-canvas/80 backdrop-blur-md">
+        <header className="h-16 flex items-center justify-between gap-3 pl-3 pr-4 sm:pl-4 sm:pr-8 border-b border-fg/5 sticky top-0 z-30 bg-canvas/80 backdrop-blur-md">
+          <MenuToggle />
           {/* Not on a phone, so that the account menu fits; Profile shows the role and branches there */}
           <div className="hidden sm:flex items-center gap-2 flex-wrap min-w-0">
             <span
