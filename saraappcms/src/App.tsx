@@ -24,6 +24,8 @@ import { ProductExcel } from './components/product-excel/ProductExcel';
 import Login from './pages/Login';
 import { ThemeToggle } from './components/ThemeToggle';
 import { UserMenu } from './components/UserMenu';
+import { AskDialog } from './components/AskDialog';
+import { Notices } from './components/Notices';
 import { useAuthStore } from './store/authStore';
 import { getRolePermissionSpec } from './config/rolePermissions';
 import { API_BASE } from './utils/api';
@@ -372,6 +374,8 @@ function App() {
           </Suspense>
         </div>
       </main>
+      <Notices />
+      <AskDialog />
     </div>
   );
 }

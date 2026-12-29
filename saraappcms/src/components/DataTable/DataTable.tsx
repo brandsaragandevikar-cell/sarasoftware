@@ -27,6 +27,7 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
+import { askConfirm, askText } from '../../store/askStore';
 import { useAuthStore } from '../../store/authStore';
 import { ColumnFilter } from './ColumnFilter';
 import { ExportMenus } from './ExportMenus';
@@ -339,15 +340,23 @@ export function DataTable<T extends object>({
   const noRecords = serverOn ? !limited && foundCount === 0 && !serverBusy : data.length === 0;
 
   const exportable = (list: Column<T>[]) => list.filter((c) => c.exportable !== false);
-  const askDelete = () => {
-    const n = selected.length;
-    // Many at once, perhaps from other pages: a quick click on OK is not enough
+  const askDelete = async () => {
+    const ids = selected.map((r) => r.id);
+    const n = ids.length;
+    const heading = `Delete ${count(n)} ${n === 1 ? 'item' : 'items'}?`;
+    // Many at once, perhaps from other pages: a quick click on Delete is not enough
     if (n > MANY) {
-      const typed = window.prompt(`You are about to delete ${count(n)} items from "${title}". This cannot be undone.\n\nType ${n} to delete them.`);
+      const typed = await askText({
+        title: heading,
+        text: `You are about to delete ${count(n)} items from "${title}". This cannot be undone.`,
+        label: `Type ${n} to delete them.`,
+        mustEqual: String(n),
+        yes: 'Delete',
+        danger: true,
+      });
       if (typed === null) return;
-      if (typed.trim() !== String(n)) return window.alert('The number is not the same. Nothing was deleted.');
-    } else if (!window.confirm(`Are you sure you want to delete ${n} item(s)? This cannot be undone.`)) return;
-    onDeleteSelected!(selected.map((r) => r.id));
+    } else if (!(await askConfirm({ title: heading, text: `Are you sure you want to delete ${n} item(s)? This cannot be undone.`, yes: 'Delete', danger: true }))) return;
+    onDeleteSelected!(ids);
     setRowSelection({});
   };
 
@@ -474,7 +483,7 @@ export function DataTable<T extends object>({
               </button>
             )}
             {onDeleteSelected && (
-              <button type="button" onClick={askDelete} className="flex items-center gap-2 px-3 py-1.5 bg-danger-600/20 text-danger-500 hover:bg-danger-600/30 border border-danger-500/20 rounded-lg font-medium">
+              <button type="button" onClick={() => void askDelete()} className="flex items-center gap-2 px-3 py-1.5 bg-danger-600/20 text-danger-500 hover:bg-danger-600/30 border border-danger-500/20 rounded-lg font-medium">
                 <Trash2 className="w-4 h-4" /> Delete ({count(selected.length)})
               </button>
             )}

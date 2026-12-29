@@ -1,4 +1,5 @@
 import { apiRequest } from './api';
+import { notify } from './notify';
 
 /** Deletes a few at a time, so the server is not flooded, and tells what could not be deleted and why. */
 export async function deleteMany(path: string, ids: string[], token: string): Promise<void> {
@@ -13,6 +14,6 @@ export async function deleteMany(path: string, ids: string[], token: string): Pr
     );
   }
   if (problems.length > 0) {
-    alert(`${ids.length - problems.length} deleted, ${problems.length} could not be deleted.\n\n${[...new Set(problems)].slice(0, 5).join('\n')}`);
+    notify.error(`${ids.length - problems.length} deleted, ${problems.length} could not be deleted.\n\n${[...new Set(problems)].slice(0, 5).join('\n')}`);
   }
 }

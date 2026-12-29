@@ -34,3 +34,10 @@ export async function api(page: Page, path: string): Promise<{ status: number; d
   const json = await res.json();
   return { status: res.status(), data: json.data ?? json };
 }
+
+/** Saves something as the signed-in person, to prepare a test. */
+export async function post(page: Page, path: string, data: object): Promise<void> {
+  const token = await page.evaluate(() => localStorage.getItem('sara_admin_token'));
+  const res = await page.request.post(API + path, { headers: { Authorization: `Bearer ${token}` }, data });
+  if (!res.ok()) throw new Error(`${path}: ${res.status()} ${await res.text()}`);
+}
