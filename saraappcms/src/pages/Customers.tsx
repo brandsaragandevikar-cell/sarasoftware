@@ -29,6 +29,8 @@ import { SummaryCards } from '../components/DataTable/SummaryCards';
 import { API_BASE } from '../utils/api';
 import { purityLabel } from '../utils/liveRates';
 import { showDateTime } from '../utils/date';
+import { askConfirm, askText } from '../store/askStore';
+import { notify } from '../utils/notify';
 
 interface BranchSummary {
   id: string;
@@ -321,7 +323,7 @@ export default function Customers() {
       if (!res.ok) throw new Error(json.message || 'Failed to load customer history');
       setHistoryData(json.data);
     } catch (err: unknown) {
-      alert(err instanceof Error ? err.message : 'Error loading history');
+      notify.error(err, 'Error loading history');
     } finally {
       setLoadingHistory(false);
     }
@@ -356,12 +358,12 @@ export default function Customers() {
         });
         const data = await res.json();
         if (!res.ok) throw new Error(data.message || 'Failed to update customer');
-        alert(data.message);
+        notify.done(data.message);
         setEditingCustomer(null);
         setIsCreateOpen(false);
       } else {
         if (!isValidIndianMobile(createForm.phone)) {
-          alert(INDIAN_MOBILE_ERROR);
+          notify.check(INDIAN_MOBILE_ERROR);
           setSaving(false);
           return;
         }
@@ -395,7 +397,7 @@ export default function Customers() {
         });
         const data = await res.json();
         if (!res.ok) throw new Error(data.message || 'Failed to register customer');
-        alert(data.message);
+        notify.done(data.message);
         setIsCreateOpen(false);
       }
       setCreateForm({
@@ -415,7 +417,7 @@ export default function Customers() {
       });
       await fetchCustomers();
     } catch (err: unknown) {
-      alert(err instanceof Error ? err.message : 'Failed to save customer');
+      notify.error(err, 'Failed to save customer');
     } finally {
       setSaving(false);
     }
@@ -447,8 +449,14 @@ export default function Customers() {
 
   const handleRequestDeletion = useCallback(
     async (c: CustomerRow) => {
-      const reason = prompt(`Submit deletion request for ${c.fullName} (${c.phone})? Enter reason:`);
-      if (!reason?.trim()) return;
+      const reason = await askText({
+        title: 'Ask to delete this customer?',
+        text: `Submit deletion request for ${c.fullName} (${c.phone})?`,
+        label: 'Enter reason:',
+        required: true,
+        yes: 'Send request',
+      });
+      if (reason === null) return;
       try {
         const res = await fetch(`${API_BASE}/customers/${c.id}/deletion-requests`, {
           method: 'POST',
@@ -456,14 +464,14 @@ export default function Customers() {
             'Content-Type': 'application/json',
             Authorization: `Bearer ${token}`,
           },
-          body: JSON.stringify({ reason: reason.trim() }),
+          body: JSON.stringify({ reason }),
         });
         const data = await res.json();
         if (!res.ok) throw new Error(data.message || 'Deletion request failed');
-        alert(data.message);
+        notify.done(data.message);
         await fetchCustomers();
       } catch (err: unknown) {
-        alert(err instanceof Error ? err.message : 'Deletion request failed');
+        notify.error(err, 'Deletion request failed');
       }
     },
     [token, fetchCustomers],
@@ -471,9 +479,8 @@ export default function Customers() {
 
   const handleDeleteCustomer = useCallback(
     async (c: CustomerRow) => {
-      if (!confirm(`Permanently delete ${c.fullName} (${c.phone})? Only customers with 0 invoices, schemes & payments can be deleted.`)) {
-        return;
-      }
+      const text = `Permanently delete ${c.fullName} (${c.phone})? Only customers with 0 invoices, schemes & payments can be deleted.`;
+      if (!(await askConfirm({ title: 'Delete this customer?', text, yes: 'Delete', danger: true }))) return;
       try {
         const res = await fetch(`${API_BASE}/customers/${c.id}`, {
           method: 'DELETE',
@@ -481,10 +488,10 @@ export default function Customers() {
         });
         const data = await res.json();
         if (!res.ok) throw new Error(data.message || 'Delete failed');
-        alert(data.message);
+        notify.done(data.message);
         await fetchCustomers();
       } catch (err: unknown) {
-        alert(err instanceof Error ? err.message : 'Delete failed');
+        notify.error(err, 'Delete failed');
       }
     },
     [token, fetchCustomers],
@@ -492,11 +499,11 @@ export default function Customers() {
 
   const handleReviewDeletionRequest = useCallback(
     async (req: DeletionRequestRow, action: 'APPROVE' | 'REJECT') => {
-      const note = prompt(
+      const who = req.customer_name || req.customer_phone;
+      const note = await askText(
         action === 'APPROVE'
-          ? `Confirm approving permanent deletion of ${req.customer_name || req.customer_phone}? Optional audit note:`
-          : `Reject deletion request for ${req.customer_name || req.customer_phone}? Enter note:`,
-        '',
+          ? { title: 'Delete this customer permanently?', text: `Confirm approving permanent deletion of ${who}?`, label: 'Optional audit note:', yes: 'Approve and delete', danger: true }
+          : { title: 'Reject this request?', text: `Reject deletion request for ${who}?`, label: 'Enter note (optional):', yes: 'Reject' },
       );
       if (note === null) return;
       try {
@@ -506,14 +513,14 @@ export default function Customers() {
             'Content-Type': 'application/json',
             Authorization: `Bearer ${token}`,
           },
-          body: JSON.stringify({ action, note: note.trim() || undefined }),
+          body: JSON.stringify({ action, note: note || undefined }),
         });
         const data = await res.json();
         if (!res.ok) throw new Error(data.message || 'Review failed');
-        alert(data.message);
+        notify.done(data.message);
         await fetchCustomers();
       } catch (err: unknown) {
-        alert(err instanceof Error ? err.message : 'Review failed');
+        notify.error(err, 'Review failed');
       }
     },
     [token, fetchCustomers],

@@ -4,7 +4,7 @@ export { expect } from '@playwright/test';
 
 const API = 'http://127.0.0.1:3100/api';
 // Test staff of saraappbackend/prisma/seed.ts
-const STAFF = { admin: 'admin@sara.com', manager: 'manager@sara.com', cashier: 'cashier@sara.com' };
+const STAFF = { admin: 'admin@sara.com', manager: 'manager@sara.com', cashier: 'cashier@sara.com', sales: 'sales@sara.com' };
 const PIXEL = Buffer.from('R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==', 'base64');
 
 /** The tests never leave this PC: photos from the internet are answered with an empty picture. */

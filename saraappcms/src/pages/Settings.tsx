@@ -15,6 +15,7 @@ import { RolePermissionMatrixModal } from '../components/role-permission-matrix-
 import { apiRequest } from '../utils/api';
 import { PurityInput } from '../components/PurityInput';
 import { SILVER_PURITY_OPTIONS, purityForMaterial, purityLabel } from '../utils/liveRates';
+import { notify } from '../utils/notify';
 
 interface BillingConfigRow {
   id: string;
@@ -140,10 +141,10 @@ export default function Settings() {
           default_making_charge_pct: undefined,
         }),
       });
-      alert('Billing configuration saved');
+      notify.done('Billing configuration saved');
       await loadAll();
     } catch (err) {
-      alert(err instanceof Error ? err.message : 'Failed to save configuration');
+      notify.error(err, 'Failed to save configuration');
     } finally {
       setSaving(false);
     }
@@ -162,7 +163,7 @@ export default function Settings() {
       });
       await loadAll();
     } catch (err) {
-      alert(err instanceof Error ? err.message : 'Failed to save series');
+      notify.error(err, 'Failed to save series');
     } finally {
       setSaving(false);
     }
@@ -185,7 +186,7 @@ export default function Settings() {
       setPurityForm({ material: 'GOLD', purity: '', fineness_pct: 91.6 });
       await loadAll();
     } catch (err) {
-      alert(err instanceof Error ? err.message : 'Failed to save purity');
+      notify.error(err, 'Failed to save purity');
     } finally {
       setSaving(false);
     }

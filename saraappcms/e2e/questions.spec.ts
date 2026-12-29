@@ -110,3 +110,34 @@ test('more than 10 rows are deleted only after the right number', async ({ page 
   expect(deletes).toHaveLength(11);
   expect(await exists(page, 'E2E Other')).toBe(true);
 });
+
+test('a request to delete a customer needs a reason', async ({ page }) => {
+  await signIn(page, 'admin');
+  await page.goto('/users');
+  await page.getByRole('row').filter({ hasText: 'sales@sara.com' }).getByRole('button', { name: 'Turn ON' }).click();
+  const allow = page.getByRole('dialog', { name: 'Enable Special-Day Billing?' });
+  await expect(allow.getByRole('textbox')).toHaveValue('Peak / festival special-day billing assistance');
+  await allow.getByRole('button', { name: 'Enable' }).click();
+  await expect(page.getByRole('row').filter({ hasText: 'sales@sara.com' }).getByRole('button', { name: 'Turn OFF' })).toBeVisible();
+  await post(page, '/customers', { phone: '+919800000077', full_name: 'E2E Leaving' });
+  await page.evaluate(() => localStorage.clear());
+
+  const sent: any[] = [];
+  page.on('request', (r) => void (r.url().endsWith('/deletion-requests') && r.method() === 'POST' && sent.push(r.postDataJSON())));
+  await signIn(page, 'sales');
+  await page.goto('/customers');
+  await page.getByRole('row').filter({ hasText: 'E2E Leaving' }).getByRole('button', { name: 'Request Delete' }).click();
+
+  const ask = page.getByRole('dialog', { name: 'Ask to delete this customer?' });
+  await expect(ask).toContainText('E2E Leaving');
+  await expect(ask.getByLabel('Enter reason:')).toBeFocused();
+  await page.keyboard.type('   ');
+  await page.keyboard.press('Enter');
+  await expect(ask).toContainText('Please write a reason');
+  expect(sent).toEqual([]);
+
+  await ask.getByLabel('Enter reason:').fill(' Asked by phone ');
+  await ask.getByRole('button', { name: 'Send request' }).click();
+  await expect(page.getByRole('listitem').filter({ hasText: /request/i })).toBeVisible();
+  expect(sent).toEqual([{ reason: 'Asked by phone' }]);
+});

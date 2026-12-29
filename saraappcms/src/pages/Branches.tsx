@@ -26,6 +26,8 @@ import { API_BASE } from '../utils/api';
 import { PasswordInput } from '../components/PasswordInput';
 import { ImageField } from './website/ImageField';
 import { indiaDay, showDate } from '../utils/date';
+import { askConfirm } from '../store/askStore';
+import { notify } from '../utils/notify';
 
 const EMPTY_WEB = { slug: '', whatsapp: '', email: '', opening_hours: '', map_url: '', latitude: '', longitude: '', image_url: '', website_description: '' };
 type WebFields = typeof EMPTY_WEB;
@@ -212,7 +214,7 @@ export default function Branches() {
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!token) return alert('No auth token found. Please log in again.');
+    if (!token) return notify.error('No auth token found. Please log in again.');
 
     setSaving(true);
     try {
@@ -244,15 +246,16 @@ export default function Branches() {
       setIsModalOpen(false);
       await refreshBranches();
     } catch (err: any) {
-      alert(err.message);
+      notify.error(err);
     } finally {
       setSaving(false);
     }
   };
 
   const handleDelete = async (id: string) => {
-    if (!token) return alert('No auth token found.');
-    if (!confirm('Are you sure you want to deactivate this branch? Schemes and payments will remain preserved.')) return;
+    if (!token) return notify.error('No auth token found.');
+    const text = 'Are you sure you want to deactivate this branch? Schemes and payments will remain preserved.';
+    if (!(await askConfirm({ title: 'Deactivate this branch?', text, yes: 'Deactivate', danger: true }))) return;
 
     try {
       const res = await fetch(`${API_BASE}/admin/branches/${id}`, {
@@ -267,7 +270,7 @@ export default function Branches() {
 
       await refreshBranches();
     } catch (err: any) {
-      alert(err.message);
+      notify.error(err);
     }
   };
 
@@ -281,7 +284,7 @@ export default function Branches() {
       const data = await res.json();
       setRosterData(data);
     } catch (e) {
-      alert('Failed to load staff roster');
+      notify.error('Failed to load staff roster');
     } finally {
       setLoadingRoster(false);
     }
@@ -304,7 +307,7 @@ export default function Branches() {
       }
       setIsAssignModalOpen(true);
     } catch (e) {
-      alert('Failed to load available staff');
+      notify.error('Failed to load available staff');
     }
   };
 
@@ -336,7 +339,7 @@ export default function Branches() {
       handleOpenStaffRoster(selectedBranchForStaff);
       await refreshBranches();
     } catch (err: any) {
-      alert(err.message);
+      notify.error(err);
     } finally {
       setAssigning(false);
     }
@@ -346,7 +349,7 @@ export default function Branches() {
     e.preventDefault();
     if (!selectedBranchForStaff) return;
     if (!isValidIndianMobile(newStaffForm.mobile)) {
-      alert(INDIAN_MOBILE_ERROR);
+      notify.check(INDIAN_MOBILE_ERROR);
       return;
     }
     setCreatingStaff(true);
@@ -379,7 +382,7 @@ export default function Branches() {
       handleOpenStaffRoster(selectedBranchForStaff);
       await refreshBranches();
     } catch (err: any) {
-      alert(err.message);
+      notify.error(err);
     } finally {
       setCreatingStaff(false);
     }
@@ -425,9 +428,9 @@ export default function Branches() {
         handleOpenStaffRoster(selectedBranchForStaff);
       }
       await refreshBranches();
-      alert('Employee transferred successfully. Historical attribution remains preserved.');
+      notify.done('Employee transferred successfully. Historical attribution remains preserved.');
     } catch (err: any) {
-      alert(err.message);
+      notify.error(err);
     } finally {
       setTransferring(false);
     }
@@ -443,7 +446,7 @@ export default function Branches() {
       const data = await res.json();
       setTransferHistoryList(data.data || []);
     } catch (e) {
-      alert('Failed to load transfer history');
+      notify.error('Failed to load transfer history');
     } finally {
       setLoadingHistory(false);
     }
