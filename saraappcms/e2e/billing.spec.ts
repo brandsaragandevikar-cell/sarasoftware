@@ -36,6 +36,91 @@ test('a new bill has the right making charge, GST and total', async ({ page }) =
   });
 });
 
+test('a refused balance payment keeps the window open, and two quick clicks pay once', async ({ page }) => {
+  const sent: any[] = [];
+  let answers = 0;
+  let send!: () => void;
+  const held = new Promise<void>((resolve) => (send = resolve));
+  await page.route('**/api/invoices/*/payments', async (route) => {
+    sent.push(route.request().postDataJSON());
+    if (sent.length > 1) await held;
+    answers += 1;
+    await route.fulfill(answers === 1 ? { status: 400, json: { message: 'The day is closed' } } : { json: { message: 'Payment saved by the test' } });
+  });
+  await signIn(page, 'manager');
+  await page.goto('/invoices');
+  await row(page, 'E2E Buyer').getByRole('button', { name: /^Pay Balance/ }).click();
+  const pay = page.getByRole('dialog', { name: 'Balance payment' });
+  const amount = pay.getByLabel('Amount');
+  const save = pay.getByRole('button', { name: 'Save payment' });
+  await expect(pay).toContainText('Due: ₹31,906');
+  await expect(amount).toHaveValue('31906');
+  await expect(pay.getByLabel('Payment mode')).toHaveValue('UPI');
+
+  for (const [typed, problem] of [['', 'Enter a valid positive amount'], ['0', 'Enter a valid positive amount'], ['40000', 'The balance is ₹31,906']]) {
+    await amount.fill(typed);
+    await save.click();
+    await expect(pay.getByRole('alert')).toHaveText(problem);
+  }
+  expect(sent).toEqual([]);
+
+  await amount.fill('1000');
+  await pay.getByLabel('Payment mode').selectOption('CARD');
+  await save.click();
+  await expect(pay.getByRole('alert')).toHaveText('The day is closed');
+  await expect(amount).toHaveValue('1000');
+  await expect(pay.getByLabel('Payment mode')).toHaveValue('CARD');
+
+  await save.dblclick();
+  await expect(pay.getByRole('button', { name: 'Saving...' })).toBeDisabled();
+  // Escape does not close the window while the payment is on its way
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Escape');
+  await expect(pay).toBeVisible();
+  send();
+  await expect(pay).toBeHidden();
+  await expect(page.getByRole('listitem').filter({ hasText: 'Payment saved by the test' })).toBeVisible();
+  const right = { payment_mode: 'CARD', amount: 1000 };
+  expect(sent).toEqual([right, right]);
+});
+
+test('after a reversal the piece goes back in stock only when that is chosen', async ({ page }) => {
+  const reversed: any[] = [];
+  const restocked: any[] = [];
+  await page.route('**/api/invoices/*/reverse', async (route) => {
+    reversed.push(route.request().postDataJSON());
+    await route.fulfill({ json: { message: `Reversal ${reversed.length} saved`, data: { id: 'rev-1' } } });
+  });
+  await page.route('**/api/invoices/reversals/rev-1/restock', async (route) => {
+    restocked.push(route.request().postDataJSON());
+    await route.fulfill({ json: { message: 'Restocked' } });
+  });
+  await signIn(page, 'admin');
+  await page.goto('/invoices');
+  const reverse = page.getByRole('dialog', { name: 'Reverse this bill?' });
+  const restock = page.getByRole('dialog', { name: 'Put the piece back in stock?' });
+  const start = async () => {
+    await row(page, 'E2E Buyer').getByRole('button', { name: 'Reverse' }).click();
+    await reverse.getByRole('textbox').fill('Wrong size');
+    await reverse.getByRole('button', { name: 'Reverse bill' }).click();
+    await expect(restock).toBeVisible();
+  };
+  const saved = (n: number) => expect(page.getByRole('listitem').filter({ hasText: `Reversal ${n} saved` })).toBeVisible();
+
+  await start();
+  await restock.getByRole('button', { name: 'Keep for inspection' }).click();
+  await saved(1);
+  await start();
+  await page.keyboard.press('Escape');
+  await saved(2);
+  expect(restocked).toEqual([]);
+  await start();
+  await restock.getByRole('button', { name: 'Restock to counter' }).click();
+  await saved(3);
+  expect(restocked).toEqual([{ restock_decision: 'RESTOCK_TO_COUNTER', inspection_note: 'Verified physically intact at return desk' }]);
+  expect(reversed).toEqual(Array(3).fill({ reason: 'Wrong size', reversal_type: 'RETURN' }));
+});
+
 test('the balance can be paid', async ({ page }) => {
   await signIn(page, 'manager');
   await page.goto('/invoices');

@@ -1,4 +1,4 @@
-import { test as base, type Locator, type Page } from '@playwright/test';
+import { expect, test as base, type Locator, type Page } from '@playwright/test';
 
 export { expect } from '@playwright/test';
 
@@ -7,11 +7,20 @@ const API = 'http://127.0.0.1:3100/api';
 const STAFF = { admin: 'admin@sara.com', manager: 'manager@sara.com', cashier: 'cashier@sara.com', sales: 'sales@sara.com' };
 const PIXEL = Buffer.from('R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==', 'base64');
 
-/** The tests never leave this PC: photos from the internet are answered with an empty picture. */
+/**
+ * The tests never leave this PC: photos from the internet are answered with an empty picture.
+ * The CMS asks and tells in its own windows, so a pop-up of the browser fails the test.
+ */
 export const test = base.extend({
   page: async ({ page }, provide) => {
     await page.route((url) => url.hostname !== '127.0.0.1', (route) => route.fulfill({ contentType: 'image/gif', body: PIXEL }));
+    const popups: string[] = [];
+    page.on('dialog', (popup) => {
+      popups.push(popup.message());
+      void popup.dismiss();
+    });
     await provide(page);
+    expect(popups, 'pop-ups of the browser').toEqual([]);
   },
 });
 

@@ -27,7 +27,10 @@ import { DataTable, type Column, type ServerSource } from '../components/DataTab
 import { serverList } from '../components/DataTable/serverSource';
 import { SummaryCards } from '../components/DataTable/SummaryCards';
 import { PurityInput } from '../components/PurityInput';
+import { BalancePaymentDialog } from '../components/BalancePaymentDialog';
 import { purityForMaterial } from '../utils/liveRates';
+import { askConfirm, askText } from '../store/askStore';
+import { notify } from '../utils/notify';
 
 interface BranchOption {
   id: string;
@@ -279,6 +282,7 @@ export default function Invoices() {
   ]);
   const [remarks, setRemarks] = useState('');
   const [waModalInvoice, setWaModalInvoice] = useState<InvoiceRow | null>(null);
+  const [payTarget, setPayTarget] = useState<InvoiceRow | null>(null);
   const [waPhoneInput, setWaPhoneInput] = useState('');
   const [waSending, setWaSending] = useState(false);
   const [items, setItems] = useState<ItemDraft[]>([{ ...NEW_ITEM, item_name: '22K Gold Jewellery', net_weight_gm: 10 }]);
@@ -515,11 +519,11 @@ export default function Invoices() {
   const handleCreateInvoice = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!customerId && customerPhone.trim() && !isValidIndianMobile(customerPhone)) {
-      alert(INDIAN_MOBILE_ERROR);
+      notify.check(INDIAN_MOBILE_ERROR);
       return;
     }
     if (reasonMissing) {
-      alert('Please write the reason for each price changed by hand.');
+      notify.check('Please write the reason for each price changed by hand.');
       return;
     }
     setSaving(true);
@@ -545,7 +549,7 @@ export default function Invoices() {
             }))
             .filter((s) => s.amount > 0);
           if (validSplits.length === 0) {
-            alert('Enter at least one split payment amount greater than ₹0.');
+            notify.check('Enter at least one split payment amount greater than ₹0.');
             setSaving(false);
             return;
           }
@@ -618,7 +622,7 @@ export default function Invoices() {
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.message || 'Operation failed');
-      alert(data.message || 'Invoice saved');
+      notify.done(data.message || 'Invoice saved');
       setIsModalOpen(false);
       setModalMode('CREATE');
       setActivePendingInvoice(null);
@@ -634,7 +638,7 @@ export default function Invoices() {
       setRemarks('');
       await fetchInvoices();
     } catch (err: unknown) {
-      alert(err instanceof Error ? err.message : 'Operation failed');
+      notify.error(err, 'Operation failed');
     } finally {
       setSaving(false);
     }
@@ -658,7 +662,7 @@ export default function Invoices() {
     const checked = (selectedQueueBarcodes[outward.id] || []).filter((b) => awaiting.includes(b));
     const barcodes = typed ? [typed] : checked.length > 0 ? checked : awaiting;
     if (barcodes.length === 0) {
-      alert('Scan or select at least one pending barcode to confirm Cashier receipt.');
+      notify.check('Scan or select at least one pending barcode to confirm Cashier receipt.');
       return;
     }
     try {
@@ -670,12 +674,12 @@ export default function Invoices() {
           body: JSON.stringify({ barcodes }),
         },
       );
-      alert(res.message);
+      notify.done(res.message);
       setQueueScanInput((prev) => ({ ...prev, [outward.id]: '' }));
       setSelectedQueueBarcodes((prev) => ({ ...prev, [outward.id]: [] }));
       await fetchInvoices();
     } catch (err) {
-      alert(err instanceof Error ? err.message : 'Cashier receipt confirmation failed');
+      notify.error(err, 'Cashier receipt confirmation failed');
     }
   };
 
@@ -686,10 +690,13 @@ export default function Invoices() {
     if (openItems.length === 0) return;
     const openCodes = openItems.map((i) => i.barcode_snapshot);
     const checkedCodes = (selectedQueueBarcodes[outward.id] || []).filter((b) => openCodes.includes(b));
-    const reason = prompt(
-      `Enter return reason for ${checkedCodes.length > 0 ? `${checkedCodes.length} selected piece(s)` : `all ${openCodes.length} open piece(s)`}:`,
-    );
-    if (!reason?.trim()) return;
+    const reason = await askText({
+      title: 'Return pieces to the counter?',
+      label: `Enter return reason for ${checkedCodes.length > 0 ? `${checkedCodes.length} selected piece(s)` : `all ${openCodes.length} open piece(s)`}:`,
+      required: true,
+      yes: 'Return pieces',
+    });
+    if (reason === null) return;
     try {
       const res = await apiRequest<{ message: string }>(
         `/selling-counters/outwards/${outward.id}/request-return`,
@@ -697,22 +704,22 @@ export default function Invoices() {
         {
           method: 'POST',
           body: JSON.stringify({
-            reason: reason.trim(),
+            reason,
             barcodes: checkedCodes.length > 0 ? checkedCodes : undefined,
           }),
         },
       );
-      alert(res.message);
+      notify.done(res.message);
       setSelectedQueueBarcodes((prev) => ({ ...prev, [outward.id]: [] }));
       await fetchInvoices();
     } catch (err) {
-      alert(err instanceof Error ? err.message : 'Return handover request failed');
+      notify.error(err, 'Return handover request failed');
     }
   };
 
   const openBillingFromOutward = (outward: BillingQueueOutward) => {
     if (isSalesExec && !hasSpecialDayBilling) {
-      alert('Special-Day Billing permission is OFF. Ask Super Admin to enable it first.');
+      notify.check('Special-Day Billing permission is OFF. Ask Super Admin to enable it first.');
       return;
     }
 
@@ -725,7 +732,7 @@ export default function Invoices() {
     });
 
     if (eligibleItems.length === 0) {
-      alert(
+      notify.check(
         isSalesExec
           ? 'No unreserved open pieces found on this Selling Counter Outward.'
           : 'Cashier must scan and confirm physical receipt of unreserved pieces before billing.',
@@ -804,54 +811,37 @@ export default function Invoices() {
 
   const handleCancelPending = useCallback(
     async (inv: InvoiceRow) => {
-      const reason = prompt(`Cancel pending invoice ${inv.invoiceNumber}? Enter reason:`, 'Customer changed mind');
+      const reason = await askText({
+        title: 'Cancel this pending bill?',
+        text: `Cancel pending invoice ${inv.invoiceNumber}?`,
+        label: 'Enter reason:',
+        start: 'Customer changed mind',
+        yes: 'Cancel bill',
+        no: 'Keep bill',
+        danger: true,
+      });
       if (reason === null) return;
       try {
         const res = await apiRequest<{ message: string }>(`/invoices/${inv.id}/cancel-pending`, token, {
           method: 'POST',
-          body: JSON.stringify({ reason: reason.trim() || 'Cancelled before finalization' }),
+          body: JSON.stringify({ reason: reason || 'Cancelled before finalization' }),
         });
-        alert(res.message);
+        notify.done(res.message);
         await fetchInvoices();
       } catch (err) {
-        alert(err instanceof Error ? err.message : 'Failed to cancel pending invoice');
+        notify.error(err, 'Failed to cancel pending invoice');
       }
     },
     [token, fetchInvoices],
   );
 
-  const handleRecordBalancePayment = useCallback(
-    async (inv: InvoiceRow) => {
-      const rawAmt = prompt(
-        `Enter balance payment amount for ${inv.invoiceNumber} (Due: ₹${inv.balanceDue.toLocaleString('en-IN')}):`,
-        String(inv.balanceDue),
-      );
-      if (!rawAmt) return;
-      const amount = parseFloat(rawAmt);
-      if (!amount || amount <= 0) {
-        alert('Enter a valid positive amount');
-        return;
-      }
-      const modeInput = prompt('Enter payment mode (CASH, UPI, CARD, or BANK_TRANSFER):', 'UPI');
-      if (!modeInput) return;
-      const mode = modeInput.trim().toUpperCase();
-      if (!['CASH', 'UPI', 'CARD', 'BANK_TRANSFER'].includes(mode)) {
-        alert('Payment mode must be CASH, UPI, CARD, or BANK_TRANSFER');
-        return;
-      }
-      try {
-        const res = await apiRequest<{ message: string }>(`/invoices/${inv.id}/payments`, token, {
-          method: 'POST',
-          body: JSON.stringify({ payment_mode: mode, amount }),
-        });
-        alert(res.message);
-        await fetchInvoices();
-      } catch (err) {
-        alert(err instanceof Error ? err.message : 'Balance payment failed');
-      }
-    },
-    [token, fetchInvoices],
-  );
+  /** Throws when the server refuses, so the window stays open and shows why */
+  const savePayment = async (inv: InvoiceRow, payment: { amount: number; payment_mode: string }) => {
+    const res = await apiRequest<{ message: string }>(`/invoices/${inv.id}/payments`, token, { method: 'POST', body: JSON.stringify(payment) });
+    setPayTarget(null);
+    notify.done(res.message);
+    void fetchInvoices();
+  };
 
   const handlePrintPdf = useCallback(
     async (inv: InvoiceRow) => {
@@ -859,7 +849,7 @@ export default function Invoices() {
         await downloadAuthorizedPdf(`/invoices/${inv.id}/pdf`, token, `${inv.invoiceNumber}.pdf`);
         await fetchInvoices();
       } catch (err) {
-        alert(err instanceof Error ? err.message : 'Failed to generate invoice PDF');
+        notify.error(err, 'Failed to generate invoice PDF');
       }
     },
     [token, fetchInvoices],
@@ -880,11 +870,11 @@ export default function Invoices() {
           }),
         },
       );
-      alert(res.message);
+      notify.done(res.message);
       await fetchInvoices();
       setWaModalInvoice(null);
     } catch (err) {
-      alert(err instanceof Error ? err.message : 'WhatsApp send failed');
+      notify.error(err, 'WhatsApp send failed');
     } finally {
       setWaSending(false);
     }
@@ -898,10 +888,10 @@ export default function Invoices() {
           token,
           { method: 'POST' },
         );
-        alert(res.message);
+        notify.done(res.message);
         await fetchInvoices();
       } catch (err) {
-        alert(err instanceof Error ? err.message : 'Retry failed');
+        notify.error(err, 'Retry failed');
       }
     },
     [token, fetchInvoices],
@@ -909,20 +899,30 @@ export default function Invoices() {
 
   const handleReverseInvoice = useCallback(
     async (inv: InvoiceRow) => {
-      const reason = prompt(`Enter reason for reversing / returning ${inv.invoiceNumber}:`);
-      if (!reason?.trim()) return;
+      const reason = await askText({
+        title: 'Reverse this bill?',
+        label: `Enter reason for reversing / returning ${inv.invoiceNumber}:`,
+        required: true,
+        yes: 'Reverse bill',
+        danger: true,
+      });
+      if (reason === null) return;
       try {
         const revRes = await apiRequest<{ message: string; data: { id: string } }>(
           `/invoices/${inv.id}/reverse`,
           token,
           {
             method: 'POST',
-            body: JSON.stringify({ reason: reason.trim(), reversal_type: 'RETURN' }),
+            body: JSON.stringify({ reason, reversal_type: 'RETURN' }),
           },
         );
-        const restockNow = confirm(
-          'Record physical item inspection as RESTOCK_TO_COUNTER? (Cancel to keep pending inspection)',
-        );
+        // The reversal is saved already; without an answer the piece waits for inspection
+        const restockNow = await askConfirm({
+          title: 'Put the piece back in stock?',
+          text: 'Record physical item inspection as RESTOCK_TO_COUNTER?',
+          yes: 'Restock to counter',
+          no: 'Keep for inspection',
+        });
         if (restockNow) {
           await apiRequest(`/invoices/reversals/${revRes.data.id}/restock`, token, {
             method: 'POST',
@@ -932,10 +932,10 @@ export default function Invoices() {
             }),
           });
         }
-        alert(revRes.message);
+        notify.done(revRes.message);
         await fetchInvoices();
       } catch (err) {
-        alert(err instanceof Error ? err.message : 'Reversal failed');
+        notify.error(err, 'Reversal failed');
       }
     },
     [token, fetchInvoices],
@@ -1106,7 +1106,7 @@ export default function Invoices() {
             {inv.balanceDue > 0 && isCashierOrAbove && inv.status === 'PARTIALLY_PAID' && (
               <button
                 type="button"
-                onClick={() => void handleRecordBalancePayment(inv)}
+                onClick={() => setPayTarget(inv)}
                 className="px-2 py-1 bg-cyan-500/20 hover:bg-cyan-500/30 rounded text-[11px] text-cyan-300 font-semibold"
               >
                 Pay Balance (₹{inv.balanceDue.toLocaleString('en-IN')})
@@ -1910,6 +1910,15 @@ export default function Invoices() {
         </div>
       )}
       {/* WhatsApp Send Modal (SaraCRM) */}
+      {payTarget && (
+        <BalancePaymentDialog
+          invoiceNumber={payTarget.invoiceNumber}
+          balanceDue={payTarget.balanceDue}
+          onSave={(payment) => savePayment(payTarget, payment)}
+          onCancel={() => setPayTarget(null)}
+        />
+      )}
+
       {waModalInvoice && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-scrim/80 backdrop-blur-sm">
           <form
