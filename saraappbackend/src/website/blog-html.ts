@@ -162,7 +162,9 @@ function problemOf(decl: Declaration, removed: Removed): boolean {
     removed.add('code in the CSS');
     return true;
   }
-  if (/\/\//.test(value.replace(/url\(\s*["']?data:image\/[^"')]*/g, ''))) {
+  // Browsers read "\\x.com", "/\x.com" and "http:x.com" like "//x.com", and skip tabs and line breaks in an address
+  const address = value.replace(/url\(\s*["']?data:image\/[^"')]*/g, '').replace(/[\t\n\r]/g, '');
+  if (/[\\/]{2}|\bhttps?:/.test(address)) {
     removed.add('a CSS file or photo from another website');
     return true;
   }
@@ -227,5 +229,7 @@ function scopeSelector(selector: string, scope: string): string {
     rest = rest.slice(page[0].length).replace(/^>\s*(?=body(?![\w-]))/i, '');
     page = /^(?:html|body|:root)(?![\w-])([^\s>+~]*)\s*/i.exec(rest);
   }
+  // "body ~ x" would reach what stands next to the article
+  if (/^[+~]/.test(rest)) return ':not(*)';
   return rest ? `${start} ${rest}` : start;
 }

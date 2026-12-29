@@ -116,6 +116,17 @@ describe('cleanArticle: CSS', () => {
     expect(res.removed).toHaveLength(1);
   });
 
+  it.each([
+    ['backslashes', String.raw`.a{background:url("\\\\other.example/x.png")}`],
+    ['mixed slashes', String.raw`.a{background:url("/\\other.example/x.png")}`],
+    ['no slashes', '.a{background:url(http:other.example/x.png)}'],
+    ['a hidden tab', String.raw`.a{background:url("/\9 /other.example/x.png")}`],
+  ])('sees a photo of another website written with %s', (_, text) => {
+    const res = css(text);
+    expect(res.css).not.toContain('other.example');
+    expect(res.removed).toEqual(['a CSS file or photo from another website']);
+  });
+
   it('says where a mistake is', () => {
     expect(() => css('.a{color:red}\n.b{color:blue')).toThrow(/CSS.*line 2/);
   });
@@ -130,6 +141,11 @@ describe('scopeCss', () => {
     expect(s('html body.dark p{color:red}')).toBe('.blog-own-1.dark p{color:red}');
     expect(s('*{margin:0}')).toBe('.blog-own-1 *{margin:0}');
     expect(s('@media (max-width:600px){header{display:none}}')).toBe('@media (max-width:600px){.blog-own-1 header{display:none}}');
+  });
+
+  it('cannot reach what stands next to the article', () => {
+    expect(s('body ~ footer, html + p, ~ .x{display:none}')).toBe(':not(*), :not(*), :not(*){display:none}');
+    expect(s('.a ~ .b{color:red}')).toBe('.blog-own-1 .a ~ .b{color:red}');
   });
 
   it('does not split a selector at a comma inside brackets', () => {
