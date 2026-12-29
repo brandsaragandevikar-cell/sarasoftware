@@ -3,6 +3,7 @@ import { Check, X } from 'lucide-react';
 import { getRolePermissionSpec } from '../config/rolePermissions';
 import { useAuthStore } from '../store/authStore';
 import { apiRequest } from '../utils/api';
+import { showDateTime } from '../utils/date';
 
 interface RateBatch {
   batch_id: string;
@@ -91,7 +92,7 @@ export function RateRequests({ refreshKey, onChanged }: { refreshKey: number; on
                 <p className="flex flex-wrap items-center gap-2">
                   <span className={`px-2 py-0.5 rounded text-xs font-medium ${COLORS[b.status]}`}>{LABELS[b.status]}</span>
                   <span className="text-ink-300">
-                    {b.requested_by.name}, {new Date(b.created_at).toLocaleString('en-IN')}
+                    {b.requested_by.name}, {showDateTime(b.created_at)}
                   </span>
                 </p>
                 {b.changes.map((c) => (
@@ -101,7 +102,7 @@ export function RateRequests({ refreshKey, onChanged }: { refreshKey: number; on
                   </p>
                 ))}
                 {isOpen && new Date(b.effective_from) > new Date() && (
-                  <p className="text-ink-300">Starts {new Date(b.effective_from).toLocaleString('en-IN')}</p>
+                  <p className="text-ink-300">Starts {showDateTime(b.effective_from)}</p>
                 )}
                 {b.reason && <p className="text-ink-400">Reason: {b.reason}</p>}
                 {b.decided_by && (

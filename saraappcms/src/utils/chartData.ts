@@ -1,3 +1,5 @@
+import { indiaDay } from './date.ts';
+
 /** Turns API data into the rows the CMS charts draw. No React here, so it can be tested on its own. */
 
 export interface NamedValue {
@@ -57,7 +59,7 @@ export function goldRateTrend(history: RateChange[], now: number, days = 90): Ra
   for (const c of changes) {
     current[c.purity === '24K' ? 'k24' : 'k22'] = c.rate;
     if (c.time < start) before = { time: start, ...current };
-    else byDay.set(new Date(c.time).toDateString(), { time: c.time, ...current });
+    else byDay.set(indiaDay(c.time), { time: c.time, ...current });
   }
   return [...(before ? [before] : []), ...byDay.values(), { time: now, ...current }];
 }

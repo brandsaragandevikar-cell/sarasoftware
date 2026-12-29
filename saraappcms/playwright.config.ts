@@ -8,7 +8,7 @@ process.env.E2E_PASSWORD ??= randomUUID();
 export default defineConfig({
   testDir: 'e2e',
   // The files run side by side on one database, so each file changes only its own products, bills and lists
-  workers: 4,
+  workers: 6,
   retries: 0,
   reporter: [['list']],
   globalTeardown: './e2e/support/stop-database.mjs',

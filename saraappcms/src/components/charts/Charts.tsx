@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { Bar, BarChart, CartesianGrid, LabelList, Legend, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { compactRupees, formatRupees, type NamedValue, type RatePoint } from '../../utils/chartData';
+import { showDayMonth } from '../../utils/date';
 
 /*
  * CMS charts (Recharts). Colours are theme variables from index.css, so they follow light and dark mode.
@@ -81,7 +82,6 @@ export function MonthlyCollectionChart({ data }: { data: { month: string; totalA
   );
 }
 
-const shortDate = (time: number) => new Date(time).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
 const endDot = (color: string, last: number) =>
   function EndDot({ cx, cy, index }: { cx?: number; cy?: number; index?: number }) {
     return index === last ? <circle key={index} cx={cx} cy={cy} r={5} fill={color} stroke="var(--sara-surface)" strokeWidth={2} /> : <g key={index} />;
@@ -95,9 +95,9 @@ export function GoldRateChart({ data }: { data: RatePoint[] }) {
       <ResponsiveContainer width="100%" height={300}>
         <LineChart data={data} margin={{ top: 8, right: 16, bottom: 0, left: 0 }}>
           <CartesianGrid vertical={false} stroke={GRID} />
-          <XAxis type="number" scale="time" dataKey="time" domain={['dataMin', 'dataMax']} tickFormatter={shortDate} minTickGap={40} tick={tick} tickLine={false} axisLine={{ stroke: GRID }} />
+          <XAxis type="number" scale="time" dataKey="time" domain={['dataMin', 'dataMax']} tickFormatter={showDayMonth} minTickGap={40} tick={tick} tickLine={false} axisLine={{ stroke: GRID }} />
           <YAxis width={76} domain={['auto', 'auto']} niceTicks="snap125" tickFormatter={compactRupees} tick={tick} tickLine={false} axisLine={false} />
-          <Tooltip {...tooltip} labelFormatter={(t) => shortDate(Number(t))} formatter={(v) => formatRupees(Number(v))} cursor={{ stroke: 'var(--sara-ink-500)' }} />
+          <Tooltip {...tooltip} labelFormatter={(t) => showDayMonth(Number(t))} formatter={(v) => formatRupees(Number(v))} cursor={{ stroke: 'var(--sara-ink-500)' }} />
           <Legend itemSorter={null} verticalAlign="top" align="left" height={32} formatter={(name) => <span className="text-ink-300 text-xs">{name}</span>} />
           <Line {...line} dataKey="k24" name="Gold 24K" stroke={SERIES_1} dot={endDot(SERIES_1, last)} />
           <Line {...line} dataKey="k22" name="Gold 22K" stroke={SERIES_2} dot={endDot(SERIES_2, last)} />

@@ -18,6 +18,7 @@ import { useSyncedBranches } from '../store/branchStore';
 import { formatIndianPhone } from '../utils/phone';
 import { API_BASE } from '../utils/api';
 import { exportToExcel } from '../utils/excel';
+import { showDate } from '../utils/date';
 
 const MonthlyCollectionChart = lazy(() => import('../components/charts/Charts').then((m) => ({ default: m.MonthlyCollectionChart })));
 const BranchCollectionChart = lazy(() => import('../components/charts/Charts').then((m) => ({ default: m.BranchCollectionChart })));
@@ -1112,7 +1113,7 @@ export default function SchemeReports() {
                       </td>
                       <td className="py-3 px-3 text-right font-bold">₹{inst.amount.toLocaleString('en-IN')}</td>
                       <td className="py-3 px-3 text-ink-400">
-                        {inst.paidAt ? new Date(inst.paidAt).toLocaleDateString('en-IN') : '-'}
+                        {showDate(inst.paidAt)}
                       </td>
                       <td className="py-3 px-3 text-right text-ink-300">
                         {inst.goldRatePer10Gm

@@ -5,6 +5,7 @@ import { getRolePermissionSpec } from '../config/rolePermissions';
 import { apiRequest } from '../utils/api';
 import { PurityInput } from '../components/PurityInput';
 import { purityForMaterial, purityLabel } from '../utils/liveRates';
+import { indiaDay, showDate } from '../utils/date';
 
 interface Supplier {
   id: string;
@@ -79,7 +80,7 @@ export default function PurchaseInwards() {
 
   const [supplierId, setSupplierId] = useState('');
   const [billNumber, setBillNumber] = useState('');
-  const [billDate, setBillDate] = useState(new Date().toISOString().slice(0, 10));
+  const [billDate, setBillDate] = useState(() => indiaDay());
   const [remarks, setRemarks] = useState('');
   const [lines, setLines] = useState<PurchaseLineForm[]>([
     {
@@ -239,7 +240,7 @@ export default function PurchaseInwards() {
                   <td className="px-4 py-3">
                     <p className="text-heading font-semibold">{v.supplier.name}</p>
                     <p className="text-xs text-ink-400">
-                      Bill: {v.supplierBillNumber} • {new Date(v.supplierBillDate).toLocaleDateString('en-IN')}
+                      Bill: {v.supplierBillNumber} • {showDate(v.supplierBillDate)}
                     </p>
                   </td>
                   <td className="px-4 py-3 text-ink-300">

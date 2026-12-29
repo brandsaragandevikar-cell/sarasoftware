@@ -3,6 +3,7 @@ import { CheckCircle2, Download, Search } from 'lucide-react';
 import { exportToExcel } from '../../utils/excel';
 import { ApiError, linkButton, useImportApi } from './importApi';
 import { BigButton, ErrorBox, FilePicker, Stat } from './shared';
+import { indiaDay } from '../../utils/date';
 
 interface EditRow {
   row: number;
@@ -114,7 +115,7 @@ export function EditProducts({ onSaved }: { onSaved: () => void }) {
             type="button"
             className={linkButton}
             disabled={api.busy !== null}
-            onClick={() => void api.run('download', () => api.download('/export', `all-products-${new Date().toLocaleDateString('en-CA')}.xlsx`))}
+            onClick={() => void api.run('download', () => api.download('/export', `all-products-${indiaDay()}.xlsx`))}
           >
             <Download className="w-4 h-4" /> {api.busy === 'download' ? 'Preparing...' : 'Download all products'}
           </button>

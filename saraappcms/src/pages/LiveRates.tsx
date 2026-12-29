@@ -19,6 +19,7 @@ import {
   sortRates,
   staysZero,
 } from '../utils/liveRates';
+import { indiaInputToIso } from '../utils/date';
 
 
 interface MetalRate {
@@ -243,7 +244,7 @@ export default function LiveRates() {
         body: JSON.stringify({
           changes: review.request,
           reason: reason.trim() || undefined,
-          effective_from: startAt ? new Date(startAt).toISOString() : undefined,
+          effective_from: startAt ? indiaInputToIso(startAt) : undefined,
         }),
       });
       const status = (res.data ?? res).status as 'APPLIED' | 'SCHEDULED' | 'PENDING';

@@ -5,6 +5,7 @@ import type { FieldDef, ResourceDef } from './websiteConfig';
 import { STATUS_OPTIONS } from './websiteConfig';
 import { ImageField } from './ImageField';
 import { inputClass, previewUrl, websiteApi, WEBSITE_ORIGIN } from './websiteApi';
+import { indiaDay } from '../../utils/date';
 
 type Row = Record<string, unknown> & { id: string };
 
@@ -30,11 +31,11 @@ function fromForm(fields: FieldDef[], form: Record<string, string>): Record<stri
 function isLive(row: Row, scheduled?: boolean): { live: boolean; note?: string } {
   if (row.status !== 'ACTIVE') return { live: false, note: row.status === 'DRAFT' ? 'Draft' : 'Hidden' };
   if (!scheduled) return { live: true };
-  const ist = new Date(Date.now() + 330 * 60_000).toISOString().slice(0, 10);
+  const today = indiaDay();
   const start = row.start_date ? String(row.start_date).slice(0, 10) : null;
   const end = row.end_date ? String(row.end_date).slice(0, 10) : null;
-  if (start && ist < start) return { live: false, note: `Starts ${start}` };
-  if (end && ist > end) return { live: false, note: `Ended ${end}` };
+  if (start && today < start) return { live: false, note: `Starts ${start}` };
+  if (end && today > end) return { live: false, note: `Ended ${end}` };
   return { live: true, note: end ? `Until ${end}` : undefined };
 }
 

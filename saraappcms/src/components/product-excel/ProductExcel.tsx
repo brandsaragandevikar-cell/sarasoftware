@@ -7,6 +7,7 @@ import { AddProducts } from './AddProducts';
 import { EditProducts } from './EditProducts';
 import { ApiError, linkButton, useImportApi } from './importApi';
 import { ErrorBox } from './shared';
+import { showDateTime } from '../../utils/date';
 
 interface LastUpload {
   id: string;
@@ -118,7 +119,7 @@ export function ProductExcel() {
           <div className="text-sm">
             <p className="text-heading font-medium">Last upload: {last.file_name}</p>
             <p className="text-ink-500 mt-1">
-              {new Date(last.started_at).toLocaleString('en-IN')} by {last.uploaded_by}. {last.added} added, {last.replaced} replaced, {last.deleted} deleted.
+              {showDateTime(last.started_at)} by {last.uploaded_by}. {last.added} added, {last.replaced} replaced, {last.deleted} deleted.
               {last.undone && ' This upload was undone.'}
             </p>
           </div>

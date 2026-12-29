@@ -4,6 +4,7 @@ import { apiRequest } from '../../utils/api';
 import { exportToExcel } from '../../utils/excel';
 import { purityLabel } from '../../utils/liveRates';
 import { CARD, PRIMARY, SECONDARY, errorText, rupees } from './ui';
+import { showDateTime } from '../../utils/date';
 
 interface SetupRow {
   product_id: string;
@@ -208,7 +209,7 @@ export function PriceSetupPanel() {
           <ul className="divide-y divide-fg/5 text-[14px]">
             {report.runs.map((run) => (
               <li key={run.batch_id} className="py-2 flex items-center justify-between gap-4 text-ink-200">
-                <span>{new Date(run.created_at).toLocaleString('en-IN')}: {run.products} products{run.by ? `, by ${run.by}` : ''}</span>
+                <span>{showDateTime(run.created_at)}: {run.products} products{run.by ? `, by ${run.by}` : ''}</span>
                 {run.undone ? <span className="text-ink-400">Undone</span> : (
                   <button type="button" disabled={busy} onClick={() => void undo(run.batch_id, run.products)} className={SECONDARY}>Undo</button>
                 )}

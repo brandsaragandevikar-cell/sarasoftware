@@ -25,6 +25,7 @@ import { SummaryCards } from '../components/DataTable/SummaryCards';
 import { API_BASE } from '../utils/api';
 import { PasswordInput } from '../components/PasswordInput';
 import { ImageField } from './website/ImageField';
+import { indiaDay, showDate } from '../utils/date';
 
 const EMPTY_WEB = { slug: '', whatsapp: '', email: '', opening_hours: '', map_url: '', latitude: '', longitude: '', image_url: '', website_description: '' };
 type WebFields = typeof EMPTY_WEB;
@@ -174,7 +175,7 @@ export default function Branches() {
   const [transferTargetEmployee, setTransferTargetEmployee] = useState<any | null>(null);
   const [transferForm, setTransferForm] = useState({
     destination_branch_id: '',
-    effective_date: new Date().toISOString().slice(0, 10),
+    effective_date: indiaDay(),
     reason: '',
   });
   const [transferring, setTransferring] = useState(false);
@@ -389,7 +390,7 @@ export default function Branches() {
     const dest = branches.find((b) => b.id !== selectedBranchForStaff?.id);
     setTransferForm({
       destination_branch_id: dest?.id || '',
-      effective_date: new Date().toISOString().slice(0, 10),
+      effective_date: indiaDay(),
       reason: '',
     });
     setIsTransferModalOpen(true);
@@ -874,7 +875,7 @@ export default function Branches() {
                                     </div>
                                     {emp.effectiveFrom && (
                                       <div className="text-[11px] text-ink-500">
-                                        Active since {new Date(emp.effectiveFrom).toLocaleDateString('en-IN')}
+                                        Active since {showDate(emp.effectiveFrom)}
                                       </div>
                                     )}
                                   </div>
@@ -1225,7 +1226,7 @@ export default function Branches() {
                     {transferHistoryList.map((h) => (
                       <tr key={h.id} className="hover:bg-fg/[0.02]">
                         <td className="py-3 px-3 text-ink-400">
-                          {new Date(h.effectiveAt).toLocaleDateString('en-IN')}
+                          {showDate(h.effectiveAt)}
                         </td>
                         <td className="py-3 px-3 font-bold text-heading">
                           {h.employeeName} ({h.employeeCode})

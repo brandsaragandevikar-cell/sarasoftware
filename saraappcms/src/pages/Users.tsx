@@ -23,6 +23,7 @@ import { DataTable, type Column } from '../components/DataTable/DataTable';
 import { SummaryCards } from '../components/DataTable/SummaryCards';
 import { API_BASE } from '../utils/api';
 import { PasswordInput } from '../components/PasswordInput';
+import { showDateTime } from '../utils/date';
 
 interface AssignedBranchInfo {
   assignmentId: string;
@@ -652,7 +653,7 @@ export default function Users() {
               </div>
               {actorInfo && timeInfo && (
                 <p className="text-[10px] text-ink-500">
-                  {enabled ? 'ON' : 'OFF'} by {actorInfo} • {new Date(timeInfo).toLocaleString()}
+                  {enabled ? 'ON' : 'OFF'} by {actorInfo} • {showDateTime(timeInfo)}
                 </p>
               )}
             </div>
@@ -1342,9 +1343,9 @@ export default function Users() {
                                 {stint.assignedBy}
                               </div>
                               <div className="text-xs text-ink-400 mt-0.5">
-                                {new Date(stint.effectiveFrom).toLocaleString('en-IN')} →{' '}
+                                {showDateTime(stint.effectiveFrom)} →{' '}
                                 {stint.effectiveTo
-                                  ? new Date(stint.effectiveTo).toLocaleString('en-IN')
+                                  ? showDateTime(stint.effectiveTo)
                                   : 'Present'}
                               </div>
                             </div>
@@ -1398,7 +1399,7 @@ export default function Users() {
                                   {ev.action}
                                 </span>
                                 <span className="text-xs text-ink-400">
-                                  {new Date(ev.createdAt).toLocaleString('en-IN')}
+                                  {showDateTime(ev.createdAt)}
                                 </span>
                               </div>
                               {ev.reason && (

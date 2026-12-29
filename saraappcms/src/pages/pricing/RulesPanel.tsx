@@ -5,6 +5,7 @@ import { useAuthStore } from '../../store/authStore';
 import { apiRequest } from '../../utils/api';
 import { purityLabel } from '../../utils/liveRates';
 import { CARD, INPUT, LABEL, PRIMARY, SECONDARY, errorText, rupees } from './ui';
+import { indiaInputToIso, showDateTime } from '../../utils/date';
 
 type RuleType = 'MAKING' | 'DISCOUNT' | 'GST';
 type Method = 'PERCENT' | 'PER_GRAM' | 'FIXED';
@@ -69,7 +70,6 @@ const target = (rule: Rule) => {
   ].filter(Boolean);
   return `${parts.join(', ') || 'All products'}${rule.branch ? ` (${rule.branch.name} only)` : ''}`;
 };
-const date = (value: string) => new Date(value).toLocaleString('en-IN');
 
 export function RulesPanel() {
   const { token, user } = useAuthStore();
@@ -119,7 +119,7 @@ export function RulesPanel() {
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
-    const iso = (v: string) => (v ? new Date(v).toISOString() : undefined);
+    const iso = (v: string) => (v ? indiaInputToIso(v) : undefined);
     const saved = await send('/pricing/rules', {
       type: form.type,
       method: form.type === 'GST' ? 'PERCENT' : form.method,
@@ -284,7 +284,7 @@ export function RulesPanel() {
                   </p>
                   <p className="text-ink-200">{target(r)}</p>
                   <p className="text-ink-400">
-                    {r.state === 'PENDING' ? 'Start' : 'From'} {date(r.starts_at)}{r.ends_at ? ` to ${date(r.ends_at)}` : ''}
+                    {r.state === 'PENDING' ? 'Start' : 'From'} {showDateTime(r.starts_at)}{r.ends_at ? ` to ${showDateTime(r.ends_at)}` : ''}
                   </p>
                   <p className="text-ink-400">
                     Asked by {r.requested_by.name}{r.decided_by ? `, ${r.state === 'REJECTED' ? 'rejected' : 'approved'} by ${r.decided_by.name}` : ''}{r.reason ? `. Reason: ${r.reason}` : ''}

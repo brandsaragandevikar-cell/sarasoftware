@@ -28,6 +28,7 @@ import { serverList } from '../components/DataTable/serverSource';
 import { SummaryCards } from '../components/DataTable/SummaryCards';
 import { API_BASE } from '../utils/api';
 import { purityLabel } from '../utils/liveRates';
+import { showDateTime } from '../utils/date';
 
 interface BranchSummary {
   id: string;
@@ -1235,7 +1236,7 @@ export default function Customers() {
                                   </span>
                                 </div>
                                 <p className="text-xs text-ink-400 mt-1">
-                                  {new Date(inv.purchasedAt).toLocaleString('en-IN')}
+                                  {showDateTime(inv.purchasedAt)}
                                   {inv.salesExecutive ? ` • Sales: ${inv.salesExecutive.name}` : ''}
                                   {inv.cashier ? ` • Cashier: ${inv.cashier.name}` : ''}
                                 </p>

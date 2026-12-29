@@ -3,6 +3,7 @@ import { History, Loader2, Search } from 'lucide-react';
 import { useAuthStore } from '../store/authStore';
 import { apiRequest } from '../utils/api';
 import { purityLabel } from '../utils/liveRates';
+import { showDateTime } from '../utils/date';
 
 interface StockSummaryData {
   totalLivePieces: number;
@@ -244,7 +245,7 @@ export default function StockLedger() {
                   <div className="flex justify-between items-center">
                     <span className="font-mono font-bold text-gold-400">{entry.voucher_type}</span>
                     <span className="text-ink-500">
-                      {new Date(entry.created_at).toLocaleString('en-IN')}
+                      {showDateTime(entry.created_at)}
                     </span>
                   </div>
                   <div className="text-heading">
