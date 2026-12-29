@@ -3,9 +3,10 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { KeyRound, Loader2, Smartphone, UserPlus } from 'lucide-react';
 import { cn } from '@/lib/utils/cn';
-import { buttonClasses } from '@/components/ui';
+import { Button } from '@/components/ui';
+import { Input } from '@/components/ui/input';
 import { goldSipApi, isValidMobile10, isValidMpin } from '@/lib/customer/goldSip';
-import { errorText, inputCls, MobileField, MpinField } from './SamruddhiShared';
+import { errorText, MobileField, MpinField, sipBox } from './SamruddhiShared';
 
 type AuthTab = 'login' | 'register';
 type LoginMethod = 'mpin' | 'otp';
@@ -176,9 +177,9 @@ export function AuthTabsPanel({
             hint="Use the same 4-digit MPIN you created in the SARA mobile app or on this website."
           />
           <div className="flex flex-wrap items-center gap-4">
-            <button type="submit" disabled={busy || !isValidMobile10(phone) || !isValidMpin(pin)} className={buttonClasses('primary')}>
+            <Button type="submit" disabled={busy || !isValidMobile10(phone) || !isValidMpin(pin)}>
               {busy && <Loader2 className="h-4 w-4 animate-spin" aria-hidden />} Login & View Passbook
-            </button>
+            </Button>
             <button type="button" onClick={() => switchLoginMethod('otp')} className="text-sm text-primary hover:underline">
               Forgot MPIN or not set? Use OTP
             </button>
@@ -187,31 +188,31 @@ export function AuthTabsPanel({
       ) : !otpSent ? (
         <form onSubmit={sendOtp} className="mt-5 space-y-4">
           <MobileField value={phone} onChange={setPhone} disabled={busy} />
-          <button type="submit" disabled={busy || !isValidMobile10(phone)} className={buttonClasses('primary')}>
+          <Button type="submit" disabled={busy || !isValidMobile10(phone)}>
             {busy && <Loader2 className="h-4 w-4 animate-spin" aria-hidden />} Send OTP
-          </button>
+          </Button>
         </form>
       ) : (
         <form onSubmit={verifyOtp} className="mt-5 space-y-4">
           {info && <p className="text-sm text-ink-soft">{info}</p>}
           <label className="block">
             <span className="text-sm font-medium text-ink">6-digit OTP</span>
-            <input
+            <Input
               inputMode="numeric"
               autoComplete="one-time-code"
               maxLength={6}
               value={otp}
               onChange={(e) => setOtp(e.target.value.replace(/\D/g, '').slice(0, 6))}
-              className={cn(inputCls, 'mt-1.5 tracking-[0.4em]')}
+              className={cn(sipBox, 'mt-1.5 tracking-[0.4em]')}
               required
               autoFocus
             />
           </label>
           <div className="flex flex-wrap items-center gap-4">
-            <button type="submit" disabled={busy || otp.length !== 6} className={buttonClasses('primary')}>
+            <Button type="submit" disabled={busy || otp.length !== 6}>
               {busy && <Loader2 className="h-4 w-4 animate-spin" aria-hidden />}
               {tab === 'register' ? 'Verify & Continue' : 'Verify & Login'}
-            </button>
+            </Button>
             <button
               type="button"
               onClick={() => {
@@ -283,11 +284,11 @@ export function RegisterPanel({ onDone }: { onDone: () => void }) {
       </p>
       <label className="block">
         <span className="text-sm font-medium text-ink">Full name</span>
-        <input value={name} onChange={(e) => setName(e.target.value)} minLength={2} required className={cn(inputCls, 'mt-1.5')} autoComplete="name" />
+        <Input value={name} onChange={(e) => setName(e.target.value)} minLength={2} required className={cn(sipBox, 'mt-1.5')} autoComplete="name" />
       </label>
       <label className="block">
         <span className="text-sm font-medium text-ink">Email (optional)</span>
-        <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} className={cn(inputCls, 'mt-1.5')} autoComplete="email" />
+        <Input type="email" value={email} onChange={(e) => setEmail(e.target.value)} className={cn(sipBox, 'mt-1.5')} autoComplete="email" />
       </label>
       <div className="grid gap-3 sm:grid-cols-2">
         <MpinField label="Set 4-digit MPIN (optional)" value={pin} onChange={setPin} autoComplete="new-password" />
@@ -295,9 +296,9 @@ export function RegisterPanel({ onDone }: { onDone: () => void }) {
           <MpinField label="Confirm MPIN" value={confirmPin} onChange={setConfirmPin} required autoComplete="new-password" />
         )}
       </div>
-      <button type="submit" disabled={busy || name.trim().length < 2} className={buttonClasses('primary')}>
+      <Button type="submit" disabled={busy || name.trim().length < 2}>
         {busy && <Loader2 className="h-4 w-4 animate-spin" aria-hidden />} Complete Registration & Continue
-      </button>
+      </Button>
       {error && <p className="text-sm text-error">{error}</p>}
     </form>
   );
@@ -352,9 +353,9 @@ export function SetMpinCard({
         <MpinField label="New 4-digit MPIN" value={pin} onChange={setPin} required autoComplete="new-password" />
         <MpinField label="Confirm MPIN" value={confirmPin} onChange={setConfirmPin} required autoComplete="new-password" />
       </div>
-      <button type="submit" disabled={busy || !isValidMpin(pin) || pin !== confirmPin} className={buttonClasses('primary', 'sm')}>
+      <Button type="submit" disabled={busy || !isValidMpin(pin) || pin !== confirmPin} size="sm">
         {busy && <Loader2 className="h-4 w-4 animate-spin" aria-hidden />} Save MPIN
-      </button>
+      </Button>
       {error && <p className="text-xs text-error">{error}</p>}
     </form>
   );

@@ -2,39 +2,18 @@
 
 import Image from 'next/image';
 import Link from 'next/link';
-import { useEffect, useRef, type ReactNode } from 'react';
-import { createPortal } from 'react-dom';
+import type { ReactNode } from 'react';
 import { CalendarCheck, X } from 'lucide-react';
 import { site } from '@/config/site';
 import { schemeLinks } from '@/config/schemes';
 import { ButtonLink } from '@/components/ui';
+import { Sheet, SheetClose, SheetContent, SheetTitle } from '@/components/ui/sheet';
 import { buildMobileMenu } from './mega-menu-groups';
 import { MegaMenuGroupCard } from './MegaMenuGroupCard';
 import { contentLinks, legacyLink, metalLinks, moreLinks, type NavData } from './nav';
 
-/**
- * Slide-in drawer with accordion sections (native <details>, keyboard accessible).
- * Rendered into <body> through a portal: the sticky header's backdrop blur would otherwise
- * confine this fixed overlay to the header's own height.
- */
-export function MobileMenu({ nav, open, onClose }: { nav: NavData; open: boolean; onClose: () => void }) {
-  const closeRef = useRef<HTMLButtonElement>(null);
-
-  useEffect(() => {
-    if (!open) return;
-    closeRef.current?.focus();
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
-    document.addEventListener('keydown', onKey);
-    const prev = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
-    return () => {
-      document.removeEventListener('keydown', onKey);
-      document.body.style.overflow = prev;
-    };
-  }, [open, onClose]);
-
-  if (!open) return null;
-
+/** The menu of phones and tablets, at the left edge, with accordion sections (native <details>, keyboard accessible). */
+export function MobileMenu({ nav, onClose }: { nav: NavData; onClose: () => void }) {
   const jewellery = buildMobileMenu(nav.categories);
 
   const section = (title: string, content: ReactNode) => (
@@ -70,15 +49,15 @@ export function MobileMenu({ nav, open, onClose }: { nav: NavData; open: boolean
     </Link>
   );
 
-  return createPortal(
-    <div className="fixed inset-0 z-50 lg:hidden" role="dialog" aria-modal="true" aria-label="Menu">
-      <button type="button" aria-label="Close menu" className="absolute inset-0 bg-[var(--bg-overlay)]" onClick={onClose} />
-      <div className="absolute inset-y-0 left-0 flex w-[85%] max-w-sm flex-col overflow-y-auto bg-surface shadow-hover">
+  return (
+    <Sheet open onOpenChange={(open) => !open && onClose()}>
+      <SheetContent className="lg:hidden" overlayClassName="lg:hidden">
+        <SheetTitle className="sr-only">Menu</SheetTitle>
         <div className="flex items-center justify-between border-b border-line px-5 py-4">
           <Image src={site.logo.full} alt={site.name} width={92} height={68} className="h-10 w-auto" />
-          <button ref={closeRef} type="button" onClick={onClose} aria-label="Close menu" className="rounded-full p-2 text-primary">
+          <SheetClose aria-label="Close menu" className="rounded-full p-2 text-primary">
             <X className="h-5 w-5" aria-hidden />
-          </button>
+          </SheetClose>
         </div>
         {section(
           'Jewellery',
@@ -113,8 +92,7 @@ export function MobileMenu({ nav, open, onClose }: { nav: NavData; open: boolean
             <CalendarCheck className="h-4 w-4" aria-hidden /> Book Appointment
           </ButtonLink>
         </div>
-      </div>
-    </div>,
-    document.body,
+      </SheetContent>
+    </Sheet>
   );
 }

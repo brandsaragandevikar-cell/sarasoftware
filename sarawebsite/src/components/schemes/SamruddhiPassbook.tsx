@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { CheckCircle2, CreditCard, Download, Loader2 } from 'lucide-react';
 import { cn } from '@/lib/utils/cn';
-import { buttonClasses } from '@/components/ui';
+import { Button } from '@/components/ui';
 import { formatINR } from '@/config/schemes';
 import { formatPaymentMode, goldSipApi, type Statement } from '@/lib/customer/goldSip';
 import { formatDate, Row } from './SamruddhiShared';
@@ -96,10 +96,10 @@ export function Passbook({
               {upcoming.isLate ? ' · Late, you can still pay now' : ''}
             </p>
           </div>
-          <button type="button" disabled={paying} onClick={() => onPay(scheme.id, upcoming.installmentNumber)} className={buttonClasses('primary')}>
+          <Button disabled={paying} onClick={() => onPay(scheme.id, upcoming.installmentNumber)}>
             {paying ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <CreditCard className="h-4 w-4" aria-hidden />}
             Pay {formatINR(upcoming.amount)} Now
-          </button>
+          </Button>
         </div>
       ) : passbook.isCompleted ? (
         <p className="flex items-center gap-2 rounded-md bg-success/10 p-4 text-sm text-success">
@@ -231,15 +231,14 @@ export function Passbook({
         </div>
       )}
 
-      <button
-        type="button"
+      <Button
         disabled={downloading === 'statement'}
         onClick={() => openLink('statement', () => goldSipApi.statementPdfLink(scheme.id))}
-        className={buttonClasses('outline')}
+        variant="outline"
       >
         {downloading === 'statement' ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <Download className="h-4 w-4" aria-hidden />}
         Download Complete Statement (PDF)
-      </button>
+      </Button>
       <p className="text-xs text-ink-muted">To change the amount before the 1st payment or to discontinue a Gold SIP, please use the SARA app or call us.</p>
     </div>
   );

@@ -1,5 +1,6 @@
 'use client';
 
+import dynamic from 'next/dynamic';
 import Image from 'next/image';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
@@ -8,9 +9,12 @@ import { Coins, Heart, Menu, Search } from 'lucide-react';
 import { site } from '@/config/site';
 import { cn } from '@/lib/utils/cn';
 import { MegaMenu } from './MegaMenu';
-import { MobileMenu } from './MobileMenu';
 import { SearchBar } from './SearchBar';
 import type { NavData } from './nav';
+
+/** Not part of the first load, so that the pages stay light. */
+const loadMenu = () => import('./MobileMenu').then((m) => m.MobileMenu);
+const MobileMenu = dynamic(loadMenu);
 
 export function Header({ nav }: { nav: NavData }) {
   const [compact, setCompact] = useState(false);
@@ -23,6 +27,13 @@ export function Header({ nav }: { nav: NavData }) {
     onScroll();
     window.addEventListener('scroll', onScroll, { passive: true });
     return () => window.removeEventListener('scroll', onScroll);
+  }, []);
+
+  // Fetched soon after the page on phones and tablets, so that the first tap on the button need not wait
+  useEffect(() => {
+    if (!matchMedia('(max-width: 1023px)').matches) return;
+    const timer = setTimeout(() => void loadMenu().catch(() => undefined), 2000);
+    return () => clearTimeout(timer);
   }, []);
 
   useEffect(() => {
@@ -93,7 +104,7 @@ export function Header({ nav }: { nav: NavData }) {
         </div>
       )}
 
-      <MobileMenu nav={nav} open={mobileOpen} onClose={() => setMobileOpen(false)} />
+      {mobileOpen && <MobileMenu nav={nav} onClose={() => setMobileOpen(false)} />}
     </header>
   );
 }

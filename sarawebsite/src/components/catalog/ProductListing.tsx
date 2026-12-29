@@ -2,7 +2,8 @@ import Link from 'next/link';
 import { X } from 'lucide-react';
 import type { Facet, SearchResult } from '@/types';
 import { ProductCard } from '@/components/cards';
-import { ButtonLink, EmptyState, buttonClasses } from '@/components/ui';
+import { Button, buttonClasses, ButtonLink, EmptyState } from '@/components/ui';
+import { Input } from '@/components/ui/input';
 import {
   SORTS,
   clearFilters,
@@ -66,7 +67,6 @@ function activeChips(basePath: string, query: ListingQuery, facets: Facet[]): Ch
 /** Price boxes as a plain form, so they work without JavaScript. The other filters travel as hidden fields. */
 function PriceFilter({ basePath, query, range }: { basePath: string; query: ListingQuery; range: { min: number; max: number } }) {
   const rest = new URLSearchParams(listingHref('', { ...query, minPrice: undefined, maxPrice: undefined, page: 1 }).replace(/^\?/, ''));
-  const input = 'h-10 w-full min-w-0 rounded-md border border-line-strong bg-surface px-2 text-sm';
   return (
     <form action={basePath} role="group" aria-label="Price range">
       <h2 className={heading}>Price</h2>
@@ -74,7 +74,7 @@ function PriceFilter({ basePath, query, range }: { basePath: string; query: List
         <input key={i} type="hidden" name={name} value={value} />
       ))}
       <div className="flex items-center gap-2">
-        <input
+        <Input
           name="minPrice"
           type="number"
           min={0}
@@ -83,10 +83,10 @@ function PriceFilter({ basePath, query, range }: { basePath: string; query: List
           placeholder={`₹${Math.floor(range.min)}`}
           defaultValue={query.minPrice}
           key={`min-${query.minPrice}`}
-          className={input}
+          className="h-10 min-w-0 px-2"
         />
         <span aria-hidden>–</span>
-        <input
+        <Input
           name="maxPrice"
           type="number"
           min={0}
@@ -95,12 +95,12 @@ function PriceFilter({ basePath, query, range }: { basePath: string; query: List
           placeholder={`₹${Math.ceil(range.max)}`}
           defaultValue={query.maxPrice}
           key={`max-${query.maxPrice}`}
-          className={input}
+          className="h-10 min-w-0 px-2"
         />
       </div>
-      <button type="submit" className={buttonClasses('outline', 'sm', 'mt-3')}>
+      <Button type="submit" variant="outline" size="sm" className="mt-3">
         Apply price
-      </button>
+      </Button>
       <p className="mt-2 text-xs text-ink-muted">Designs with “Price on request” are left out.</p>
     </form>
   );

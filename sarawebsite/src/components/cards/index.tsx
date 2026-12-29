@@ -73,9 +73,9 @@ export function ProductCard({ product, priority }: { product: ProductSummary; pr
       <Link href={productHref(product.slug)} className="relative block aspect-square overflow-hidden bg-muted">
         <ProductCardImages first={first} second={second} priority={priority} />
         <div className="absolute left-3 top-3 flex flex-col gap-1.5">
-          {product.soldOut && <Badge tone="muted">Unavailable</Badge>}
+          {product.soldOut && <Badge variant="muted">Unavailable</Badge>}
           {product.isNew && <Badge>New</Badge>}
-          {product.isFeatured && <Badge tone="gold">Featured</Badge>}
+          {product.isFeatured && <Badge variant="gold">Featured</Badge>}
         </div>
       </Link>
       <WishlistButton
@@ -148,7 +148,7 @@ export function BranchCard({ branch }: { branch: Branch }) {
             {branch.name}
           </Link>
         </h3>
-        {branch.isMain && <Badge tone="gold">Flagship</Badge>}
+        {branch.isMain && <Badge variant="gold">Flagship</Badge>}
       </div>
       {(branch.address || branch.city) && (
         <p className="mt-3 flex gap-2 text-sm text-ink-soft">

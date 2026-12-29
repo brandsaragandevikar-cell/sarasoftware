@@ -2,65 +2,24 @@ import Link from 'next/link';
 import type { ComponentProps, ReactNode } from 'react';
 import { PackageOpen } from 'lucide-react';
 import { cn } from '@/lib/utils/cn';
+import { buttonVariants, type ButtonVariants } from './button';
+import { Skeleton } from './skeleton';
 
-/* ---------- Button ---------- */
+/*
+ * Shared parts of the website. The files beside this one are shadcn/ui parts in our own colours
+ * (`npx shadcn add <name>` adds more); this file has the ones made only for this website.
+ */
+export { Badge } from './badge';
+export { Button } from './button';
+export { Skeleton } from './skeleton';
 
-type Variant = 'primary' | 'secondary' | 'outline' | 'ghost' | 'whatsapp';
-type Size = 'sm' | 'md' | 'lg';
-
-const variants: Record<Variant, string> = {
-  primary: 'bg-primary text-on-primary hover:bg-primary-dark shadow-card',
-  secondary: 'bg-gold-gradient text-ink hover:brightness-105 shadow-card',
-  outline: 'border border-primary text-primary hover:bg-primary hover:text-on-primary',
-  ghost: 'text-primary hover:bg-tint',
-  whatsapp: 'bg-whatsapp text-on-primary hover:brightness-95 shadow-card',
-};
-
-const sizes: Record<Size, string> = {
-  sm: 'h-9 px-4 text-sm',
-  md: 'h-11 px-6 text-sm',
-  lg: 'h-12 px-8 text-base',
-};
-
-export function buttonClasses(variant: Variant = 'primary', size: Size = 'md', className?: string) {
-  return cn(
-    'inline-flex items-center justify-center gap-2 rounded-full font-medium tracking-wide transition-[background-color,color,filter,box-shadow] duration-200 disabled:cursor-not-allowed disabled:opacity-60',
-    variants[variant],
-    sizes[size],
-    className,
-  );
+/** The look of a button for something else, such as a link to WhatsApp. */
+export function buttonClasses(variant?: ButtonVariants['variant'], size?: ButtonVariants['size'], className?: string) {
+  return cn(buttonVariants({ variant, size }), className);
 }
 
-type ButtonProps = ComponentProps<'button'> & { variant?: Variant; size?: Size };
-export function Button({ variant, size, className, type = 'button', ...props }: ButtonProps) {
-  return <button type={type} className={buttonClasses(variant, size, className)} {...props} />;
-}
-
-type ButtonLinkProps = ComponentProps<typeof Link> & { variant?: Variant; size?: Size };
-export function ButtonLink({ variant, size, className, ...props }: ButtonLinkProps) {
+export function ButtonLink({ variant, size, className, ...props }: ComponentProps<typeof Link> & ButtonVariants) {
   return <Link className={buttonClasses(variant, size, className)} {...props} />;
-}
-
-/* ---------- Badge ---------- */
-
-const badgeTones = {
-  primary: 'bg-primary text-on-primary',
-  gold: 'bg-gold-gradient text-ink',
-  muted: 'bg-muted text-ink-soft border border-line',
-};
-
-export function Badge({ tone = 'primary', children, className }: { tone?: keyof typeof badgeTones; children: ReactNode; className?: string }) {
-  return (
-    <span className={cn('inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium tracking-wide', badgeTones[tone], className)}>
-      {children}
-    </span>
-  );
-}
-
-/* ---------- Skeleton ---------- */
-
-export function Skeleton({ className }: { className?: string }) {
-  return <div aria-hidden className={cn('skeleton rounded-md', className)} />;
 }
 
 export function ProductGridSkeleton({ count = 8 }: { count?: number }) {
@@ -100,7 +59,11 @@ export function EmptyState({
   );
 }
 
-/* ---------- Accordion (native details/summary: accessible, no JS) ---------- */
+/*
+ * ---------- Accordion ----------
+ * Native details/summary on purpose, not the shadcn/ui one: that one leaves closed answers out of the page,
+ * so Google would not read them. This one also works without JavaScript.
+ */
 
 export function Accordion({ items }: { items: { question: string; answer: string }[] }) {
   return (
