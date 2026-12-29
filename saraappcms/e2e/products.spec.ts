@@ -1,0 +1,56 @@
+import type { Page } from '@playwright/test';
+import { expect, signIn, test } from './support/app';
+import { answer } from './support/popups';
+
+test.describe.configure({ mode: 'serial' });
+
+const row = (page: Page, sku: string) => page.getByRole('table', { name: 'Products' }).getByRole('row').filter({ hasText: sku });
+async function openProducts(page: Page, search: string) {
+  await page.goto('/products');
+  await page.getByLabel('Search in Products').fill(search);
+}
+
+test('a product can be added, found and edited', async ({ page }) => {
+  await signIn(page, 'admin');
+  await page.goto('/products/bulk');
+  await page.getByRole('button', { name: 'Category', exact: true }).click();
+  await page.getByRole('listbox').getByRole('option', { name: 'Rings', exact: true }).click();
+  await page.getByLabel('Tag No, row 1').fill('E2E-1');
+  await page.getByLabel('Item, row 1', { exact: true }).fill('Test Ring');
+  await page.getByLabel('Purity').first().selectOption('22K');
+  await page.getByLabel('Gross weight, row 1').fill('10');
+  await page.getByLabel('Labour percent, row 1').fill('10');
+  // 10 g x 7,100 + 10% labour = 78,100; GST 3% = 2,343
+  await expect(page.getByLabel('Price of row 1')).toContainText('₹80,443');
+  await page.getByRole('button', { name: /^Save/ }).click();
+  await expect(page.getByText('1 product saved.')).toBeVisible();
+
+  await openProducts(page, 'E2E-1');
+  await expect(row(page, 'E2E-1')).toHaveCount(1);
+  await row(page, 'E2E-1').getByRole('button').first().click();
+  await expect(page.getByRole('heading', { name: 'Edit Product' })).toBeVisible();
+  await page.getByLabel('Item, row 1', { exact: true }).fill('Test Ring Changed');
+  await page.getByRole('button', { name: 'Save Product' }).click();
+  await expect(page.getByRole('heading', { name: 'Products', exact: true })).toBeVisible();
+
+  await openProducts(page, 'E2E-1');
+  await row(page, 'E2E-1').getByRole('button').first().click();
+  await expect(page.getByLabel('Item, row 1', { exact: true })).toHaveValue('Test Ring Changed');
+});
+
+test('a product is deleted only after a yes', async ({ page }) => {
+  await signIn(page, 'admin');
+  await openProducts(page, 'E2E-1');
+  const askDelete = () => row(page, 'E2E-1').getByRole('button').last().click();
+
+  expect(await answer(page, askDelete, { yes: false })).toContain('delete this product');
+  await page.waitForTimeout(500);
+  await openProducts(page, 'E2E-1');
+  await expect(row(page, 'E2E-1')).toHaveCount(1);
+
+  await answer(page, askDelete, { yes: true });
+  await expect(row(page, 'E2E-1')).toHaveCount(0);
+  await openProducts(page, 'E2E-1');
+  await expect(page.getByLabel('Search in Products')).toHaveValue('E2E-1');
+  await expect(row(page, 'E2E-1')).toHaveCount(0);
+});

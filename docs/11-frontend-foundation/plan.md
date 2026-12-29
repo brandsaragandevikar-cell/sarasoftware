@@ -50,7 +50,7 @@
 **Interfaces:**
 - Produces: `DEMO_LOGINS: Record<Exclude<CmsRole, 'VIEWER'>, { identifier: string; secret: string }>`; `DemoLogins({ onPick }: { onPick: (login: { identifier: string; secret: string; label: string }) => void })` as default export; npm script `test` = `node --test tests/*.test.ts`.
 
-- [ ] **Step 1:** Create the branch. Run `npm run build`, then write `first-load-size.mjs`: it adds up the gzip size of every `.js` and `.css` named in `dist/index.html` and prints one line, `First load: <n> KB`. Note the number here: **before = ____ KB**.
+- [ ] **Step 1:** Create the branch. Run `npm run build`, then write `first-load-size.mjs`: it adds up the gzip size of every `.js` and `.css` named in `dist/index.html` and prints one line, `First load: <n> KB`. Note the number here: **before = 226.5 KB**.
 - [ ] **Step 2: Failing test**
 
 ```ts
