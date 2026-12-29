@@ -2,10 +2,11 @@ import { useAuthStore } from '../../../store/authStore';
 import { askText } from '../../../store/askStore';
 import { notify } from '../../../utils/notify';
 import { photoProblem, uploadWebsiteImage, type UploadedPhoto } from '../websiteApi';
+import { shownSize } from './article';
 
 export const PHOTO_TYPES = 'image/jpeg,image/png,image/webp';
 
-/** Uploads a photo for the text of an article. Says itself what went wrong, then gives null. */
+/** Uploads a photo for the text of an article and gives the size it is shown in. Says itself what went wrong, then gives null. */
 export async function uploadPhoto(file: File): Promise<UploadedPhoto | null> {
   const problem = photoProblem(file);
   if (problem) {
@@ -13,7 +14,8 @@ export async function uploadPhoto(file: File): Promise<UploadedPhoto | null> {
     return null;
   }
   try {
-    return await uploadWebsiteImage(file, useAuthStore.getState().token);
+    const { url, ...size } = await uploadWebsiteImage(file, useAuthStore.getState().token);
+    return { url, ...shownSize(size) };
   } catch (err) {
     notify.error(err, 'The photo could not be uploaded');
     return null;

@@ -92,6 +92,13 @@ export function textToHtml(text: string): string {
 export const toEditor = (html: string, origin: string) => html.replace(/(<img\b[^>]*?\ssrc=")(\/uploads\/)/gi, `$1${origin}$2`);
 export const toServer = (html: string, origin: string) => html.split(`src="${origin}/uploads/`).join('src="/uploads/').replace(/(?:<p><\/p>)+$/, '');
 
+/** Size of a photo in the text: as wide as the column, and not higher than most of a screen. The file itself stays sharp. */
+export function shownSize({ width, height }: { width?: number; height?: number }): { width?: number; height?: number } {
+  if (!width || !height) return {};
+  const scale = Math.min(1, 800 / width, 560 / height);
+  return { width: Math.round(width * scale), height: Math.round(height * scale) };
+}
+
 /** HTML of the visual editor, readable in the code box */
 export const linesOf = (html: string) =>
   html

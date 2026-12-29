@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { articleSchema, bodyOf, formOf, linesOf, linkFrom, sameForm, slugOf, stateOf, textToHtml, toEditor, toServer } from '../src/pages/website/blog/article.ts';
+import { articleSchema, bodyOf, formOf, linesOf, linkFrom, sameForm, shownSize, slugOf, stateOf, textToHtml, toEditor, toServer } from '../src/pages/website/blog/article.ts';
 import { dropCopy, readCopy, saveCopy } from '../src/pages/website/blog/backup.ts';
 import { cleanPaste } from '../src/pages/website/blog/paste.ts';
 import { previewPage } from '../src/pages/website/blog/previewPage.ts';
@@ -205,4 +205,11 @@ describe('preview', () => {
     assert.match(page, /b\.webp&quot;x/);
     assert.match(page, /<div class="s"><p>ok<\/p><\/div>/);
   });
+});
+
+it('a photo in the text is never larger than the column or most of the screen', () => {
+  assert.deepEqual(shownSize({ width: 1600, height: 1000 }), { width: 800, height: 500 });
+  assert.deepEqual(shownSize({ width: 2000, height: 3500 }), { width: 320, height: 560 });
+  assert.deepEqual(shownSize({ width: 500, height: 300 }), { width: 500, height: 300 });
+  assert.deepEqual(shownSize({}), {});
 });
