@@ -4,11 +4,13 @@ import { useId, useLayoutEffect, useRef, type ReactNode } from 'react';
  * A small window on the browser's own <dialog>: it lies above everything, the page behind it cannot be used,
  * and Escape is the same as Cancel. The element with data-autofocus gets the cursor.
  */
-export function Dialog({ title, onCancel, busy = false, children }: {
+export function Dialog({ title, onCancel, busy = false, width = '28rem', children }: {
   title: string;
   onCancel: () => void;
   /** Something is being saved: the window stays open until the answer is there */
   busy?: boolean;
+  /** On a phone it is never wider than the screen */
+  width?: string;
   children: ReactNode;
 }) {
   const box = useRef<HTMLDialogElement>(null);
@@ -36,7 +38,8 @@ export function Dialog({ title, onCancel, busy = false, children }: {
         if (busy) e.currentTarget.showModal();
         else onCancel();
       }}
-      className="m-auto w-[min(28rem,calc(100vw-2rem))] max-h-[calc(100dvh-2rem)] overflow-y-auto rounded-2xl border border-fg/10 bg-surface p-6 text-[14px] text-body shadow-2xl backdrop:bg-black/60"
+      style={{ width: `min(${width}, calc(100vw - 2rem))` }}
+      className="m-auto max-h-[calc(100dvh-2rem)] overflow-y-auto rounded-2xl border border-fg/10 bg-surface p-6 text-[14px] text-body shadow-2xl backdrop:bg-black/60"
     >
       <h2 id={titleId} className="text-[18px] font-semibold text-heading">{title}</h2>
       {children}

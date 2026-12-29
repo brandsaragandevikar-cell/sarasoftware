@@ -23,7 +23,7 @@ export async function generateMetadata(props: Props): Promise<Metadata> {
   const { category, current, href } = await load(props);
   if (!category) notFound();
   return blogMetadata({
-    title: `${category.name}: Jewellery Blog${current > 1 ? `, page ${current}` : ''}`,
+    title: `${category.name}: Blog${current > 1 ? `, page ${current}` : ''}`,
     description: category.description ?? `Articles about ${category.name} from SARA Gandevikar Jewellers, Vadodara.`,
     path: href(current),
   });

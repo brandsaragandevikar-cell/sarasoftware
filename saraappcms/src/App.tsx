@@ -25,11 +25,12 @@ import Login from './pages/Login';
 import { ThemeToggle } from './components/ThemeToggle';
 import { UserMenu } from './components/UserMenu';
 import { AskDialog } from './components/AskDialog';
+import { SignInAgain } from './components/SignInAgain';
 import { Notices } from './components/Notices';
 import { useAuthStore } from './store/authStore';
 import { getRolePermissionSpec } from './config/rolePermissions';
 import { API_BASE } from './utils/api';
-import { WEBSITE_INQUIRY_ROLES } from './pages/website/websiteConfig';
+import { WEBSITE_CONTENT_ROLES, WEBSITE_INQUIRY_ROLES } from './pages/website/websiteConfig';
 
 // Pages are loaded on demand so the first screen does not download the whole admin panel.
 const LiveRates = lazy(() => import('./pages/LiveRates'));
@@ -48,6 +49,7 @@ const Invoices = lazy(() => import('./pages/Invoices'));
 const Profile = lazy(() => import('./pages/Profile'));
 const Settings = lazy(() => import('./pages/Settings'));
 const WebsiteContent = lazy(() => import('./pages/WebsiteContent'));
+const BlogArticle = lazy(() => import('./pages/BlogArticle'));
 const PricingRules = lazy(() => import('./pages/PricingRules'));
 const Masters = lazy(() => import('./pages/Masters'));
 const PurchaseInwards = lazy(() => import('./pages/PurchaseInwards'));
@@ -369,6 +371,7 @@ function App() {
             <Route path="/profile" element={<Profile />} />
             <Route path="/settings" element={<Settings />} />
             <Route path="/website" element={canOpenWebsite ? <WebsiteContent /> : <Navigate to="/" replace />} />
+            <Route path="/website/blog/:id" element={WEBSITE_CONTENT_ROLES.includes(role) ? <BlogArticle /> : <Navigate to="/" replace />} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
           </Suspense>
@@ -376,6 +379,7 @@ function App() {
       </main>
       <Notices />
       <AskDialog />
+      <SignInAgain />
     </div>
   );
 }

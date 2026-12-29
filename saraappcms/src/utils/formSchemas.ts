@@ -52,3 +52,13 @@ export const weightSchema = z.object({
   gross: numberFrom(0, 'Enter a weight of 0 or more'),
   reason: z.string().trim().min(1, 'Please write a reason'),
 });
+
+/** Part of a web address: small letters, numbers and dashes. Empty: the server makes it from the name or title. */
+export const webAddress = z.string().regex(/^(?:[a-z0-9]+(?:-[a-z0-9]+)*)?$/, 'Only small letters a-z, numbers and dashes, for example gold-care-tips');
+
+export const blogCategorySchema = z.object({
+  name: needed('name').max(100, 'Not more than 100 letters'),
+  slug: webAddress.max(120, 'Not more than 120 letters'),
+  description: z.string().max(500, 'Not more than 500 letters'),
+  sort_order: numberFrom(0, 'Enter a number of 0 or more').pipe(z.int('Enter a whole number')),
+});

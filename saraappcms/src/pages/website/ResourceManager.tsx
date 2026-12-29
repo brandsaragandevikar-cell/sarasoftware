@@ -13,7 +13,6 @@ type Row = Record<string, unknown> & { id: string };
 function toFormValue(field: FieldDef, value: unknown): string {
   if (value === null || value === undefined) return '';
   if (field.type === 'date') return String(value).slice(0, 10);
-  if (field.type === 'tags') return Array.isArray(value) ? value.join(', ') : String(value);
   return String(value);
 }
 
@@ -22,7 +21,6 @@ function fromForm(fields: FieldDef[], form: Record<string, string>): Record<stri
   for (const f of fields) {
     const raw = form[f.name] ?? '';
     if (f.type === 'number') out[f.name] = raw === '' ? (f.name === 'sort_order' ? 0 : null) : Number(raw);
-    else if (f.type === 'tags') out[f.name] = raw.split(',').map((t) => t.trim()).filter(Boolean);
     else if (f.type === 'longtext') out[f.name] = raw;
     else out[f.name] = raw.trim();
   }
