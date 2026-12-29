@@ -288,6 +288,11 @@
   scroll-margin-top: 6rem;
 }
 
+/* A long web address in the text must not make the page wider than a phone */
+.article-text {
+  overflow-wrap: break-word;
+}
+
 .article-text h4,
 .article-text h5,
 .article-text h6 {

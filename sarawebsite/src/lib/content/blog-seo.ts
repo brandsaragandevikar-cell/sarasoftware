@@ -58,3 +58,18 @@ export function blogListJsonLd({ url, path, name, posts }: { url: string; path: 
 export function pageTitle(title: string): string | { absolute: string } {
   return /sara\s+gandevikar/i.test(title) ? { absolute: title } : title;
 }
+
+type Topic = { slug: string; tags: string[]; categories: { slug: string }[] };
+
+/** Articles on the same subject first (a category counts more than a tag), then the newest. `posts` are newest first. */
+export function relatedArticles<T extends Topic>(post: Topic, posts: T[], count = 3): T[] {
+  const tags = new Set(post.tags.map((t) => t.toLowerCase()));
+  const categories = new Set(post.categories.map((c) => c.slug));
+  const shared = (p: T) => 2 * p.categories.filter((c) => categories.has(c.slug)).length + p.tags.filter((t) => tags.has(t.toLowerCase())).length;
+  return posts
+    .filter((p) => p.slug !== post.slug)
+    .map((p) => ({ p, score: shared(p) }))
+    .sort((a, b) => b.score - a.score)
+    .slice(0, count)
+    .map(({ p }) => p);
+}

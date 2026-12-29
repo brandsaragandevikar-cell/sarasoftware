@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { prepareArticle } from '../src/lib/content/article.ts';
-import { articleJsonLd, blogListJsonLd, pageTitle } from '../src/lib/content/blog-seo.ts';
+import { articleJsonLd, blogListJsonLd, pageTitle, relatedArticles } from '../src/lib/content/blog-seo.ts';
 import { feedXml } from '../src/lib/content/feed.ts';
 import { oldBlogAddress } from '../src/lib/content/old-blog.ts';
 
@@ -120,5 +120,15 @@ describe('addresses of the old blog', () => {
     assert.deepEqual(at('/blogs'), {});
     assert.deepEqual(at('/blogs?page=2'), {});
     assert.deepEqual(oldBlogAddress('/blogs/%E0%A4%A', new URLSearchParams()), {});
+  });
+});
+
+describe('more articles', () => {
+  const other = (slug: string, tags: string[], category?: string) => ({ slug, tags, categories: category ? [{ name: category, slug: category }] : [] });
+
+  it('shows the articles that share the most categories and tags, then the newest', () => {
+    const newestFirst = [other('new', []), other('self', ['Gold']), other('tag', ['gold']), other('both', ['Gold'], 'care'), other('category', [], 'care'), other('old', [])];
+    assert.deepEqual(relatedArticles(other('self', ['Gold'], 'care'), newestFirst).map((p) => p.slug), ['both', 'category', 'tag']);
+    assert.deepEqual(relatedArticles(other('self', ['Rings']), newestFirst).map((p) => p.slug), ['new', 'tag', 'both']);
   });
 });

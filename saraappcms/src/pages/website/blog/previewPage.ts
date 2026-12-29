@@ -10,6 +10,7 @@ h1{font-size:2.25rem;margin:0}
 .day{margin:.75rem 0 1.5rem;font-size:.875rem;color:#7a6e64}
 .wide{display:block;width:100%;height:auto;max-height:70vh;object-fit:contain;background:#f4eef8}
 .card{display:block;width:100%;aspect-ratio:1200/630;object-fit:cover;border-radius:16px;margin-bottom:2rem}
+.text{overflow-wrap:break-word}
 .text h2{font-size:1.5rem;margin:2rem 0 .75rem}
 .text h3{font-size:1.125rem;font-weight:500;line-height:1.2;margin:1.5rem 0 .5rem}
 .text :is(h4,h5,h6){font-size:1rem;font-weight:600;line-height:1.2;margin:1.25rem 0 .5rem}

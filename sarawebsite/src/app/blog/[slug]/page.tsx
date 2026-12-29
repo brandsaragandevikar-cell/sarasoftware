@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { notFound, permanentRedirect } from 'next/navigation';
 import { site } from '@/config/site';
 import { findMovedArticle, getBlogPost, getBlogPosts, type BlogPost } from '@/lib/api/website';
-import { articleJsonLd } from '@/lib/content/blog-seo';
+import { articleJsonLd, relatedArticles } from '@/lib/content/blog-seo';
 import { blogMetadata } from '@/lib/seo/metadata';
 import { siteUrl } from '@/lib/seo/jsonld';
 import { formatDate } from '@/lib/utils/format';
@@ -59,11 +59,7 @@ export async function generateMetadata(props: Props): Promise<Metadata> {
 
 export default async function BlogPostPage(props: Props) {
   const post = await findArticle(props);
-  const [related, recent] = await Promise.all([Promise.all(post.categories.map((c) => getBlogPosts(1, undefined, c.slug))), getBlogPosts(1)]);
-  // Articles of the same category first
-  const others = new Map([...related.flatMap((r) => r.items), ...recent.items].map((p) => [p.slug, p]));
-  others.delete(post.slug);
-  const more = [...others.values()].slice(0, 3);
+  const more = relatedArticles(post, (await getBlogPosts(1, undefined, undefined, 50)).items);
   const crumbs = [{ name: 'Blog', href: '/blog' }, { name: post.title }];
 
   return (
