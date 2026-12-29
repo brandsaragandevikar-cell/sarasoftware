@@ -10,13 +10,14 @@ import {
   IsObject,
   IsOptional,
   IsString,
+  IsUUID,
   Matches,
   Max,
   MaxLength,
   Min,
   ValidateIf,
 } from 'class-validator';
-import { Status, WebsiteInquiryStatus } from '@prisma/client';
+import { Status, WebsiteBlogFormat, WebsiteInquiryStatus } from '@prisma/client';
 
 /** A site path ("/offers") or an http(s) URL. Blocks javascript:, data: and other schemes. */
 export const SAFE_LINK = /^(\/(?!\/)|https?:\/\/)[^\s<>"']*$/i;
@@ -24,6 +25,8 @@ const SAFE_LINK_MESSAGE = 'must start with "/" (a page on this site) or "https:/
 /** YYYY-MM-DD */
 const DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/;
 const SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+/** An earlier address of an article, here or on the old website: "/blog/x", "/blogs/X", "/blogs?journal_blog_post_id=5" */
+const OLD_BLOG_ADDRESS = /^\/blogs?[/?][^\s<>"']+$/;
 
 const trim = () => Transform(({ value }) => (typeof value === 'string' ? value.trim() : value));
 /** Empty strings become null so optional fields can be cleared from the CMS. */
@@ -214,8 +217,39 @@ export class WebsiteBlogPostDto {
   @MaxLength(500)
   cover_image?: string | null;
 
-  @ApiProperty() @IsString() @IsNotEmpty() @MaxLength(100000) content: string;
+  @ApiPropertyOptional({ description: 'Wide picture at the top of the article; without it the cover image is shown' })
+  @emptyToNull()
+  @ValidateIf((_, v) => v !== null && v !== undefined)
+  @Matches(SAFE_LINK, { message: `banner_image ${SAFE_LINK_MESSAGE}` })
+  @MaxLength(500)
+  banner_image?: string | null;
+
+  @ApiProperty({ description: 'RICH and HTML are cleaned before they are saved' }) @IsString() @IsNotEmpty() @MaxLength(200000) content: string;
+
+  @ApiPropertyOptional({ enum: WebsiteBlogFormat, default: WebsiteBlogFormat.TEXT, description: 'Plain text, visual editor, or own HTML and CSS' })
+  @IsOptional()
+  @IsEnum(WebsiteBlogFormat)
+  content_format?: WebsiteBlogFormat;
+
+  @ApiPropertyOptional({ description: 'Only for HTML; works only inside this article' }) @emptyToNull() @IsOptional() @IsString() @MaxLength(50000) content_css?: string | null;
   @ApiPropertyOptional() @emptyToNull() @IsOptional() @IsString() @MaxLength(80) author?: string | null;
+
+  @ApiPropertyOptional({ type: [String], description: 'Ids of blog categories' })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(20)
+  @IsUUID(undefined, { each: true })
+  category_ids?: string[];
+
+  @ApiPropertyOptional({ description: 'Main search words, for the SEO check in the CMS' }) @emptyToNull() @IsOptional() @IsString() @MaxLength(100) focus_keyword?: string | null;
+
+  @ApiPropertyOptional({ type: [String], description: 'Earlier addresses that forward to this article', example: ['/blogs/Gold_and_Silver_Prices'] })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(50)
+  @Matches(OLD_BLOG_ADDRESS, { each: true, message: 'old_addresses must start with /blog/ or /blogs' })
+  @MaxLength(300, { each: true })
+  old_addresses?: string[];
 
   @ApiPropertyOptional({ type: [String] })
   @IsOptional()
@@ -234,6 +268,26 @@ export class WebsiteBlogPostDto {
   @ApiPropertyOptional() @emptyToNull() @IsOptional() @IsString() @MaxLength(160) seo_title?: string | null;
   @ApiPropertyOptional() @emptyToNull() @IsOptional() @IsString() @MaxLength(300) seo_description?: string | null;
   @ApiPropertyOptional({ enum: Status, default: Status.DRAFT }) @IsOptional() @IsEnum(Status) status?: Status;
+}
+
+export class WebsiteBlogCategoryDto {
+  @ApiProperty() @trim() @IsString() @IsNotEmpty() @MaxLength(100) name: string;
+
+  @ApiPropertyOptional({ description: 'Generated from the name when empty' })
+  @emptyToNull()
+  @ValidateIf((_, v) => v !== null && v !== undefined)
+  @Matches(SLUG, { message: 'slug may contain lowercase letters, numbers and dashes only' })
+  @MaxLength(120)
+  slug?: string | null;
+
+  @ApiPropertyOptional({ description: 'Introduction on the category page' }) @emptyToNull() @IsOptional() @IsString() @MaxLength(500) description?: string | null;
+  @ApiPropertyOptional({ default: 0 }) @IsOptional() @Type(() => Number) @IsInt() @Min(0) @Max(100000) sort_order?: number;
+}
+
+export class PreviewBlogPostDto {
+  @ApiProperty() @IsString() @MaxLength(200000) content: string;
+  @ApiProperty({ enum: WebsiteBlogFormat }) @IsEnum(WebsiteBlogFormat) content_format: WebsiteBlogFormat;
+  @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(50000) content_css?: string | null;
 }
 
 /* ---------------- Gallery ---------------- */
@@ -372,4 +426,9 @@ export class PublicBlogQuery {
   @ApiPropertyOptional({ default: 1 }) @IsOptional() @Type(() => Number) @IsInt() @Min(1) @Max(1000) page?: number;
   @ApiPropertyOptional({ default: 12 }) @IsOptional() @Type(() => Number) @IsInt() @Min(1) @Max(50) limit?: number;
   @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(40) tag?: string;
+  @ApiPropertyOptional({ description: 'Address of a blog category' }) @IsOptional() @Matches(SLUG) @MaxLength(120) category?: string;
+}
+
+export class BlogAddressQuery {
+  @ApiProperty({ example: '/blogs/Gold_and_Silver_Prices' }) @IsString() @MaxLength(300) path: string;
 }

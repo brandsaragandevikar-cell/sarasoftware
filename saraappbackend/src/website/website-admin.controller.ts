@@ -3,6 +3,7 @@ import {
   Controller,
   Delete,
   Get,
+  HttpCode,
   Param,
   Patch,
   Post,
@@ -14,12 +15,12 @@ import {
 } from '@nestjs/common';
 import { AuthGuard } from '@nestjs/passport';
 import { FileInterceptor } from '@nestjs/platform-express';
-import { ApiBearerAuth, ApiBody, ApiConsumes, ApiOperation, ApiParam, ApiTags } from '@nestjs/swagger';
+import { ApiBearerAuth, ApiBody, ApiConsumes, ApiOperation, ApiParam, ApiQuery, ApiTags } from '@nestjs/swagger';
 import { Role } from '@prisma/client';
 import { memoryStorage } from 'multer';
 import { Roles } from '../auth/decorators/roles.decorator';
 import { RolesGuard } from '../auth/guards/roles.guard';
-import { ListWebsiteInquiriesQuery, UpdateWebsiteInquiryDto } from './dto/website-content.dto';
+import { ListWebsiteInquiriesQuery, PreviewBlogPostDto, UpdateWebsiteInquiryDto } from './dto/website-content.dto';
 import { WEBSITE_RESOURCES, WebsiteContentService } from './website-content.service';
 import { WebsiteInquiriesService } from './website-inquiries.service';
 import { IllustrativeGoldRatesService } from './illustrative-gold-rates.service';
@@ -100,13 +101,23 @@ export class WebsiteAdminController {
     return this.media.saveImage(file);
   }
 
+  /* ---------- blog ---------- */
+
+  @Post('blog/preview')
+  @HttpCode(200)
+  @ApiOperation({ summary: 'The cleaned article as the website would show it; nothing is saved' })
+  previewArticle(@Body() dto: PreviewBlogPostDto) {
+    return this.content.previewArticle(dto);
+  }
+
   /* ---------- content types ---------- */
 
   @Get(':resource')
   @ApiParam({ name: 'resource', enum: Object.keys(WEBSITE_RESOURCES) })
+  @ApiQuery({ name: 'brief', required: false, description: '1 = without long texts' })
   @ApiOperation({ summary: 'List items of a content type (all statuses)' })
-  list(@Param('resource') resource: string) {
-    return this.content.list(resource);
+  list(@Param('resource') resource: string, @Query('brief') brief?: string) {
+    return this.content.list(resource, brief === '1');
   }
 
   @Get(':resource/:id')

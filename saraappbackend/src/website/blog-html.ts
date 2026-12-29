@@ -92,7 +92,7 @@ export function cleanArticle({ format, html, css }: { format: ArticleFormat; htm
 function cleanLink(attribs: Record<string, string>, removed: Removed) {
   if (attribs.href !== undefined) {
     // Browsers skip control characters and line breaks in an address
-    const href = [...attribs.href].filter((c) => c.charCodeAt(0) > 32 && c.charCodeAt(0) !== 127).join('');
+    const href = attribs.href.split('').filter((c) => c.charCodeAt(0) > 32 && c.charCodeAt(0) !== 127).join('');
     const scheme = /^([a-z][a-z0-9.+-]*):/i.exec(href)?.[1]?.toLowerCase();
     if (scheme && !['http', 'https', 'mailto', 'tel'].includes(scheme)) {
       removed.add('a link with code');
