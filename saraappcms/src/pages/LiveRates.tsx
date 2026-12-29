@@ -20,6 +20,7 @@ import {
   staysZero,
 } from '../utils/liveRates';
 import { indiaInputToIso } from '../utils/date';
+import { notify } from '../utils/notify';
 
 
 interface MetalRate {
@@ -211,7 +212,7 @@ export default function LiveRates() {
     async (ids: string[]) => {
       if (!canEditRates) return;
       if (!token) {
-        alert('Please sign in to update rates.');
+        notify.check('Please sign in to update rates.');
         return;
       }
       const problem = rates
@@ -219,7 +220,7 @@ export default function LiveRates() {
         .map((r) => rateError(r, edits[r.id]?.rate))
         .find(Boolean);
       if (problem) {
-        alert(problem);
+        notify.check(problem);
         return;
       }
       const changes = ids.map((id) => ({ rate_id: id, rate: parseFloat(String(edits[id].rate)) }));
@@ -229,7 +230,7 @@ export default function LiveRates() {
         setStartAt('');
         setReview({ ...(res.data ?? res), ids, request: changes });
       } catch (err: unknown) {
-        alert(`Error updating rates: ${err instanceof Error ? err.message : 'Update failed'}`);
+        notify.error(`Error updating rates: ${err instanceof Error ? err.message : 'Update failed'}`);
       }
     },
     [canEditRates, rates, edits, token],
@@ -253,15 +254,11 @@ export default function LiveRates() {
       setReview(null);
       setRequestsKey((k) => k + 1);
       await fetchRates();
-      alert(
-        status === 'APPLIED'
-          ? 'The new rates are saved and all prices are updated.'
-          : status === 'SCHEDULED'
-            ? 'The new rates are planned. They start at the chosen time.'
-            : 'The change is above 3%, so it waits for an Admin to approve it. The old rates stay until then.',
-      );
+      if (status === 'APPLIED') notify.done('The new rates are saved and all prices are updated.');
+      else if (status === 'SCHEDULED') notify.done('The new rates are planned. They start at the chosen time.');
+      else notify.check('The change is above 3%, so it waits for an Admin to approve it. The old rates stay until then.');
     } catch (err: unknown) {
-      alert(`Error updating rates: ${err instanceof Error ? err.message : 'Update failed'}`);
+      notify.error(`Error updating rates: ${err instanceof Error ? err.message : 'Update failed'}`);
       setLoading(false);
     }
   };
@@ -276,7 +273,7 @@ export default function LiveRates() {
   const handleUpdateAll = async () => {
     const ids = Object.keys(edits).filter((id) => edits[id]?.rate !== undefined && edits[id].rate !== '');
     if (ids.length === 0) {
-      alert('No rates modified to update.');
+      notify.check('No rates modified to update.');
       return;
     }
     await openReview(ids);

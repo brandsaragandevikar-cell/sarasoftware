@@ -6,6 +6,8 @@ import { apiRequest } from '../../utils/api';
 import { purityLabel } from '../../utils/liveRates';
 import { CARD, INPUT, LABEL, PRIMARY, SECONDARY, errorText, rupees } from './ui';
 import { indiaInputToIso, showDateTime } from '../../utils/date';
+import { askText } from '../../store/askStore';
+import { notify } from '../../utils/notify';
 
 type RuleType = 'MAKING' | 'DISCOUNT' | 'GST';
 type Method = 'PERCENT' | 'PER_GRAM' | 'FIXED';
@@ -110,7 +112,7 @@ export function RulesPanel() {
       await load();
       return true;
     } catch (err) {
-      alert(errorText(err));
+      notify.error(err);
       return false;
     } finally {
       setBusy(false);
@@ -137,16 +139,16 @@ export function RulesPanel() {
     if (saved) {
       setForm(EMPTY);
       setFormOpen(false);
-      alert('Saved. The rule starts after another Admin approves it.');
+      notify.done('Saved. The rule starts after another Admin approves it.');
     }
   };
 
   const reject = async (rule: Rule) => {
-    const note = prompt('Reason (optional):', '');
+    const note = await askText({ title: 'Reject this rule?', label: 'Reason (optional):', yes: 'Reject' });
     if (note !== null) await send(`/pricing/rules/${rule.id}/reject`, { note: note || undefined });
   };
   const stop = async (rule: Rule) => {
-    const reason = prompt('Why should this rule stop?', '');
+    const reason = await askText({ title: 'Stop this rule?', label: 'Why should this rule stop?', required: true, yes: 'Stop rule' });
     if (reason) await send(`/pricing/rules/${rule.id}/stop`, { reason });
   };
 
@@ -344,7 +346,7 @@ function PriceTestBox({ categories, branches }: { categories: Person[]; branches
       });
       setResult(res.data ?? res);
     } catch (err) {
-      alert(errorText(err));
+      notify.error(err);
     }
   };
 
