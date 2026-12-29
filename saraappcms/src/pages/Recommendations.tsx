@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import { useAuthStore } from '../store/authStore';
 import { API_BASE } from '../utils/api';
+import { notify } from '../utils/notify';
 
 interface CategoryTarget {
   id: string;
@@ -140,7 +141,7 @@ export default function Recommendations() {
   const handleSave = async () => {
     if (!selectedCategory) return;
     if (!token) {
-      alert('Please enter your Admin Token in the top header first.');
+      notify.check('Please enter your Admin Token in the top header first.');
       return;
     }
 
@@ -173,7 +174,7 @@ export default function Recommendations() {
         setSaveSuccess(false);
       }, 700);
     } catch (err: any) {
-      alert(err.message || 'Error updating rules');
+      notify.error(err, 'Error updating rules');
     } finally {
       setSaving(false);
     }

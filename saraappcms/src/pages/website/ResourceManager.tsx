@@ -6,6 +6,7 @@ import { STATUS_OPTIONS } from './websiteConfig';
 import { ImageField } from './ImageField';
 import { inputClass, previewUrl, websiteApi, WEBSITE_ORIGIN } from './websiteApi';
 import { indiaDay } from '../../utils/date';
+import { askConfirm } from '../../store/askStore';
 
 type Row = Record<string, unknown> & { id: string };
 
@@ -104,7 +105,9 @@ export function ResourceManager({ def }: { def: ResourceDef }) {
   };
 
   const remove = async (row: Row) => {
-    if (!window.confirm(`Delete this ${def.singular.toLowerCase()} permanently?\n\n“${String(row[def.titleField] ?? '')}”`)) return;
+    const name = def.singular.toLowerCase();
+    const text = `Delete this ${name} permanently?\n\n“${String(row[def.titleField] ?? '')}”`;
+    if (!(await askConfirm({ title: `Delete this ${name}?`, text, yes: 'Delete', danger: true }))) return;
     try {
       await websiteApi(`/${def.key}/${row.id}`, token, { method: 'DELETE' });
       await load();

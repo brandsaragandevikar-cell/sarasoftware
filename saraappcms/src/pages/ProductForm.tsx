@@ -19,6 +19,7 @@ import { purityLabel } from '../utils/liveRates';
 import type { Photo } from '../utils/photoList';
 import { editPayload, editPreviewBody, editProblems, rowFromProduct, type ApiProduct } from '../utils/productEdit';
 import { PRODUCT_TYPES, SOLD_OUT_CHOICES } from '../utils/productOptions';
+import { askConfirm } from '../store/askStore';
 
 interface LinkedPieceSummary {
   id: string;
@@ -195,8 +196,9 @@ export default function ProductForm() {
     onError: (text: string) => setMessage(text),
   };
 
-  const unlock = () => {
-    if (window.confirm(`When you save, the price details are saved again as the table shows them, and these parts are replaced: ${unfit}.\n\nContinue?`)) setUnlocked(true);
+  const unlock = async () => {
+    const text = `When you save, the price details are saved again as the table shows them, and these parts are replaced: ${unfit}.`;
+    if (await askConfirm({ title: 'Change the price details?', text, yes: 'Continue' })) setUnlocked(true);
   };
 
   return (
@@ -250,7 +252,7 @@ export default function ProductForm() {
             <div role="status" className="flex flex-wrap items-center gap-3 mb-5 bg-warning-500/10 border border-warning-500/30 rounded-xl px-4 py-3 text-sm text-warning-300">
               <AlertTriangle className="w-4 h-4 shrink-0" />
               <span className="flex-1">The saved price details have parts this table cannot show: {unfit}. They stay as they are when you save.</span>
-              <button type="button" onClick={unlock} className="px-3 py-1.5 rounded-lg border border-warning-500/40 hover:bg-warning-500/10 font-medium">Change them here</button>
+              <button type="button" onClick={() => void unlock()} className="px-3 py-1.5 rounded-lg border border-warning-500/40 hover:bg-warning-500/10 font-medium">Change them here</button>
             </div>
           )}
           {!priced && !writePrice && (

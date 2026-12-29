@@ -54,3 +54,31 @@ test('a product is deleted only after a yes', async ({ page }) => {
   await expect(page.getByLabel('Search in Products')).toHaveValue('E2E-1');
   await expect(row(page, 'E2E-1')).toHaveCount(0);
 });
+
+test('a photo that arrives while a question is open stays in the table', async ({ page }) => {
+  let finishUpload!: () => void;
+  const held = new Promise<void>((resolve) => (finishUpload = resolve));
+  await page.route('**/api/admin/products/upload-image', async (route) => {
+    await held;
+    await route.fulfill({ json: { data: { url: 'https://photos.test/ring.jpg' } } });
+  });
+  await signIn(page, 'admin');
+  await page.goto('/products/bulk');
+  await page.getByLabel('Tag No, row 1').fill('E2E-P1');
+  await page.getByRole('button', { name: /^Add row/ }).click();
+  await page.getByLabel('Tag No, row 2').fill('E2E-P2');
+  await page.getByLabel('Tag No, row 1').click();
+  await page.locator('input[type=file]').last().setInputFiles({ name: 'ring.jpg', mimeType: 'image/jpeg', buffer: Buffer.from('photo') });
+  await page.getByRole('button', { name: 'Remove row 2' }).click();
+  const ask = page.getByRole('dialog', { name: 'Remove this row?' });
+  await expect(ask).toContainText('Remove row 2 (E2E-P2)?');
+
+  await expect(page.locator('button', { hasText: 'Photos are uploading' })).toBeAttached();
+  finishUpload();
+  await expect(page.locator('button', { hasText: 'Save all' })).toBeAttached();
+  await ask.getByRole('button', { name: 'Remove' }).click();
+  await expect(page.getByLabel('Tag No, row 2')).toHaveCount(0);
+  await expect(page.getByLabel('Tag No, row 1')).toHaveValue('E2E-P1');
+  await page.getByLabel('Tag No, row 1').click();
+  await expect(page.getByAltText('Photo 1')).toBeVisible();
+});
