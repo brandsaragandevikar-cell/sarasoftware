@@ -17,6 +17,9 @@ test('a customer who exists already is shown as something to look at, a new one 
   await register('9800000081', 'E2E Known');
   await expect(notice(page, 'warning')).toContainText('Existing customer found');
   await expect(notice(page, 'success')).toHaveCount(0);
+  // It lies over the button for some seconds, longer when the computer is busy
+  await page.getByRole('button', { name: 'Close message' }).click();
+  await expect(notice(page, 'warning')).toHaveCount(0);
   await register('9800000082', 'E2E New');
   await expect(notice(page, 'success')).toHaveCount(1);
 });
