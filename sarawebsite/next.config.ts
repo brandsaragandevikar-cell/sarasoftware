@@ -1,4 +1,5 @@
 import type { NextConfig } from 'next';
+import { oldNameRewrites } from './src/config/old-website';
 import { mergedCategoryRedirects } from './src/lib/catalog/merged-categories';
 
 /**
@@ -64,6 +65,10 @@ const nextConfig: NextConfig = {
       // RSS feed of the old website
       { source: '/index.php', has: [{ type: 'query', key: 'route', value: 'journal3/blog/feed' }], destination: '/blog/feed.xml', permanent: true },
     ];
+  },
+  // Old short names (/bangle, /about_us). Pages of this website come first
+  async rewrites() {
+    return oldNameRewrites();
   },
   async headers() {
     return [{ source: '/:path*', headers: securityHeaders }];
