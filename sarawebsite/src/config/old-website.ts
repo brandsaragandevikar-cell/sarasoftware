@@ -85,8 +85,11 @@ export const OLD_ROUTES: Record<string, string> = {
   'extension/feed/google_sitemap': '/sitemap.xml',
 };
 
-/** The old names have no page here: app/index.php/route.ts answers for them. Used by next.config.ts. */
+/** The old addresses have no page here: app/old-website/route.ts answers for them. Used by next.config.ts. */
 export function oldNameRewrites() {
   const names = [...Object.keys(OLD_CATEGORY_NAMES), ...Object.keys(OLD_PAGES)].filter((n) => !n.includes(' '));
-  return [{ source: `/:name(${names.join('|')}|22k-[^/]+)/:rest*`, destination: '/index.php' }];
+  return [
+    { source: `/:name(${names.join('|')}|22k-[^/]+)/:rest*`, destination: '/old-website' },
+    { source: '/index.php', destination: '/old-website' },
+  ];
 }

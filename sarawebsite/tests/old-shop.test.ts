@@ -186,7 +186,7 @@ describe('the rule for next.config.ts', () => {
   const caught = (path: string) => names.some((n) => n.test(path));
 
   it('catches old names with everything behind them, and nothing else', () => {
-    for (const path of ['/bangle', '/BANGLE', '/bangle/22k-gold-bangles-5719-5720', '/Delica/Delica-Mini-Set', '/22k-Payal-PY-33', '/about_us', '/shop-all', '/mangalsutra-16'])
+    for (const path of ['/bangle', '/BANGLE', '/bangle/22k-gold-bangles-5719-5720', '/Delica/Delica-Mini-Set', '/22k-Payal-PY-33', '/about_us', '/shop-all', '/mangalsutra-16', '/index.php'])
       assert.ok(caught(path), path);
     for (const path of ['/', '/bangles', '/terms', '/search', '/blogs/shopping', '/product/22k-lucky-GLK-9291', '/category/kada', '/rings', '/apple']) assert.ok(!caught(path), path);
   });

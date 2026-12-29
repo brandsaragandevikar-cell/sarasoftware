@@ -4,7 +4,7 @@
 
 **Goal:** Old product, category and information page addresses lead in one step to the right page of the new website.
 
-**Architecture:** Plain data in `src/config`, one plain function that reads an old address, one route handler at `/index.php` that
+**Architecture:** Plain data in `src/config`, one plain function that reads an old address, one route handler at `/old-website` that
 looks up the item code and answers. The old short names reach the same handler through a rewrite in `next.config.ts`.
 
 **Tech stack:** Next 15 (app router), `node --test`. No new library.
@@ -44,7 +44,7 @@ Files: new `sarawebsite/src/config/old-products.ts`, `src/config/old-website.ts`
 ## Task 2: Lookup and handler
 
 Files: `src/lib/api/catalog.ts` (`findProductByCode(code: string): Promise<{ slug?: string; answered: boolean }>`, over
-`GET /search/products?q=`), new `src/app/index.php/route.ts`, `next.config.ts` (`rewrites`).
+`GET /search/products?q=`), new `src/app/old-website/route.ts`, `next.config.ts` (`rewrites`).
 
 - `OLD_ROUTES` leaves out `journal3/blog/...`; the handler gives these to the blog handler, which stays as it is.
 - 308 with `Cache-Control: public, max-age=3600`.
@@ -56,3 +56,9 @@ Files: `src/lib/api/catalog.ts` (`findProductByCode(code: string): Promise<{ slu
   each needs the right target, one step, and a target that exists. Once more with the stand-in server switched off (sample).
 - The addresses of the blog are called before and after the change and compared.
 - `docs/13-old-addresses/products.csv`, `result.md`. Commit.
+
+## State on 29 December 2026
+
+Tasks 1 and 2 are done. Of task 3, the tests, the type check and a trial of 14 addresses on a development server are done.
+Open: the build, the call of every address of the old sitemap, the comparison of all blog addresses, `result.md`.
+Port 4175 was in use by another program, so the trial used 4187 and 3187.
