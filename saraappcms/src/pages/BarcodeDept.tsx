@@ -13,6 +13,8 @@ import { useSyncedBranches } from '../store/branchStore';
 import { getRolePermissionSpec } from '../config/rolePermissions';
 import { apiRequest } from '../utils/api';
 import { purityLabel } from '../utils/liveRates';
+import { notify } from '../utils/notify';
+import { WeightDialog } from '../components/WeightDialog';
 
 interface PieceRow {
   id: string;
@@ -124,6 +126,7 @@ export default function BarcodeDept() {
   const [destBranchId, setDestBranchId] = useState('');
   const [destCounterId, setDestCounterId] = useState('');
   const [selectedOutwardIds, setSelectedOutwardIds] = useState<string[]>([]);
+  const [weightTarget, setWeightTarget] = useState<PieceRow | null>(null);
 
   const loadAll = useCallback(async () => {
     setLoading(true);
@@ -276,7 +279,7 @@ export default function BarcodeDept() {
 
   const handlePostBarcodeInward = async () => {
     if (!selectedPurchaseId || selectedInwardPieceIds.length === 0) {
-      alert('Select at least one piece to accept into MAIN Barcode.');
+      notify.check('Select at least one piece to accept into MAIN Barcode.');
       return;
     }
     setSaving(true);
@@ -296,10 +299,10 @@ export default function BarcodeDept() {
           })),
         }),
       });
-      alert(res.message);
+      notify.done(res.message);
       await loadAll();
     } catch (err) {
-      alert(err instanceof Error ? err.message : 'Barcode Inward failed');
+      notify.error(err, 'Barcode Inward failed');
     } finally {
       setSaving(false);
     }
@@ -324,11 +327,11 @@ export default function BarcodeDept() {
           mismatch_reason: tagForm.mismatch_reason || undefined,
         }),
       });
-      alert(res.message);
+      notify.done(res.message);
       setTagTarget(null);
       await loadAll();
     } catch (err) {
-      alert(err instanceof Error ? err.message : 'Tagging failed');
+      notify.error(err, 'Tagging failed');
     } finally {
       setSaving(false);
     }
@@ -341,44 +344,27 @@ export default function BarcodeDept() {
         token,
         { method: 'POST' },
       );
-      alert(res.message);
+      notify.done(res.message);
       await loadAll();
     } catch (err) {
-      alert(err instanceof Error ? err.message : 'Reprint failed');
+      notify.error(err, 'Reprint failed');
     }
   };
 
-  const handleSupervisorWeightFix = async (piece: PieceRow) => {
-    const netStr = prompt('Verified Net Gold Weight (gm):', String(piece.actualNetWeightGm ?? piece.netGoldWeightGm));
-    if (netStr === null) return;
-    const grossStr = prompt('Verified Gross Weight (gm):', String(piece.actualGrossWeightGm ?? piece.grossWeightGm));
-    if (grossStr === null) return;
-    const reason = prompt('Mandatory audit reason for weight correction:');
-    if (!reason?.trim()) return;
-
-    try {
-      const res = await apiRequest<{ message: string }>(
-        `/barcode-dept/pieces/${piece.id}/correct-weight`,
-        token,
-        {
-          method: 'POST',
-          body: JSON.stringify({
-            corrected_gross_weight_gm: parseFloat(grossStr),
-            corrected_net_weight_gm: parseFloat(netStr),
-            reason: reason.trim(),
-          }),
-        },
-      );
-      alert(res.message);
-      await loadAll();
-    } catch (err) {
-      alert(err instanceof Error ? err.message : 'Weight correction failed');
-    }
+  /** Throws when the server refuses, so the window stays open and shows why */
+  const saveWeight = async (piece: PieceRow, v: { net: number; gross: number; reason: string }) => {
+    const res = await apiRequest<{ message: string }>(`/barcode-dept/pieces/${piece.id}/correct-weight`, token, {
+      method: 'POST',
+      body: JSON.stringify({ corrected_gross_weight_gm: v.gross, corrected_net_weight_gm: v.net, reason: v.reason }),
+    });
+    setWeightTarget(null);
+    notify.done(res.message);
+    await loadAll();
   };
 
   const handlePostOutward = async () => {
     if (!effectiveDestBranchId || !effectiveDestCounterId || selectedOutwardIds.length === 0) {
-      alert('Select destination branch, selling counter, and at least one tagged piece.');
+      notify.check('Select destination branch, selling counter, and at least one tagged piece.');
       return;
     }
     setSaving(true);
@@ -393,11 +379,11 @@ export default function BarcodeDept() {
           request_key: `bout-${Date.now()}`,
         }),
       });
-      alert(res.message);
+      notify.done(res.message);
       setSelectedOutwardIds([]);
       await loadAll();
     } catch (err) {
-      alert(err instanceof Error ? err.message : 'Dispatch failed');
+      notify.error(err, 'Dispatch failed');
     } finally {
       setSaving(false);
     }
@@ -621,7 +607,7 @@ export default function BarcodeDept() {
                     {p.isBlockedForDispatch && perms.canActAsSupervisor && (
                       <button
                         type="button"
-                        onClick={() => handleSupervisorWeightFix(p)}
+                        onClick={() => setWeightTarget(p)}
                         className="px-2.5 py-1.5 bg-warning-500/20 hover:bg-warning-500/30 text-warning-300 rounded-lg text-xs font-semibold inline-flex items-center gap-1"
                       >
                         <ShieldCheck className="w-3.5 h-3.5" /> Fix Weight
@@ -929,6 +915,15 @@ export default function BarcodeDept() {
             </div>
           </form>
         </div>
+      )}
+
+      {weightTarget && (
+        <WeightDialog
+          net={weightTarget.actualNetWeightGm ?? weightTarget.netGoldWeightGm}
+          gross={weightTarget.actualGrossWeightGm ?? weightTarget.grossWeightGm}
+          onSave={(v) => saveWeight(weightTarget, v)}
+          onCancel={() => setWeightTarget(null)}
+        />
       )}
     </div>
   );

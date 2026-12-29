@@ -1,7 +1,7 @@
 import { useEffect, useId, useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import { answerQuestion, cancelQuestions, textProblem, useAskStore, type Question, type TextQuestion } from '../store/askStore';
-import { Dialog } from './Dialog';
+import { Dialog, DialogButtons } from './Dialog';
 
 /** Shows the questions of askConfirm and askText, one after the other. Stands once in App. */
 export function AskDialog() {
@@ -52,23 +52,7 @@ function AskForm({ id, question }: { id: number; question: Question | TextQuesti
             {problem && <p id={`${boxId}-problem`} role="alert" className="mt-1 text-danger-400">{problem}</p>}
           </div>
         )}
-        <div className="mt-6 flex flex-wrap justify-end gap-3">
-          <button
-            type="button"
-            onClick={cancel}
-            data-autofocus={!wanted && question.danger ? true : undefined}
-            className="rounded-lg border border-fg/10 px-4 py-2 text-ink-300 hover:bg-fg/5 hover:text-heading"
-          >
-            {question.no ?? 'Cancel'}
-          </button>
-          <button
-            type="submit"
-            data-autofocus={!wanted && !question.danger ? true : undefined}
-            className={`rounded-lg px-4 py-2 font-semibold text-on-color ${question.danger ? 'bg-danger-600 hover:bg-danger-700' : 'bg-info-600 hover:bg-info-700'}`}
-          >
-            {question.yes}
-          </button>
-        </div>
+        <DialogButtons no={question.no} yes={question.yes} danger={question.danger} focus={wanted ? undefined : question.danger ? 'no' : 'yes'} onCancel={cancel} />
       </form>
     </Dialog>
   );

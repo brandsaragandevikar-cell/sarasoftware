@@ -4,6 +4,7 @@ import { useAuthStore } from '../store/authStore';
 import { apiRequest } from '../utils/api';
 import { purityLabel } from '../utils/liveRates';
 import { showDateTime } from '../utils/date';
+import { notify } from '../utils/notify';
 
 interface StockSummaryData {
   totalLivePieces: number;
@@ -87,7 +88,7 @@ export default function StockLedger() {
       );
       setHistoryData(res.data);
     } catch (err) {
-      alert(err instanceof Error ? err.message : 'Failed to load piece history');
+      notify.error(err, 'Failed to load piece history');
     }
   };
 

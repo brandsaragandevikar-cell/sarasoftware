@@ -4,6 +4,8 @@ import { useAuthStore } from '../store/authStore';
 import { useSyncedBranches } from '../store/branchStore';
 import { apiRequest } from '../utils/api';
 import { purityLabel } from '../utils/liveRates';
+import { askText } from '../store/askStore';
+import { notify } from '../utils/notify';
 
 interface CounterOption {
   id: string;
@@ -144,7 +146,7 @@ export default function SellingCounter() {
   const handleReceive = async (dispatch: PendingDispatch) => {
     const accepted = selectedAcceptBarcodes[dispatch.id] || [];
     if (accepted.length === 0) {
-      alert('Select or scan at least one pending barcode to accept.');
+      notify.check('Select or scan at least one pending barcode to accept.');
       return;
     }
     try {
@@ -157,11 +159,11 @@ export default function SellingCounter() {
           request_key: `cinw-${dispatch.id}-${Date.now()}`,
         }),
       });
-      alert(res.message);
+      notify.done(res.message);
       setSelectedAcceptBarcodes((prev) => ({ ...prev, [dispatch.id]: [] }));
       await loadAll();
     } catch (err) {
-      alert(err instanceof Error ? err.message : 'Counter Inward failed');
+      notify.error(err, 'Counter Inward failed');
     }
   };
 
@@ -172,22 +174,17 @@ export default function SellingCounter() {
       (p) => (p.barcode || '').toUpperCase() === code || p.pieceCode.toUpperCase() === code,
     );
     if (!match) {
-      alert(`Piece '${code}' is not Available at this Selling Counter.`);
+      notify.check(`Piece '${code}' is not Available at this Selling Counter.`);
       return;
     }
-    setSelectedHandoverIds((prev) => {
-      if (prev.includes(match.id)) {
-        alert(`Duplicate scan ignored: ${match.barcode || match.pieceCode}`);
-        return prev;
-      }
-      return [...prev, match.id];
-    });
+    if (selectedHandoverIds.includes(match.id)) notify.check(`Duplicate scan ignored: ${match.barcode || match.pieceCode}`);
+    else setSelectedHandoverIds((prev) => [...prev, match.id]);
     setHandoverScanInput('');
   };
 
   const handleCreateHandover = async () => {
     if (!effectiveCounterId || selectedHandoverIds.length === 0) {
-      alert('Select a Selling Counter and at least one Available piece.');
+      notify.check('Select a Selling Counter and at least one Available piece.');
       return;
     }
     try {
@@ -203,14 +200,14 @@ export default function SellingCounter() {
           request_key: `cout-${Date.now()}`,
         }),
       });
-      alert(res.message);
+      notify.done(res.message);
       setSelectedHandoverIds([]);
       setCustName('');
       setCustPhone('');
       setImmediateHandover(true);
       await loadAll();
     } catch (err) {
-      alert(err instanceof Error ? err.message : 'Handover failed');
+      notify.error(err, 'Handover failed');
     }
   };
 
@@ -232,7 +229,7 @@ export default function SellingCounter() {
     const barcodes = selected.filter((b) => awaiting.includes(b));
     const targets = barcodes.length > 0 ? barcodes : awaiting;
     if (targets.length === 0) {
-      alert('No pieces are awaiting Cashier receipt confirmation.');
+      notify.check('No pieces are awaiting Cashier receipt confirmation.');
       return;
     }
     try {
@@ -244,11 +241,11 @@ export default function SellingCounter() {
           body: JSON.stringify({ barcodes: targets }),
         },
       );
-      alert(res.message);
+      notify.done(res.message);
       setSelectedOutwardBarcodes((prev) => ({ ...prev, [o.id]: [] }));
       await loadAll();
     } catch (err) {
-      alert(err instanceof Error ? err.message : 'Cashier receipt confirmation failed');
+      notify.error(err, 'Cashier receipt confirmation failed');
     }
   };
 
@@ -259,26 +256,29 @@ export default function SellingCounter() {
       .map((i) => i.barcode_snapshot);
     const chosenBarcodes = selected.filter((b) => openBarcodes.includes(b));
     if (openBarcodes.length === 0) {
-      alert('No open pieces left to return on this Outward.');
+      notify.check('No open pieces left to return on this Outward.');
       return;
     }
-    const reason = prompt(
-      `Enter return reason (${chosenBarcodes.length > 0 ? `${chosenBarcodes.length} selected piece(s)` : 'all open pieces'}):`,
-    );
-    if (!reason?.trim()) return;
+    const reason = await askText({
+      title: 'Return pieces to the counter?',
+      label: `Enter return reason (${chosenBarcodes.length > 0 ? `${chosenBarcodes.length} selected piece(s)` : 'all open pieces'}):`,
+      required: true,
+      yes: 'Return pieces',
+    });
+    if (reason === null) return;
     try {
       const res = await apiRequest<{ message: string }>(`/selling-counters/outwards/${o.id}/request-return`, token, {
         method: 'POST',
         body: JSON.stringify({
-          reason: reason.trim(),
+          reason,
           barcodes: chosenBarcodes.length > 0 ? chosenBarcodes : undefined,
         }),
       });
-      alert(res.message);
+      notify.done(res.message);
       setSelectedOutwardBarcodes((prev) => ({ ...prev, [o.id]: [] }));
       await loadAll();
     } catch (err) {
-      alert(err instanceof Error ? err.message : 'Return request failed');
+      notify.error(err, 'Return request failed');
     }
   };
 
@@ -299,11 +299,11 @@ export default function SellingCounter() {
           }),
         },
       );
-      alert(res.message);
+      notify.done(res.message);
       setSelectedOutwardBarcodes((prev) => ({ ...prev, [o.id]: [] }));
       await loadAll();
     } catch (err) {
-      alert(err instanceof Error ? err.message : 'Confirm return failed');
+      notify.error(err, 'Confirm return failed');
     }
   };
 
@@ -314,17 +314,11 @@ export default function SellingCounter() {
       (i) => i.barcode.toUpperCase() === code && i.receiptStatus === 'PENDING',
     );
     if (!match) {
-      alert(`Barcode '${code}' is not pending in ${dispatch.voucherNumber}`);
+      notify.check(`Barcode '${code}' is not pending in ${dispatch.voucherNumber}`);
       return;
     }
-    setSelectedAcceptBarcodes((prev) => {
-      const cur = prev[dispatch.id] || [];
-      if (cur.includes(match.barcode)) {
-        alert(`Duplicate scan rejected: ${match.barcode}`);
-        return prev;
-      }
-      return { ...prev, [dispatch.id]: [...cur, match.barcode] };
-    });
+    if (selectedAcceptBarcodes[dispatch.id]?.includes(match.barcode)) notify.check(`Duplicate scan rejected: ${match.barcode}`);
+    else setSelectedAcceptBarcodes((prev) => ({ ...prev, [dispatch.id]: [...(prev[dispatch.id] || []), match.barcode] }));
     setScanInput('');
   };
 
