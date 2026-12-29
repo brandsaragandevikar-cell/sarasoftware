@@ -110,3 +110,28 @@ test('the table cannot be cleared while it is being saved', async ({ page }) => 
   await expect(clear).toBeEnabled();
   await expect(page.getByLabel('Tag No, row 1')).toHaveValue('E2E-C1');
 });
+
+test('the box for a fixed price is as wide as the box for the HUID', async ({ page }) => {
+  await signIn(page, 'admin');
+  await page.goto('/products/bulk');
+  const row = page.locator('tr[data-row="0"]');
+  const width = async (col: string) => (await row.locator(`[data-col="${col}"]`).boundingBox())!.width;
+  for (const metal of ['SILVER', 'GOLD']) {
+    await row.locator('[data-col="material"]').selectOption(metal);
+    await row.getByLabel('Purity').selectOption({ label: 'Fixed' });
+    const box = row.getByLabel('Price incl. GST, row 1');
+    await expect(box).toBeVisible();
+    expect(await width('fixed_price')).toBe(await width('huid'));
+    // The hint and a price up to 99 lakh can be read
+    for (const text of ['', '99999.50', '9999999']) {
+      await box.fill(text);
+      expect(await box.evaluate((e: HTMLInputElement) => {
+        const style = getComputedStyle(e);
+        const draw = document.createElement('canvas').getContext('2d')!;
+        const look = e.value ? style : getComputedStyle(e, '::placeholder');
+        draw.font = `${look.fontWeight} ${look.fontSize} ${look.fontFamily}`;
+        return draw.measureText(e.value || e.placeholder).width <= e.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+      }), text || 'hint').toBe(true);
+    }
+  }
+});
