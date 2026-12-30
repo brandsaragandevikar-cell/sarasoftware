@@ -115,11 +115,11 @@ describe('ImageStorageService', () => {
 });
 
 describe('optimizeProductImage', () => {
-  it('shrinks to 900 px JPEG', async () => {
-    const png = await sharp({ create: { width: 1800, height: 1200, channels: 3, background: '#662d91' } }).png().toBuffer();
+  it('shrinks to 1600 px JPEG', async () => {
+    const png = await sharp({ create: { width: 3000, height: 2250, channels: 3, background: '#662d91' } }).png().toBuffer();
     const { data, extension } = await optimizeProductImage('ring.png', png);
     expect(extension).toBe('.jpg');
-    expect(await sharp(data).metadata()).toMatchObject({ format: 'jpeg', width: 900, height: 600 });
+    expect(await sharp(data).metadata()).toMatchObject({ format: 'jpeg', width: 1600, height: 1200 });
   });
   it('refuses files that are not images', async () => {
     await expect(optimizeProductImage('page.html', Buffer.from('<script>'))).rejects.toBeInstanceOf(BadRequestException);
