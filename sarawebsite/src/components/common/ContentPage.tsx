@@ -5,13 +5,10 @@ import { Mail, MessageCircle, Phone } from 'lucide-react';
 import { site } from '@/config/site';
 import { getPage, getWebsiteContent, type CmsPage, type PageBlock } from '@/lib/api/website';
 import { pageMetadata } from '@/lib/seo/metadata';
-import { slugify } from '@/lib/utils/format';
+import { sectionId } from '@/lib/utils/format';
 import { policyLinks } from '@/components/layout/nav';
 import { Container, PageHeader } from '@/components/layout/primitives';
 import { WhatsAppAnchor } from '@/components/common/SiteSettings';
-
-/** Anchor for a section, so the "On this page" links can jump to it. The number keeps repeated headings apart. */
-const sectionId = (heading: string, index: number) => `${slugify(heading) || 'section'}-${index}`;
 
 /** Paragraphs, headings and bullet lists from CMS text (rendered as text, never as HTML). */
 export function ContentBlocks({ blocks }: { blocks: PageBlock[] }) {

@@ -17,9 +17,16 @@ const visitor = async (page: Page, slug: string) => {
   const res = await page.request.get(`${PUBLIC}/blog/${slug}`);
   return { status: res.status(), article: res.ok() ? (await res.json()).data : null };
 };
+/** A new article starts with HTML & CSS */
 const newArticle = async (page: Page) => {
   await signIn(page, 'admin');
   await page.goto('/website/blog/new');
+  await expect(page.getByRole('textbox', { name: 'HTML', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'HTML & CSS' })).toHaveAttribute('aria-pressed', 'true');
+};
+/** Without text there is no question */
+const toVisualEditor = async (page: Page) => {
+  await page.getByRole('button', { name: 'Visual editor' }).click();
   await expect(text(page)).toBeVisible();
 };
 /** The code box: CodeMirror */
@@ -44,6 +51,7 @@ test('an article is written, previewed, published, changed, hidden and deleted',
   await box(page, 'Short description').fill('How to keep jewellery bright.');
   await box(page, 'Tags, with commas').fill('gold, Care ,gold');
 
+  await toVisualEditor(page);
   await text(page).click();
   await page.getByLabel('Style').selectOption({ label: 'Heading' });
   await page.keyboard.type('Every day');
@@ -108,7 +116,6 @@ test('an article is written, previewed, published, changed, hidden and deleted',
 test('own HTML and CSS are cleaned, and the CMS says what it left out', async ({ page }) => {
   await newArticle(page);
   await box(page, 'Title *').fill('E2E own design');
-  await page.getByRole('button', { name: 'HTML & CSS' }).click();
   await code(page, 'HTML', '<section class="box" onclick="steal()"><h2>Own design</h2><p>Text</p></section><script>alert(1)</script>');
   await code(page, 'CSS', '.box { color: red; ');
   await save(page);
@@ -138,6 +145,7 @@ test('own HTML and CSS are cleaned, and the CMS says what it left out', async ({
 test('text pasted from Word keeps its headings and lists', async ({ page }) => {
   await newArticle(page);
   await box(page, 'Title *').fill('E2E Word');
+  await toVisualEditor(page);
   await text(page).click();
   await text(page).evaluate((node) => {
     const data = new DataTransfer();
@@ -156,6 +164,7 @@ test('text pasted from Word keeps its headings and lists', async ({ page }) => {
 test('photos are uploaded and saved without the name of the server', async ({ page }) => {
   await newArticle(page);
   await box(page, 'Title *').fill('E2E photos');
+  await toVisualEditor(page);
   await text(page).click();
   await page.keyboard.type('Before');
   await page.getByLabel('Photo for the text').setInputFiles({ name: 'bowl.png', mimeType: 'image/png', buffer: PNG });
@@ -180,6 +189,7 @@ test('photos are uploaded and saved without the name of the server', async ({ pa
 test('categories are added, chosen, renamed and deleted', async ({ page }) => {
   await newArticle(page);
   await box(page, 'Title *').fill('E2E with category');
+  await toVisualEditor(page);
   await text(page).click();
   await page.keyboard.type('Text');
   await page.getByRole('button', { name: 'Add or change categories' }).click();
@@ -224,14 +234,19 @@ test('leaving with unsaved text asks first', async ({ page }) => {
   await expect(page).toHaveURL(/tab=blog/);
   // The person said no to the text, so it is not offered again
   await page.getByRole('link', { name: 'Add Article' }).click();
-  await expect(text(page)).toBeVisible();
+  await expect(page.getByRole('textbox', { name: 'HTML', exact: true })).toBeVisible();
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await expect(box(page, 'Title *')).toHaveValue('');
+  // Only another editor was chosen: nothing to lose, so no question
+  await toVisualEditor(page);
+  await page.getByRole('button', { name: 'Cancel' }).click();
+  await expect(page).toHaveURL(/tab=blog/);
 });
 
 test('text that was not saved is offered again after the window was closed', async ({ page }) => {
   await newArticle(page);
   await box(page, 'Title *').fill('E2E power cut');
+  await toVisualEditor(page);
   await text(page).click();
   await page.keyboard.type('Many words');
   await page.reload();
@@ -252,6 +267,7 @@ test('text that was not saved is offered again after the window was closed', asy
 test('a login that ends while writing asks for the password and then saves', async ({ page }) => {
   await newArticle(page);
   await box(page, 'Title *').fill('E2E long day');
+  await toVisualEditor(page);
   await text(page).click();
   await page.keyboard.type('Written for more than an hour');
   let ended = true;
@@ -275,6 +291,7 @@ test('a login that ends while writing asks for the password and then saves', asy
 test('a Gujarati title needs an address in English letters, a planned article waits for its day', async ({ page }) => {
   await newArticle(page);
   await box(page, 'Title *').fill('સોનાની સંભાળ');
+  await toVisualEditor(page);
   await text(page).click();
   await page.keyboard.insertText('સોનું નરમ છે.');
   await save(page);
@@ -289,8 +306,7 @@ test('a Gujarati title needs an address in English letters, a planned article wa
   // Another article cannot take this address
   await page.goto('/website/blog/new');
   await box(page, 'Title *').fill('E2E sona');
-  await text(page).click();
-  await page.keyboard.type('Text');
+  await code(page, 'HTML', '<p>Text</p>');
   await save(page);
   await expect(page.getByRole('alert')).toHaveText('Another article has this web address');
 });

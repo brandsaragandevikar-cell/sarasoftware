@@ -10,7 +10,7 @@
  */
 
 import type { PageBlock } from '@/lib/content/parse';
-import { cookiesPage, exchangePage, privacyPage, termsPage } from './policies';
+import { exchangePage, privacyPage, termsPage } from './policies';
 
 export const site = {
   name: 'SARA Gandevikar Jewellers',
@@ -216,7 +216,7 @@ export const faqs: Faq[] = [
 
 /** Built-in pages, used until a page with the same address is published in the CMS. Policy text: config/policies.ts. */
 export type ContentPage = { title: string; description: string; body: PageBlock[] };
-export const contentPages: Record<'about' | 'privacy-policy' | 'terms' | 'exchange-policy' | 'cookies', ContentPage> = {
+export const contentPages: Record<'about' | 'privacy-policy' | 'terms' | 'exchange-policy', ContentPage> = {
   about: {
     title: 'About SARA Gandevikar Jewellers',
     description: 'Our story: serving Vadodara with trust, excellence and progress since 1927.',
@@ -238,7 +238,6 @@ export const contentPages: Record<'about' | 'privacy-policy' | 'terms' | 'exchan
   'privacy-policy': privacyPage,
   terms: termsPage,
   'exchange-policy': exchangePage,
-  cookies: cookiesPage,
 };
 
 /** Purposes offered in the appointment form. */

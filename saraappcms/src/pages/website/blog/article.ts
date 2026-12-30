@@ -26,7 +26,7 @@ export interface ArticleRow {
   categories: Pick<BlogCategory, 'id' | 'name' | 'slug'>[];
 }
 
-/** RICH = visual editor, HTML = own HTML and CSS, TEXT = plain articles from before 2027; they open in the visual editor */
+/** RICH = visual editor, HTML = own HTML and CSS (a new article starts with it), TEXT = plain articles from before 2027; they open in the visual editor */
 export interface Article extends ArticleRow {
   banner_image: string | null;
   content: string;
@@ -166,7 +166,7 @@ export function formOf(article: Article | null): ArticleForm {
     author: article?.author ?? '',
     cover_image: article?.cover_image ?? '',
     banner_image: article?.banner_image ?? '',
-    content_format: article?.content_format === 'HTML' ? 'HTML' : 'RICH',
+    content_format: !article || article.content_format === 'HTML' ? 'HTML' : 'RICH',
     content: plain ? textToHtml(article.content) : (article?.content ?? ''),
     content_css: article?.content_css ?? '',
     status: (article?.status as ArticleForm['status'] | undefined) ?? 'DRAFT',

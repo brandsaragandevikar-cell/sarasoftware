@@ -37,9 +37,9 @@ describe('the form of an article', () => {
     });
   });
 
-  it('starts empty, as a draft in the visual editor', () => {
+  it('starts empty, as a draft with HTML & CSS', () => {
     assert.equal(NEW.status, 'DRAFT');
-    assert.equal(NEW.content_format, 'RICH');
+    assert.equal(NEW.content_format, 'HTML');
     assert.equal(NEW.published_at, '');
   });
 

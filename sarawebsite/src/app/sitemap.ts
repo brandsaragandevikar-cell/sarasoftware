@@ -25,7 +25,6 @@ const STATIC_PATHS = [
   ['/privacy-policy', 0.2, 'yearly'],
   ['/terms', 0.2, 'yearly'],
   ['/exchange-policy', 0.3, 'yearly'],
-  ['/cookies', 0.2, 'yearly'],
 ] as const;
 
 /**

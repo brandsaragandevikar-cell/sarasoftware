@@ -2,6 +2,7 @@ import path from 'node:path';
 import type { NextConfig } from 'next';
 import { oldNameRewrites } from './src/config/old-website';
 import { mergedCategoryRedirects } from './src/lib/catalog/merged-categories';
+import { COOKIE_INFO } from './src/lib/consent-cookie';
 
 /**
  * Images: product/category photos come from the backend (relative /uploads paths are made
@@ -58,7 +59,8 @@ const nextConfig: NextConfig = {
   poweredByHeader: false,
   images: {
     remotePatterns,
-    formats: ['image/avif', 'image/webp'],
+    // No AVIF: making it for one home page takes over 500 MB, and the server is stopped at 512 MB. WebP stays below 430 MB
+    formats: ['image/webp'],
   },
   webpack(config, { dir, isServer }) {
     // The React copy inside Next 15.5 sometimes draws the whole page again (error 418); see the file for the reason
@@ -74,6 +76,8 @@ const nextConfig: NextConfig = {
   async redirects() {
     return [
       ...mergedCategoryRedirects(),
+      // The cookie page is a section of the privacy policy since 30 December 2026
+      { source: '/cookies', destination: COOKIE_INFO, permanent: true },
       // RSS feed of the old website
       { source: '/index.php', has: [{ type: 'query', key: 'route', value: 'journal3/blog/feed' }], destination: '/blog/feed.xml', permanent: true },
     ];

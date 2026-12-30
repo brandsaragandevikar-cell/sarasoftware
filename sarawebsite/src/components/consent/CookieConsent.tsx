@@ -5,7 +5,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Button } from '@/components/ui';
 import { useOnDemand } from '@/hooks/useOnDemand';
 import { onOpenCookieSettings, saveConsent, useConsent } from '@/lib/consent';
-import { ACCEPT_ALL, NECESSARY_ONLY } from '@/lib/consent-cookie';
+import { ACCEPT_ALL, COOKIE_INFO, NECESSARY_ONLY } from '@/lib/consent-cookie';
 
 const loadSettings = () => import('./CookieSettings').then((m) => m.CookieSettings);
 
@@ -37,8 +37,8 @@ function CookieNotice({ onCustomize }: { onCustomize: () => void }) {
     >
       <p className="text-sm text-ink-soft">
         We use cookies to run this website. With your permission, we also use them to measure visits and to show maps. Read more in our{' '}
-        <Link href="/cookies" className="font-medium text-primary underline">
-          Cookie Policy
+        <Link href={COOKIE_INFO} className="font-medium text-primary underline">
+          Privacy Policy
         </Link>
         .
       </p>
