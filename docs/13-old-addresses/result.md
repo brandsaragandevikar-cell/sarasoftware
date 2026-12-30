@@ -32,8 +32,8 @@ Built website with a stand-in server that holds the public product list of 29 De
 | The 72 blog addresses of the old sitemap, before and after | the same answers |
 | All 407 pages of the new website, before and after | the same answers |
 | Server switched off, and server that never answers | 120 products each: temporary forward to the category |
-| Tests, types, build | 84 tests pass, types and build fine |
-| Together with `feat/blog-cms` of 30 December (`5ccd422`) | no conflict, 91 tests pass, build fine |
+| Tests, types, build | 85 tests pass, types and build fine |
+| Together with `feat/blog-cms` of 30 December (`5ccd422`) | no conflict, 92 tests pass, build fine |
 | Item codes compared with the old product pages | 60 of 60 in the last sample; 43 unusual ones corrected from their page |
 
 ## For the owner
@@ -46,11 +46,21 @@ Built website with a stand-in server that holds the public product list of 29 De
 3. **"Monthly Investment"** (old product 441) was not jewellery. It leads to the Suvarna Samruddhi scheme. This was not in the design.
 4. **When the domain moves:** `www.` and `http://` must lead to the new address too, and the new sitemap goes to Google Search Console.
 
+## Corrected on the way: category pages after a build
+
+If the server slept or was down while the website was built, category and collection pages answered with error 500, also when the server
+was back. 12,545 old addresses lead to category pages, so the owner asked to correct it on 30 December.
+
+- **Cause:** both pages gave Next.js a list of addresses to prepare during the build, and also read the filters of the address. When the
+  list was empty, Next.js took the pages for fixed ones, and every visit failed.
+- **Correction:** the list is gone from `category/[slug]/page.tsx` and `collections/[slug]/page.tsx`. Both pages were already made new for
+  every visit, so nothing changes for visitors.
+- **Test:** `tests/page-modes.test.ts` fails when a page has both again.
+- **Checked:** built with the server off and opened with the server on, all category, collection and other pages open, also a made-up showroom. In a normal build all 407
+  pages, the blog addresses and the 14,472 old addresses answer as before.
+
 ## Found on the way, not changed
 
-- **Category pages can break after a build.** If the server sleeps or is down while the website is built, category and collection
-  pages answer with error 500, also when the server is back. Tested on the version before this work. 12,545 old addresses lead to category
-  pages, so this should be corrected before the domain moves.
 - **The sitemap of the new website stops at 1,200 products** (20 pages of 60 in `sitemap.ts`). Today there are 344.
 - **The live website is slow after a pause:** one category page needed 25 to 42 seconds on 30 December, and one call failed with 502.
 
