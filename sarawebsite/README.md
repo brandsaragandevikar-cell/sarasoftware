@@ -23,6 +23,7 @@ The site builds and runs even when the backend is down: pages show friendly empt
 | All colours, fonts, sizes, spacing, shadows, animation timings | `src/styles/theme.css` (one file) |
 | Tailwind tokens mapped to those variables | `src/app/globals.css` |
 | Phase 1 content not yet in the CMS: top bar messages, hero banners, offers/schemes, FAQs, About & policy pages, contact details, social links | `src/config/site.ts` |
+| Correction of the Next.js photo service, put in by `npm install` / `npm ci` (photos stopped loading after a visitor left early) | `patches/image-disconnect-fix.cjs` |
 | Backend API access (one client, safe mappers) | `src/lib/api/` |
 | Form validation (shared by browser and server) | `src/lib/validations/forms.ts` |
 | Bot protection & rate limiting | `src/lib/security/` and `src/app/api/forms/route.ts` |
