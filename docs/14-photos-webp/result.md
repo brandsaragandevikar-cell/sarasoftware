@@ -20,3 +20,6 @@ Before: product photos were JPG, quality 80, at most 1600 pixels. Website photos
 ## Checks
 - Server: 598 unit tests and 39 database tests. The 20 tests with a real Meilisearch server were not run. CMS: 80 browser tests.
 - Real uploads through a running test server, for products and for website content: camera JPG 6109 KB to 218 KB, PNG 5769 KB to 890 KB, a sideways phone photo upright, a live product photo and a WebP untouched, a file that is no photo refused.
+
+## Missing product photos on the live website
+39 of the 344 products showed no photo: 78 links end in `.JPG`, and the files in `saraappbackend/public/uploads/products` ended in `.jpg`. Windows takes both for the same name, the live server (Linux) does not. The 78 files now have the name of their link; the photos and the database did not change. All 704 links of 30 December 2026 have a file. The photos appear after the next deploy of `sara-backend`.
