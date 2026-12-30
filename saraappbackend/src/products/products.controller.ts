@@ -8,6 +8,7 @@ import {
   Body,
   Param,
   Delete,
+  HttpCode,
   Query,
   UseGuards,
   UseInterceptors,
@@ -102,6 +103,18 @@ export class ProductsController {
       throw new BadRequestException('No product IDs provided');
     }
     return this.productsService.bulkUpdate(productIds, { category_id, collection_id });
+  }
+
+  // One request for all of them: the server finishes the work, also when the CMS page is closed
+  @Post('bulk-delete')
+  @HttpCode(200)
+  @ApiOperation({ summary: 'Hard delete many products and their related data: all of them, or none' })
+  @ApiBody({ schema: { type: 'object', properties: { productIds: { type: 'array', items: { type: 'string' } } } } })
+  removeMany(@Body('productIds') productIds: unknown) {
+    if (!Array.isArray(productIds) || productIds.length === 0 || !productIds.every((id) => typeof id === 'string')) {
+      throw new BadRequestException('No product IDs provided');
+    }
+    return this.productsService.removeMany(productIds);
   }
 
   @Patch('website-listing')

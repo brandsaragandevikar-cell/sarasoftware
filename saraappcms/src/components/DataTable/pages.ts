@@ -1,5 +1,5 @@
 /** Choices for "Show N rows", the same in every table */
-export const PAGE_SIZES = [10, 25, 50, 100, 500, 10_000, 100_000];
+export const PAGE_SIZES = [100, 500, 10_000, 100_000];
 
 /** The page that was typed, never past the first or last one. Null when it is not a page number. */
 export function pageFrom(text: string, pageCount: number): number | null {

@@ -156,7 +156,7 @@ export function DataTable<T extends object>({
   const [filters, setFilters] = useState<Filters>({});
   const [showFilters, setShowFilters] = useState(false);
   const [sorting, setSorting] = useState<SortingState>([]);
-  const [pagination, setPagination] = useState<PaginationState>({ pageIndex: 0, pageSize: 10 });
+  const [pagination, setPagination] = useState<PaginationState>({ pageIndex: 0, pageSize: PAGE_SIZES[0] });
   const [rowSelection, setRowSelection] = useState<RowSelectionState>({});
   const sizing = useColumnWidths();
   const headerRow = useRef<HTMLTableRowElement>(null);

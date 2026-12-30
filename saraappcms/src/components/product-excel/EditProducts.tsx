@@ -35,7 +35,8 @@ interface Result {
   problems: Array<{ sku: string; errors: string[] }>;
 }
 
-const PAGE = 50;
+/** Rows shown at first; "all" buttons always mean every row, also those not shown yet */
+const PAGE = 100;
 const ACTION = { create: 'New', update: 'Changed', delete: 'Delete', error: 'Error' };
 
 /** Download all products, change the Excel, upload it, then choose for each product what to do. */
@@ -164,7 +165,7 @@ export function EditProducts({ onSaved }: { onSaved: () => void }) {
             actions={
               <>
                 <button type="button" className={linkButton} onClick={downloadDifferences}><Download className="w-4 h-4" /> Download differences</button>
-                <button type="button" className={linkButton} onClick={() => setReplace(new Set(updates.map((r) => r.row)))}>Replace all</button>
+                <button type="button" className={linkButton} onClick={() => setReplace(new Set(updates.map((r) => r.row)))}>Replace all {updates.length}</button>
                 <button type="button" className={linkButton} onClick={() => setReplace(new Set())}>Keep all existing</button>
               </>
             }
@@ -189,14 +190,17 @@ export function EditProducts({ onSaved }: { onSaved: () => void }) {
             title="New products"
             rows={creates}
             actions={
-              <Tick label="Add all" checked={add.size === creates.length} onChange={(yes) => setAdd(new Set(yes ? creates.map((r) => r.row) : []))} />
+              <Tick label={`Add all ${creates.length}`} checked={add.size === creates.length} onChange={(yes) => setAdd(new Set(yes ? creates.map((r) => r.row) : []))} />
             }
             choice={(r) => <Tick label="Add" name={`Add ${r.sku}`} checked={add.has(r.row)} onChange={(yes) => setAdd(change(add, r.row, yes))} />}
           />
           <RowList
             title="Products to delete"
-            help="Tick each product that should really be deleted."
+            help="Tick the products that should really be deleted."
             rows={deletes}
+            actions={
+              <Tick label={`Delete all ${deletes.length}`} checked={remove.size === deletes.length} onChange={(yes) => setRemove(new Set(yes ? deletes.map((r) => r.row) : []))} />
+            }
             choice={(r) => <Tick label="Delete" name={`Delete ${r.sku}`} checked={remove.has(r.row)} onChange={(yes) => setRemove(change(remove, r.row, yes))} />}
           />
 

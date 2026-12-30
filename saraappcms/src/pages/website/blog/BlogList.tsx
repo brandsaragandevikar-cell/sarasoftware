@@ -8,6 +8,7 @@ import { errorText, notify } from '../../../utils/notify';
 import { previewUrl, websiteApi, WEBSITE_ORIGIN } from '../websiteApi';
 import { stateOf, type ArticleRow, type ArticleState } from './article';
 import { CategoriesDialog } from './CategoriesDialog';
+import { PublishDialog } from './PublishDialog';
 
 const STATE_COLOURS: Record<ArticleState, string> = {
   Live: 'border-success-500/20 bg-success-500/10 text-success-300',
@@ -59,6 +60,8 @@ export function BlogList() {
   const [articles, setArticles] = useState<ArticleRow[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [showCategories, setShowCategories] = useState(false);
+  /** Ticked articles that get the same state and date */
+  const [publishing, setPublishing] = useState<string[] | null>(null);
 
   const load = useCallback(async () => {
     try {
@@ -130,6 +133,7 @@ export function BlogList() {
           title="Articles"
           data={articles}
           columns={columns}
+          onBulkEditSelected={setPublishing}
           actions={(a) => (
             <div className="flex items-center gap-1">
               {stateOf(a).state === 'Live' && (
@@ -155,6 +159,17 @@ export function BlogList() {
             <Loader2 className="h-8 w-8 animate-spin text-info-500" />
           </div>
         )
+      )}
+
+      {publishing && (
+        <PublishDialog
+          ids={publishing}
+          onClose={() => setPublishing(null)}
+          onSaved={() => {
+            setPublishing(null);
+            void load();
+          }}
+        />
       )}
 
       {showCategories && (

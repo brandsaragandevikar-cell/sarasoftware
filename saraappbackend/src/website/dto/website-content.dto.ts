@@ -3,6 +3,7 @@ import { SoldOutDisplay } from '@prisma/client';
 import { Transform, Type } from 'class-transformer';
 import {
   ArrayMaxSize,
+  ArrayNotEmpty,
   IsArray,
   IsEnum,
   IsInt,
@@ -282,6 +283,13 @@ export class WebsiteBlogCategoryDto {
 
   @ApiPropertyOptional({ description: 'Introduction on the category page' }) @emptyToNull() @IsOptional() @IsString() @MaxLength(500) description?: string | null;
   @ApiPropertyOptional({ default: 0 }) @IsOptional() @Type(() => Number) @IsInt() @Min(0) @Max(100000) sort_order?: number;
+}
+
+/** The same state and/or publish date for several articles. What is left out stays as it is. */
+export class BulkBlogPostDto {
+  @ApiProperty({ type: [String] }) @IsArray() @ArrayNotEmpty() @IsUUID(undefined, { each: true }) ids: string[];
+  @ApiPropertyOptional({ enum: Status }) @IsOptional() @IsEnum(Status) status?: Status;
+  @ApiPropertyOptional({ example: '2027-01-05' }) @IsOptional() @Matches(DATE_ONLY, { message: 'published_at must be a date (YYYY-MM-DD)' }) published_at?: string;
 }
 
 export class PreviewBlogPostDto {
