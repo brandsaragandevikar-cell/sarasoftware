@@ -1,8 +1,9 @@
 /**
  * Step 2 of 2 for the live system: stores the articles that prepare.mjs made as drafts, through the CMS of the server.
  *
- *   node scripts/import-blogs/load-online.mjs "<folder with the downloaded blogs>" [address of the server]
+ *   node --use-system-ca scripts/import-blogs/load-online.mjs "<folder with the downloaded blogs>" [address of the server]
  *
+ * --use-system-ca: Avast on the office computer checks web traffic with its own certificate, which only Windows knows.
  * Asks for a CMS login. The password is not shown, not saved and only sent to the server. Running it again adds only
  * what is missing. For the database of this computer use load.mjs.
  */
