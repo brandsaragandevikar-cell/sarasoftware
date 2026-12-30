@@ -57,8 +57,6 @@ Files: `src/lib/api/catalog.ts` (`findProductByCode(code: string): Promise<{ slu
 - The addresses of the blog are called before and after the change and compared.
 - `docs/13-old-addresses/products.csv`, `result.md`. Commit.
 
-## State on 29 December 2026
+## State
 
-Tasks 1 and 2 are done. Of task 3, the tests, the type check and a trial of 14 addresses on a development server are done.
-Open: the build, the call of every address of the old sitemap, the comparison of all blog addresses, `result.md`.
-Port 4175 was in use by another program, so the trial used 4187 and 3187.
+All three tasks are done, see `result.md`. The trial used the ports 4187 to 4194 and 3187 to 3193, because 4175 was in use.
