@@ -55,10 +55,10 @@ describe('imageFromAddress', () => {
     requests = [];
   });
 
-  it('brings the photo as a JPEG of at most 1600 pixels, named after the address', async () => {
+  it('brings the photo as a WebP of at most 2000 pixels, named after the address', async () => {
     const image = await imageFromAddress(`${base}/ring.png?width=9000`, here);
-    expect([image.name, image.extension]).toEqual(['ring.png', '.jpg']);
-    expect(await sharp(image.data).metadata()).toMatchObject({ format: 'jpeg', width: 1600, height: 800 });
+    expect([image.name, image.extension]).toEqual(['ring.png', '.webp']);
+    expect(await sharp(image.data).metadata()).toMatchObject({ format: 'webp', width: 2000, height: 1000 });
   });
 
   it('follows an address that has moved', async () => {

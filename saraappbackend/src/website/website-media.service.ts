@@ -1,13 +1,13 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
-import sharp from 'sharp';
 import { ImageStorageService } from '../storage/image-storage.service';
+import { optimizePhoto, type OptimizedPhoto } from '../storage/optimize-photo.util';
 
 export const WEBSITE_UPLOAD_MAX_BYTES = 8 * 1024 * 1024;
 const ALLOWED_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
 
 /**
- * Website images (banners, offers, gallery, blog covers): resized to at most 2000 px wide, converted
- * to WebP and saved through ImageStorageService.
+ * Website images (banners, offers, gallery, blog covers): at most 2000 px wide, see optimizePhoto, and saved
+ * through ImageStorageService. The height has no limit: a long picture with text must stay readable.
  */
 @Injectable()
 export class WebsiteMediaService {
@@ -22,17 +22,13 @@ export class WebsiteMediaService {
       throw new BadRequestException('Image is larger than 8 MB');
     }
 
-    let image: { data: Buffer; info: sharp.OutputInfo };
+    let image: OptimizedPhoto;
     try {
-      image = await sharp(file.buffer)
-        .rotate()
-        .resize({ width: 2000, withoutEnlargement: true })
-        .webp({ quality: 82 })
-        .toBuffer({ resolveWithObject: true });
+      image = await optimizePhoto(file.buffer, { width: 2000 });
     } catch {
       throw new BadRequestException('This file could not be read as an image');
     }
-    const url = await this.imageStorage.save('website', file.originalname.toLowerCase(), image.data, '.webp');
-    return { url, width: image.info.width, height: image.info.height };
+    const url = await this.imageStorage.save('website', file.originalname.toLowerCase(), image.data, image.extension);
+    return { url, width: image.width, height: image.height };
   }
 }

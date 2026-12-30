@@ -115,11 +115,11 @@ describe('ImageStorageService', () => {
 });
 
 describe('optimizeProductImage', () => {
-  it('shrinks to 1600 px JPEG', async () => {
+  it('makes a WebP of at most 2000 px', async () => {
     const png = await sharp({ create: { width: 3000, height: 2250, channels: 3, background: '#662d91' } }).png().toBuffer();
     const { data, extension } = await optimizeProductImage('ring.png', png);
-    expect(extension).toBe('.jpg');
-    expect(await sharp(data).metadata()).toMatchObject({ format: 'jpeg', width: 1600, height: 1200 });
+    expect(extension).toBe('.webp');
+    expect(await sharp(data).metadata()).toMatchObject({ format: 'webp', width: 2000, height: 1500 });
   });
   it('turns a photo upright that a phone saved sideways', async () => {
     // Lying on its side: red left, blue right. Mark 6 means "turn a quarter to the right", so red must be on top
@@ -136,6 +136,10 @@ describe('optimizeProductImage', () => {
     const [red, , blue] = await sharp(data).extract({ left: 90, top: 50, width: 1, height: 1 }).raw().toBuffer();
     expect(red).toBeGreaterThan(200);
     expect(blue).toBeLessThan(50);
+  });
+  it('keeps a photo that cannot be read as it came', async () => {
+    const broken = Buffer.from('not readable');
+    expect(await optimizeProductImage('ring.JPG', broken)).toEqual({ data: broken, extension: '.jpg' });
   });
   it('refuses files that are not images', async () => {
     await expect(optimizeProductImage('page.html', Buffer.from('<script>'))).rejects.toBeInstanceOf(BadRequestException);
