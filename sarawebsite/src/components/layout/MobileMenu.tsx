@@ -2,7 +2,7 @@
 
 import Image from 'next/image';
 import Link from 'next/link';
-import type { ReactNode } from 'react';
+import { useEffect, type ReactNode } from 'react';
 import { CalendarCheck, X } from 'lucide-react';
 import { site } from '@/config/site';
 import { schemeLinks } from '@/config/schemes';
@@ -15,6 +15,14 @@ import { contentLinks, legacyLink, metalLinks, moreLinks, type NavData } from '.
 /** The menu of phones and tablets, at the left edge, with accordion sections (native <details>, keyboard accessible). */
 export function MobileMenu({ nav, onClose }: { nav: NavData; onClose: () => void }) {
   const jewellery = buildMobileMenu(nav.categories);
+
+  // A tablet turned on its side has the wide menu: this one closes, or the page behind it would stay locked
+  useEffect(() => {
+    const wide = matchMedia('(min-width: 1024px)');
+    const closeWhenWide = () => wide.matches && onClose();
+    wide.addEventListener('change', closeWhenWide);
+    return () => wide.removeEventListener('change', closeWhenWide);
+  }, [onClose]);
 
   const section = (title: string, content: ReactNode) => (
     <details className="group border-b border-line">

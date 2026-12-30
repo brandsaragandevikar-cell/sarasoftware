@@ -1,25 +1,29 @@
 'use client';
 
-import dynamic from 'next/dynamic';
 import Link from 'next/link';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Button } from '@/components/ui';
+import { useOnDemand } from '@/hooks/useOnDemand';
 import { onOpenCookieSettings, saveConsent, useConsent } from '@/lib/consent';
 import { ACCEPT_ALL, NECESSARY_ONLY } from '@/lib/consent-cookie';
 
-/** Loaded when it is opened, so that the pages stay light. */
-const CookieSettings = dynamic(() => import('./CookieSettings').then((m) => m.CookieSettings));
+const loadSettings = () => import('./CookieSettings').then((m) => m.CookieSettings);
 
 /** First-visit cookie notice and the settings window behind "Customize Preferences" and the footer link. */
 export function CookieConsent() {
   const consent = useConsent();
   const [open, setOpen] = useState(false);
-  useEffect(() => onOpenCookieSettings(() => setOpen(true)), []);
+  const [CookieSettings, fetchSettings] = useOnDemand(loadSettings);
+  const openSettings = useCallback(() => {
+    setOpen(true);
+    void fetchSettings();
+  }, [fetchSettings]);
+  useEffect(() => onOpenCookieSettings(openSettings), [openSettings]);
 
   return (
     <>
-      {consent === null && <CookieNotice onCustomize={() => setOpen(true)} />}
-      {open && <CookieSettings initial={consent ?? NECESSARY_ONLY} onClose={() => setOpen(false)} />}
+      {consent === null && <CookieNotice onCustomize={openSettings} />}
+      {open && CookieSettings && <CookieSettings initial={consent ?? NECESSARY_ONLY} onClose={() => setOpen(false)} />}
     </>
   );
 }

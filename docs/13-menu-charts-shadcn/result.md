@@ -11,10 +11,20 @@ Branch `feat/menu-charts-shadcn`, on top of `feat/blog-cms`. Not pushed, not liv
 - **shadcn/ui** is set up (`components.json`), in the shop's colours. Parts in `src/components/ui/`: button, badge, input, textarea, native-select, label, switch, tabs, dialog, sheet, collapsible, skeleton.
 - Used by all buttons, badges, form boxes, the Gold SIP boxes, the phone menu, the filters and the cookie window.
 - The FAQ keeps the browser's own `<details>`: the shadcn/ui accordion leaves closed answers out of the page, and Google would not read them.
-- The phone menu and the cookie window load after the page (`next/dynamic`). Pages still load 9 to 17 KB more JavaScript than before (compressed).
+- The phone menu and the cookie window load after the page (`src/hooks/useOnDemand.ts`). If that download fails, the page stays and the next tap tries again. Pages still load 8 to 17 KB more JavaScript than before (compressed).
+- The phone menu closes when a tablet is turned and the wide menu appears.
+- The colour names of shadcn/ui (`bg-background`, `border-input` ...) stand for our colours (`src/app/globals.css`).
+
+### Adding another part
+`npx shadcn add <name>`, then in the new file import `cn` from `@/lib/utils/cn` and take the package `cn` out of `package.json` again: only our own `cn` knows the names of our theme. The opening and closing movements of the parts need the package `tw-animate-css`, which is not installed; without it they simply appear.
 
 This replaces the decision against both libraries in `docs/11-frontend-foundation/design.md`; the owner chose them on 29 December 2026.
 
+## Checks (30 December 2026)
+- CMS: 193 unit tests, 80 browser tests, lint without errors, build. Website: 71 unit tests, types, build.
+- Website before and after, in pictures: the only change found in the design is the grey hint text in the Gold SIP boxes.
+- Gold SIP with a made-up customer (login with MPIN and OTP, registration, enrolment, test payment, passbook, PDF): same steps, same data sent, same pictures. A real payment was not tried.
+- Reviewed by the author only, not by a second person.
+
 ## Still open
-- The names of shadcn/ui's own colours (`bg-background`, `border-input` ...) are not mapped in `globals.css`. A part added later with `npx shadcn add` needs our colour names first.
-- An independent review of this branch.
+- The fix for React error 418 is on `feat/blog-cms` (merge commit `5ccd422`) and not yet on this branch.

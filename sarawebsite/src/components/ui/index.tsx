@@ -6,8 +6,10 @@ import { buttonVariants, type ButtonVariants } from './button';
 import { Skeleton } from './skeleton';
 
 /*
- * Shared parts of the website. The files beside this one are shadcn/ui parts in our own colours
- * (`npx shadcn add <name>` adds more); this file has the ones made only for this website.
+ * Shared parts of the website. The files beside this one are shadcn/ui parts in our own colours; this file has the
+ * ones made only for this website. `npx shadcn add <name>` adds more: they get our colours from app/globals.css.
+ * Then let the new file import `cn` from '@/lib/utils/cn' and take the package "cn" out of package.json again,
+ * as only our own `cn` knows the names of our theme.
  */
 export { Badge } from './badge';
 export { Button } from './button';

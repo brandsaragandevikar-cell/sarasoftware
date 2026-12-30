@@ -29,6 +29,23 @@
   --color-warning: var(--color-warning);
   --color-whatsapp: var(--color-whatsapp);
 
+  /* The names that shadcn/ui parts use (components/ui), in our colours. primary, accent and muted are above. */
+  --color-background: var(--bg-body);
+  --color-foreground: var(--text-primary);
+  --color-card: var(--bg-surface);
+  --color-card-foreground: var(--text-primary);
+  --color-popover: var(--bg-surface);
+  --color-popover-foreground: var(--text-primary);
+  --color-primary-foreground: var(--text-on-primary);
+  --color-secondary: var(--color-secondary);
+  --color-secondary-foreground: var(--text-primary);
+  --color-muted-foreground: var(--text-secondary);
+  --color-accent-foreground: var(--text-primary);
+  --color-destructive: var(--color-error);
+  --color-border: var(--border-color);
+  --color-input: var(--border-strong);
+  --color-ring: var(--focus-ring);
+
   --font-heading: var(--font-heading);
   --font-body: var(--font-body);
 
