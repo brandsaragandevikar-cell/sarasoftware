@@ -121,6 +121,22 @@ describe('optimizeProductImage', () => {
     expect(extension).toBe('.jpg');
     expect(await sharp(data).metadata()).toMatchObject({ format: 'jpeg', width: 1600, height: 1200 });
   });
+  it('turns a photo upright that a phone saved sideways', async () => {
+    // Lying on its side: red left, blue right. Mark 6 means "turn a quarter to the right", so red must be on top
+    const half = (background: string) => sharp({ create: { width: 200, height: 200, channels: 3, background } }).png().toBuffer();
+    const sideways = await sharp({ create: { width: 400, height: 200, channels: 3, background: '#fff' } })
+      .composite([{ input: await half('#f00'), left: 0, top: 0 }, { input: await half('#00f'), left: 200, top: 0 }])
+      .withMetadata({ orientation: 6 })
+      .jpeg()
+      .toBuffer();
+
+    const { data } = await optimizeProductImage('phone.jpg', sideways);
+
+    expect(await sharp(data).metadata()).toMatchObject({ width: 200, height: 400 });
+    const [red, , blue] = await sharp(data).extract({ left: 90, top: 50, width: 1, height: 1 }).raw().toBuffer();
+    expect(red).toBeGreaterThan(200);
+    expect(blue).toBeLessThan(50);
+  });
   it('refuses files that are not images', async () => {
     await expect(optimizeProductImage('page.html', Buffer.from('<script>'))).rejects.toBeInstanceOf(BadRequestException);
   });

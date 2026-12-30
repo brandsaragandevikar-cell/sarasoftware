@@ -8,6 +8,7 @@ const IMAGE_EXTENSIONS = ['.jpg', '.jpeg', '.png', '.webp', '.gif', '.avif'];
 export async function optimizeProductImage(name: string, data: Buffer): Promise<{ data: Buffer; extension: string }> {
   try {
     const optimized = await sharp(data)
+      .rotate() // upright, as the phone marked it; the mark itself is lost in the new file
       .resize(1600, 1600, { fit: 'inside', withoutEnlargement: true })
       .jpeg({ quality: 80, mozjpeg: true })
       .toBuffer();
