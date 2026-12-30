@@ -40,7 +40,7 @@ Built website with a stand-in server that holds the public product list of 29 De
 
 1. **Products first, then the domain.** 235 old products have a page here, 2,155 do not. 661 of them lead to a category that is
    still empty: Pendants 158, Kadas 133, Nathnis 97, Mangalsutra Pendants 67, Shangar 49, Chudi Bangles 26, Copper Kadli 23,
-   Nazariyas 19, Nose Pins 16, Kanser 14, Pocha 13, Thushi 10, and seven more with fewer.
+   Nazariyas 19, Nose Pins 16, Kanser 14, Pocha 13, Thushi 10, and six more with fewer.
 2. **Collections.** Antique, Festive, Wedding and the others lead to All Jewellery, because no product here belongs to a collection. When the
    collections are filled, their numbers can move in `old-website.ts`.
 3. **"Monthly Investment"** (old product 441) was not jewellery. It leads to the Suvarna Samruddhi scheme. This was not in the design.
@@ -48,8 +48,8 @@ Built website with a stand-in server that holds the public product list of 29 De
 
 ## Found on the way, not changed
 
-- **Category pages can break after a build.** If the server sleeps or is down while the website is built, all category and collection
-  pages answer with error 500 until the next build. Tested on the version before this work. 12,545 old addresses lead to category
+- **Category pages can break after a build.** If the server sleeps or is down while the website is built, category and collection
+  pages answer with error 500, also when the server is back. Tested on the version before this work. 12,545 old addresses lead to category
   pages, so this should be corrected before the domain moves.
 - **The sitemap of the new website stops at 1,200 products** (20 pages of 60 in `sitemap.ts`). Today there are 344.
 - **The live website is slow after a pause:** one category page needed 25 to 42 seconds on 30 December, and one call failed with 502.
