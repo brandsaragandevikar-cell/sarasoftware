@@ -55,6 +55,40 @@ describe('WebsiteContentService', () => {
     });
   });
 
+  describe('several articles together', () => {
+    const DAY = new Date('2027-01-04T18:30:00.000Z'); // 5 January in India
+    const saved = () => Object.fromEntries(prisma.websiteBlogPost.update.mock.calls.map(([{ where, data }]: any) => [where.id, data]));
+    beforeEach(() => {
+      (prisma as any).$transaction = vi.fn((work: Promise<unknown>[]) => Promise.all(work));
+      prisma.websiteBlogPost.findMany.mockResolvedValue([
+        { id: 'a', status: 'DRAFT', published_at: null },
+        { id: 'b', status: 'INACTIVE', published_at: new Date('2026-03-01T10:00:00Z') },
+      ]);
+    });
+
+    it('get the same state and date', async () => {
+      expect(await service.updateArticles({ ids: ['a', 'b'], status: 'ACTIVE', published_at: '2027-01-05' })).toEqual({ updated: 2 });
+      expect(saved()).toEqual({ a: { status: 'ACTIVE', published_at: DAY }, b: { status: 'ACTIVE', published_at: DAY } });
+      expect(revalidator.refresh).toHaveBeenCalledTimes(1);
+    });
+
+    it('keep their own date when only the state changes; one without a date gets today when it goes live', async () => {
+      await service.updateArticles({ ids: ['a', 'b'], status: 'ACTIVE' });
+      expect(saved().a.published_at).toBeInstanceOf(Date);
+      expect(saved().b).toEqual({ status: 'ACTIVE' });
+    });
+
+    it('keep their own state when only the date changes', async () => {
+      await service.updateArticles({ ids: ['a', 'b'], published_at: '2027-01-05' });
+      expect(saved()).toEqual({ a: { published_at: DAY }, b: { published_at: DAY } });
+    });
+
+    it('are not touched when there is nothing to change', async () => {
+      await expect(service.updateArticles({ ids: ['a'] })).rejects.toBeInstanceOf(BadRequestException);
+      expect(prisma.websiteBlogPost.update).not.toHaveBeenCalled();
+    });
+  });
+
   describe('create', () => {
     it('rejects an unknown content type', async () => {
       await expect(service.create('popups', {})).rejects.toBeInstanceOf(NotFoundException);

@@ -55,12 +55,18 @@ import { ContactForm } from '@/components/contacts/contact-form';
 import { ContactDetailView } from '@/components/contacts/contact-detail-view';
 import { ImportModal } from '@/components/contacts/import-modal';
 import { CustomFieldsManager } from '@/components/contacts/custom-fields-manager';
+import { LongRows } from '@/components/contacts/long-rows';
+import { IDS_PER_REQUEST, inParts, loadPage, runParts } from '@/lib/contacts/in-parts';
 import { useCan } from '@/hooks/use-can';
 import { GatedButton } from '@/components/ui/gated-button';
 import { useTranslations } from 'next-intl';
 
-const PAGE_SIZE_OPTIONS = [20, 50, 100, 500] as const;
+/** The same choices as the tables of the CMS */
+const PAGE_SIZE_OPTIONS = [100, 500, 10_000, 100_000] as const;
 type PageSizeOption = (typeof PAGE_SIZE_OPTIONS)[number];
+
+/** A page with more contacts than this draws only the rows near the visible part */
+const LONG_PAGE = 100;
 
 interface ContactWithTags extends Contact {
   tags?: Tag[];
@@ -76,7 +82,7 @@ export default function ContactsPage() {
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(0);
-  const [pageSize, setPageSize] = useState<PageSizeOption>(20);
+  const [pageSize, setPageSize] = useState<PageSizeOption>(PAGE_SIZE_OPTIONS[0]);
   const [goToPageInput, setGoToPageInput] = useState('');
   const [totalCount, setTotalCount] = useState(0);
   // Tag filter — contacts shown must have ANY of these tags (OR).
@@ -131,76 +137,68 @@ export default function ContactsPage() {
     setSelected(new Set());
 
     const from = page * pageSize;
-    const to = from + pageSize - 1;
     const term = search.trim();
-
+    /** The ids of the tags of each contact */
+    const tagsByContact: Record<string, string[]> = {};
     let contactRows: Contact[];
     let count: number;
 
-    if (selectedTagIds.length > 0) {
-      // Tag filter active — resolve it server-side (join + distinct +
-      // windowed total count + pagination) so a tag covering many
-      // contacts can't silently truncate the result or overflow an IN
-      // clause. See migration 025_filter_contacts_by_tags.
-      const { data, error } = await supabase.rpc('filter_contacts_by_tags', {
-        p_tag_ids: selectedTagIds,
-        p_search: term || null,
-        p_limit: pageSize,
-        p_offset: from,
-      });
+    try {
+      if (selectedTagIds.length > 0) {
+        // Tag filter active — resolve it server-side (join + distinct +
+        // windowed total count + pagination) so a tag covering many
+        // contacts can't silently truncate the result or overflow an IN
+        // clause. See migration 025_filter_contacts_by_tags.
+        ({ rows: contactRows, total: count } = await loadPage(from, pageSize, async (start, limit) => {
+          const { data, error } = await supabase.rpc('filter_contacts_by_tags', {
+            p_tag_ids: selectedTagIds,
+            p_search: term || null,
+            p_limit: limit,
+            p_offset: start,
+          });
+          if (error) throw error;
+          const rows = (data ?? []) as { contact: Contact; total_count: number }[];
+          return { rows: rows.map((r) => r.contact), total: rows.length > 0 ? Number(rows[0].total_count) : 0 };
+        }));
+        if (seq !== fetchSeq.current) return; // superseded by a newer fetch
+        await runParts(inParts(contactRows.map((c) => c.id), IDS_PER_REQUEST), async (ids) => {
+          const { data, error } = await supabase.from('contact_tags').select('contact_id, tag_id').in('contact_id', ids);
+          if (error) throw error;
+          data.forEach((ct) => (tagsByContact[ct.contact_id] ??= []).push(ct.tag_id));
+        });
+      } else {
+        ({ rows: contactRows, total: count } = await loadPage(from, pageSize, async (start, limit) => {
+          let query = supabase
+            .from('contacts')
+            .select('*, contact_tags(tag_id)', { count: 'exact' })
+            .order('created_at', { ascending: false })
+            // Imported contacts share one time: without a second order the parts could overlap
+            .order('id')
+            .range(start, start + limit - 1);
+
+          if (term) {
+            const like = `%${term}%`;
+            query = query.or(`name.ilike.${like},phone.ilike.${like},email.ilike.${like}`);
+          }
+
+          const { data, count: total, error } = await query;
+          if (error) throw error;
+          const rows = (data ?? []).map(({ contact_tags, ...contact }) => {
+            tagsByContact[contact.id] = (contact_tags as { tag_id: string }[]).map((ct) => ct.tag_id);
+            return contact as Contact;
+          });
+          return { rows, total: total ?? 0 };
+        }));
+      }
+    } catch {
       if (seq !== fetchSeq.current) return; // superseded by a newer fetch
-      if (error) {
-        toast.error(t('toastFailedLoad'));
-        setLoading(false);
-        return;
-      }
-      const rows = (data ?? []) as { contact: Contact; total_count: number }[];
-      contactRows = rows.map((r) => r.contact);
-      count = rows.length > 0 ? Number(rows[0].total_count) : 0;
-    } else {
-      let query = supabase
-        .from('contacts')
-        .select('*', { count: 'exact' })
-        .order('created_at', { ascending: false })
-        .range(from, to);
-
-      if (term) {
-        const like = `%${term}%`;
-        query = query.or(`name.ilike.${like},phone.ilike.${like},email.ilike.${like}`);
-      }
-
-      const { data, count: exactCount, error } = await query;
-      if (seq !== fetchSeq.current) return; // superseded by a newer fetch
-      if (error) {
-        toast.error(t('toastFailedLoad'));
-        setLoading(false);
-        return;
-      }
-      contactRows = data ?? [];
-      count = exactCount ?? 0;
-    }
-
-    setTotalCount(count);
-
-    if (contactRows.length === 0) {
-      setContacts([]);
+      toast.error(t('toastFailedLoad'));
       setLoading(false);
       return;
     }
-
-    // Fetch tags for these contacts
-    const contactIds = contactRows.map((c) => c.id);
-    const { data: contactTags } = await supabase
-      .from('contact_tags')
-      .select('contact_id, tag_id')
-      .in('contact_id', contactIds);
     if (seq !== fetchSeq.current) return; // superseded by a newer fetch
 
-    const tagsByContact: Record<string, string[]> = {};
-    contactTags?.forEach((ct) => {
-      if (!tagsByContact[ct.contact_id]) tagsByContact[ct.contact_id] = [];
-      tagsByContact[ct.contact_id].push(ct.tag_id);
-    });
+    setTotalCount(count);
 
     const enriched: ContactWithTags[] = contactRows.map((c) => ({
       ...c,
@@ -213,17 +211,11 @@ export default function ContactsPage() {
     setLoading(false);
   }, [supabase, page, pageSize, search, selectedTagIds, tagsMap, t]);
 
-  // Load-once-on-mount-ish data fetches. Each setter inside runs
-  // inside an async promise completion (Supabase await), not
-  // synchronously in the effect body, so the cascade the lint rule
-  // warns about doesn't apply here.
   useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect
     fetchTags();
   }, [fetchTags]);
 
   useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect
     fetchContacts();
   }, [fetchContacts]);
 
@@ -304,12 +296,21 @@ export default function ContactsPage() {
     if (ids.length === 0) return;
     setDeleting(true);
 
-    const { error } = await supabase.from('contacts').delete().in('id', ids);
-
-    if (error) {
-      toast.error(t('toastBulkFailedDelete'));
-    } else {
-      toast.success(t('toastBulkDeleted', { count: ids.length }));
+    let deleted = 0;
+    let failed = false;
+    try {
+      await runParts(inParts(ids, IDS_PER_REQUEST), async (part) => {
+        const { error, count } = await supabase.from('contacts').delete({ count: 'exact' }).in('id', part);
+        if (error) throw error;
+        deleted += count ?? 0;
+      });
+    } catch {
+      failed = true;
+    }
+    if (failed || deleted === 0) toast.error(t('toastBulkFailedDelete'));
+    // Also after a problem: says how many are gone, and shows the ones that are left
+    if (deleted > 0) {
+      toast.success(t('toastBulkDeleted', { count: deleted }));
       setSelected(new Set());
       fetchContacts();
     }
@@ -352,6 +353,111 @@ export default function ContactsPage() {
     setSelectedTagIds([]);
     setPage(0);
   }
+
+  const drawRow = (contact: ContactWithTags) => (
+    <TableRow
+      key={contact.id}
+      className={cn(
+        'border-border hover:bg-muted/50 cursor-pointer transition-colors',
+        selected.has(contact.id) && 'bg-primary/5 hover:bg-primary/10'
+      )}
+      onClick={() => openDetail(contact.id)}
+    >
+      <TableCell className="w-12 px-3 align-middle" onClick={(e) => e.stopPropagation()}>
+        <Checkbox
+          checked={selected.has(contact.id)}
+          onCheckedChange={() => toggleSelect(contact.id)}
+          aria-label={`Select ${contact.name || contact.phone}`}
+        />
+      </TableCell>
+      <TableCell className="text-foreground font-medium">
+        {contact.name || <span className="text-muted-foreground italic">{t('unnamed')}</span>}
+      </TableCell>
+      <TableCell className="text-muted-foreground font-mono text-xs">
+        {contact.phone}
+      </TableCell>
+      <TableCell className="text-muted-foreground hidden md:table-cell text-sm">
+        {contact.email || <span className="text-muted-foreground">-</span>}
+      </TableCell>
+      <TableCell className="text-muted-foreground hidden lg:table-cell text-sm">
+        {contact.company || <span className="text-muted-foreground">-</span>}
+      </TableCell>
+      <TableCell className="hidden md:table-cell">
+        <div className="flex flex-wrap gap-1">
+          {contact.tags && contact.tags.length > 0 ? (
+            contact.tags.slice(0, 3).map((tag) => (
+              <span
+                key={tag.id}
+                className="inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-medium"
+                style={{
+                  backgroundColor: tag.color + '20',
+                  color: tag.color,
+                }}
+              >
+                {tag.name}
+              </span>
+            ))
+          ) : (
+            <span className="text-muted-foreground text-xs">-</span>
+          )}
+          {contact.tags && contact.tags.length > 3 && (
+            <span className="text-[10px] text-muted-foreground">
+              +{contact.tags.length - 3}
+            </span>
+          )}
+        </div>
+      </TableCell>
+      <TableCell className="text-muted-foreground text-xs hidden lg:table-cell">
+        {new Date(contact.created_at).toLocaleDateString('en-US', {
+          month: 'short',
+          day: 'numeric',
+          year: 'numeric',
+        })}
+      </TableCell>
+      <TableCell>
+        <DropdownMenu>
+          <DropdownMenuTrigger
+            render={
+              <Button
+                variant="ghost"
+                size="icon-sm"
+                className="text-muted-foreground hover:text-foreground"
+                onClick={(e) => e.stopPropagation()}
+              />
+            }
+          >
+            <MoreHorizontal className="size-4" />
+          </DropdownMenuTrigger>
+          <DropdownMenuContent
+            align="end"
+            className="bg-popover border-border"
+          >
+            <DropdownMenuItem
+              onClick={(e) => {
+                e.stopPropagation();
+                openEditForm(contact);
+              }}
+              className="text-popover-foreground focus:bg-muted focus:text-foreground"
+            >
+              <Pencil className="size-4" />
+              {t('editAction')}
+            </DropdownMenuItem>
+            <DropdownMenuSeparator className="bg-border" />
+            <DropdownMenuItem
+              variant="destructive"
+              onClick={(e) => {
+                e.stopPropagation();
+                confirmDelete(contact);
+              }}
+            >
+              <Trash2 className="size-4" />
+              {t('deleteAction')}
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+      </TableCell>
+    </TableRow>
+  );
 
   return (
     <div className="space-y-6">
@@ -564,6 +670,9 @@ export default function ContactsPage() {
               <TableHead className="text-muted-foreground w-12" />
             </TableRow>
           </TableHeader>
+          {!loading && contacts.length > LONG_PAGE ? (
+            <LongRows rows={contacts} columnCount={8} drawRow={drawRow} />
+          ) : (
           <TableBody>
             {loading ? (
               <TableRow className="border-border">
@@ -601,112 +710,10 @@ export default function ContactsPage() {
                 </TableCell>
               </TableRow>
             ) : (
-              contacts.map((contact) => (
-                <TableRow
-                  key={contact.id}
-                  className={cn(
-                    'border-border hover:bg-muted/50 cursor-pointer transition-colors',
-                    selected.has(contact.id) && 'bg-primary/5 hover:bg-primary/10'
-                  )}
-                  onClick={() => openDetail(contact.id)}
-                >
-                  <TableCell className="w-12 px-3 align-middle" onClick={(e) => e.stopPropagation()}>
-                    <Checkbox
-                      checked={selected.has(contact.id)}
-                      onCheckedChange={() => toggleSelect(contact.id)}
-                      aria-label={`Select ${contact.name || contact.phone}`}
-                    />
-                  </TableCell>
-                  <TableCell className="text-foreground font-medium">
-                    {contact.name || <span className="text-muted-foreground italic">{t('unnamed')}</span>}
-                  </TableCell>
-                  <TableCell className="text-muted-foreground font-mono text-xs">
-                    {contact.phone}
-                  </TableCell>
-                  <TableCell className="text-muted-foreground hidden md:table-cell text-sm">
-                    {contact.email || <span className="text-muted-foreground">-</span>}
-                  </TableCell>
-                  <TableCell className="text-muted-foreground hidden lg:table-cell text-sm">
-                    {contact.company || <span className="text-muted-foreground">-</span>}
-                  </TableCell>
-                  <TableCell className="hidden md:table-cell">
-                    <div className="flex flex-wrap gap-1">
-                      {contact.tags && contact.tags.length > 0 ? (
-                        contact.tags.slice(0, 3).map((tag) => (
-                          <span
-                            key={tag.id}
-                            className="inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-medium"
-                            style={{
-                              backgroundColor: tag.color + '20',
-                              color: tag.color,
-                            }}
-                          >
-                            {tag.name}
-                          </span>
-                        ))
-                      ) : (
-                        <span className="text-muted-foreground text-xs">-</span>
-                      )}
-                      {contact.tags && contact.tags.length > 3 && (
-                        <span className="text-[10px] text-muted-foreground">
-                          +{contact.tags.length - 3}
-                        </span>
-                      )}
-                    </div>
-                  </TableCell>
-                  <TableCell className="text-muted-foreground text-xs hidden lg:table-cell">
-                    {new Date(contact.created_at).toLocaleDateString('en-US', {
-                      month: 'short',
-                      day: 'numeric',
-                      year: 'numeric',
-                    })}
-                  </TableCell>
-                  <TableCell>
-                    <DropdownMenu>
-                      <DropdownMenuTrigger
-                        render={
-                          <Button
-                            variant="ghost"
-                            size="icon-sm"
-                            className="text-muted-foreground hover:text-foreground"
-                            onClick={(e) => e.stopPropagation()}
-                          />
-                        }
-                      >
-                        <MoreHorizontal className="size-4" />
-                      </DropdownMenuTrigger>
-                      <DropdownMenuContent
-                        align="end"
-                        className="bg-popover border-border"
-                      >
-                        <DropdownMenuItem
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            openEditForm(contact);
-                          }}
-                          className="text-popover-foreground focus:bg-muted focus:text-foreground"
-                        >
-                          <Pencil className="size-4" />
-                          {t('editAction')}
-                        </DropdownMenuItem>
-                        <DropdownMenuSeparator className="bg-border" />
-                        <DropdownMenuItem
-                          variant="destructive"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            confirmDelete(contact);
-                          }}
-                        >
-                          <Trash2 className="size-4" />
-                          {t('deleteAction')}
-                        </DropdownMenuItem>
-                      </DropdownMenuContent>
-                    </DropdownMenu>
-                  </TableCell>
-                </TableRow>
-              ))
+              contacts.map(drawRow)
             )}
           </TableBody>
+          )}
         </Table>
       </div>
 

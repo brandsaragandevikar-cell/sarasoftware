@@ -70,6 +70,9 @@ Only with the owner's yes, after the new server is live. In `saraappbackend`:
 2. `node scripts/import-blogs/load.mjs "../Website Blogs Download"` shows the database and the photo storage, and stops.
 3. The same with `--yes` stores the articles. Running it again adds nothing twice.
 
+The settings of this computer do not lead to the live database. For the live system use `node --use-system-ca scripts/import-blogs/load-online.mjs
+"../Website Blogs Download"` instead: it asks for a CMS login (Admin or Product Manager) and stores the drafts through the CMS.
+
 `Website Blogs Download/prepared` holds the prepared texts and photos. `prepare.mjs` makes it again if needed. The folder is
 257 MB and does not belong in Git.
 

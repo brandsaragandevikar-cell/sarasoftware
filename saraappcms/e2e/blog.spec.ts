@@ -330,3 +330,42 @@ test('staff without the right do not get to the articles', async ({ page }) => {
   await page.goto('/website/blog/new');
   await expect(page).toHaveURL(/\/$/);
 });
+
+test('several articles get the same state and date', async ({ page }) => {
+  await signIn(page, 'admin');
+  const names = ['E2E Together 1', 'E2E Together 2', 'E2E Together 3'];
+  for (const title of names) await post(page, '/admin/website/blog', { title, content: '<p>Text</p>', content_format: 'RICH', status: 'DRAFT', published_at: '2026-03-01' });
+  await page.goto('/website?tab=blog');
+  await page.getByLabel('Search in Articles').fill('E2E Together');
+  const change = async (state: string | null, day: string | null) => {
+    for (const name of names.slice(0, 2)) await rowOf(page, name).getByRole('checkbox').check();
+    await page.getByRole('button', { name: 'Edit (2)' }).click();
+    const box = page.getByRole('dialog', { name: 'Change 2 articles' });
+    if (state) await box.getByLabel('State').selectOption(state);
+    if (day) await box.getByLabel('Date').fill(day);
+    await box.getByRole('button', { name: 'Change 2 articles' }).click();
+    return box;
+  };
+
+  const empty = await change(null, null);
+  await expect(empty.getByRole('alert')).toHaveText('Please choose a state or a date');
+  await empty.getByRole('button', { name: 'Cancel' }).click();
+
+  // Only the state: each keeps its date
+  await change('ACTIVE', null);
+  await done(page, '2 articles changed');
+  await expect(rowOf(page, names[0])).toContainText('Live');
+  await expect(rowOf(page, names[1])).toContainText('Live');
+  await expect(rowOf(page, names[2])).toContainText('Draft');
+  expect((await visitor(page, 'e2e-together-1')).article.published_at).toBe('2026-02-28T18:30:00.000Z');
+
+  // Only the date: they stay active and start on that day
+  await change(null, '2099-01-05');
+  await expect(rowOf(page, names[1])).toContainText('Starts 5 Jan');
+  expect((await visitor(page, 'e2e-together-2')).status).toBe(404);
+
+  // Both
+  await change('INACTIVE', '2026-05-01');
+  await expect(rowOf(page, names[0])).toContainText('Hidden');
+  await expect(rowOf(page, names[2])).toContainText('Draft');
+});

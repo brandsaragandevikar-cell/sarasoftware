@@ -1008,6 +1008,13 @@ export class ProductsService {
     return removed;
   }
 
+  /** Deletes all of them, or none when something goes wrong. Their price rows, photos and stock go with them (ON DELETE CASCADE). */
+  async removeMany(ids: string[]) {
+    const { count } = await this.prisma.product.deleteMany({ where: { id: { in: ids } } });
+    this.pricingEngine.invalidateCache?.();
+    return { deleted: count };
+  }
+
   async getPriceBreakup(idOrSlug: string, options?: { publicOnly?: boolean }) {
     const product = await this.findByIdOrSlug(idOrSlug, options);
     return this.pricingEngine.calculatePriceBreakup(product.id);

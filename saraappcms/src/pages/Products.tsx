@@ -12,7 +12,6 @@ import {
 } from 'lucide-react';
 import { useAuthStore } from '../store/authStore';
 import { useNavigate } from 'react-router-dom';
-import { deleteMany } from '../utils/deleteMany';
 import { DataTable, type Column } from '../components/DataTable/DataTable';
 import { SummaryCards } from '../components/DataTable/SummaryCards';
 import { apiRequest, API_BASE } from '../utils/api';
@@ -93,6 +92,8 @@ interface CatalogQueueItem {
   } | null;
 }
 
+const productCount = (n: number) => `${n} ${n === 1 ? 'product' : 'products'}`;
+
 export default function Products() {
   const { token } = useAuthStore();
   const navigate = useNavigate();
@@ -103,6 +104,8 @@ export default function Products() {
   const [loading, setLoading] = useState(true);
   const [publishingId, setPublishingId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  /** A change of many products that is being saved */
+  const [working, setWorking] = useState<string | null>(null);
   const [selectedCategory, setSelectedCategory] = useState<string>('All');
   const [showFeaturedOnly, setShowFeaturedOnly] = useState<boolean>(false);
 
@@ -216,8 +219,16 @@ export default function Products() {
 
   const handleBulkDelete = async (ids: string[]) => {
     if (!token) return notify.error('No auth token found.');
-    setLoading(true);
-    await deleteMany('/admin/products', ids, token);
+    setWorking(`Deleting ${productCount(ids.length)}…`);
+    try {
+      // One request for all of them: the server finishes it, also when this page is closed
+      const { data } = await apiRequest<{ data: { deleted: number } }>('/admin/products/bulk-delete', token, { method: 'POST', body: JSON.stringify({ productIds: ids }) });
+      notify.done(`${productCount(data.deleted)} deleted`);
+    } catch (err) {
+      notify.error(err, 'The products could not be deleted');
+    } finally {
+      setWorking(null);
+    }
     void fetchProducts();
   };
 
@@ -237,7 +248,6 @@ export default function Products() {
 
   const handleBulkEditSubmit = async () => {
     if (!token) return;
-    setLoading(true);
     setIsBulkEditModalOpen(false);
 
     const changes = bulkEditChanges(
@@ -247,19 +257,24 @@ export default function Products() {
     const send = (path: string, change: object) =>
       apiRequest(`/admin/products/${path}`, token, { method: 'PATCH', body: JSON.stringify({ productIds: bulkEditIds, ...change }) });
 
+    if (Object.keys(changes.product).length + Object.keys(changes.listing).length === 0) return notify.check('Nothing was changed');
+
+    setWorking(`Changing ${productCount(bulkEditIds.length)}…`);
     try {
       if (Object.keys(changes.product).length > 0) await send('bulk-update', changes.product);
       if (Object.keys(changes.listing).length > 0) await send('website-listing', changes.listing);
+      notify.done(`${productCount(bulkEditIds.length)} changed`);
 
       setBulkEditIds([]);
       setBulkEditCategory('');
       setBulkEditCollection('');
       setBulkWebsite('');
       setBulkSoldOut('');
-      fetchProducts();
+      void fetchProducts();
     } catch (err: any) {
       notify.error(err);
-      setLoading(false);
+    } finally {
+      setWorking(null);
     }
   };
 
@@ -299,6 +314,7 @@ export default function Products() {
                 <img
                   src={previewUrl(photo)}
                   alt={product.name}
+                  loading="lazy"
                   className="w-12 h-12 rounded-lg object-cover bg-canvas"
                 />
               ) : (
@@ -488,6 +504,12 @@ export default function Products() {
           <AlertCircle className="w-5 h-5" />
           <p>{error}</p>
         </div>
+      )}
+
+      {working && (
+        <p role="status" className="mb-4 flex items-center gap-2 rounded-xl border border-info-500/20 bg-info-500/10 p-4 text-info-400">
+          <Loader2 className="w-5 h-5 animate-spin" /> {working}
+        </p>
       )}
 
       {loading && products.length === 0 ? (

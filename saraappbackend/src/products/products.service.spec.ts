@@ -34,6 +34,7 @@ describe('ProductsService', () => {
         findFirst: vi.fn(),
         update: vi.fn(),
         delete: vi.fn(),
+        deleteMany: vi.fn(),
         count: vi.fn(),
       },
       productComponent: {
@@ -120,6 +121,15 @@ describe('ProductsService', () => {
     prisma.product.findUnique.mockResolvedValue(null);
 
     await expect(service.findOne('non-existent')).rejects.toThrow(NotFoundException);
+  });
+
+  it('deletes all chosen products with one command, however many there are', async () => {
+    const ids = Array.from({ length: 500 }, (_, i) => `p${i}`);
+    prisma.product.deleteMany.mockResolvedValue({ count: 500 });
+
+    expect(await service.removeMany(ids)).toEqual({ deleted: 500 });
+    expect(prisma.product.deleteMany).toHaveBeenCalledTimes(1);
+    expect(prisma.product.deleteMany).toHaveBeenCalledWith({ where: { id: { in: ids } } });
   });
 
   it('should remove product and related records', async () => {

@@ -3,8 +3,8 @@ import { describe, it } from 'node:test';
 import { PAGE_SIZES, blocksOf, pageFrom } from '../src/components/DataTable/pages.ts';
 
 describe('rows on a page', () => {
-  it('offers 500, 10,000 and 1,00,000 rows in every table', () => {
-    assert.deepEqual(PAGE_SIZES, [10, 25, 50, 100, 500, 10_000, 100_000]);
+  it('offers 100, 500, 10,000 and 1,00,000 rows in every table', () => {
+    assert.deepEqual(PAGE_SIZES, [100, 500, 10_000, 100_000]);
   });
 });
 

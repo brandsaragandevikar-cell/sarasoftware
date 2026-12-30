@@ -10,6 +10,7 @@ import { plainToInstance } from 'class-transformer';
 import { validate } from 'class-validator';
 import { PrismaService } from '../prisma/prisma.service';
 import {
+  BulkBlogPostDto,
   PreviewBlogPostDto,
   WebsiteAnnouncementDto,
   WebsiteBannerDto,
@@ -285,6 +286,21 @@ export class WebsiteContentService {
     } catch (error) {
       this.handleWriteError(error, cfg);
     }
+  }
+
+  /** The same state and/or date for several articles: all of them are saved, or none. The rules for the date are those of one article. */
+  async updateArticles({ ids, status, published_at }: BulkBlogPostDto) {
+    if (!status && !published_at) throw new BadRequestException('Choose a state or a date');
+    const articles = await this.prisma.websiteBlogPost.findMany({ where: { id: { in: ids } }, select: { id: true, status: true, published_at: true } });
+    await this.prisma.$transaction(
+      articles.map((article) => {
+        const data = { ...(status && { status }), ...(published_at && { published_at: publishDate(published_at) }) };
+        prepareArticle(data, article);
+        return this.prisma.websiteBlogPost.update({ where: { id: article.id }, data });
+      }),
+    );
+    void this.revalidator.refresh();
+    return { updated: articles.length };
   }
 
   async remove(resource: string, id: string) {

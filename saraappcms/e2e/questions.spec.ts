@@ -116,7 +116,6 @@ test('more than 10 rows are deleted only after the right number', async ({ page 
   await Promise.all(names.map((name) => post(page, '/admin/categories', { name })));
   await page.reload();
   await page.getByLabel('Search in Categories').fill('E2E Many');
-  await page.getByLabel('Rows on a page').selectOption('25');
   await expect(rowOf(page, 'E2E Other')).toBeHidden();
   await page.getByRole('table', { name: 'Categories' }).getByRole('checkbox').first().check();
   await page.getByRole('button', { name: /^Delete/ }).click();

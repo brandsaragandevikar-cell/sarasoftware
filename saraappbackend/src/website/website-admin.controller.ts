@@ -20,7 +20,7 @@ import { Role } from '@prisma/client';
 import { memoryStorage } from 'multer';
 import { Roles } from '../auth/decorators/roles.decorator';
 import { RolesGuard } from '../auth/guards/roles.guard';
-import { ListWebsiteInquiriesQuery, PreviewBlogPostDto, UpdateWebsiteInquiryDto } from './dto/website-content.dto';
+import { BulkBlogPostDto, ListWebsiteInquiriesQuery, PreviewBlogPostDto, UpdateWebsiteInquiryDto } from './dto/website-content.dto';
 import { WEBSITE_RESOURCES, WebsiteContentService } from './website-content.service';
 import { WebsiteInquiriesService } from './website-inquiries.service';
 import { IllustrativeGoldRatesService } from './illustrative-gold-rates.service';
@@ -108,6 +108,12 @@ export class WebsiteAdminController {
   @ApiOperation({ summary: 'The cleaned article as the website would show it; nothing is saved' })
   previewArticle(@Body() dto: PreviewBlogPostDto) {
     return this.content.previewArticle(dto);
+  }
+
+  @Patch('blog')
+  @ApiOperation({ summary: 'Give several articles the same state and/or publish date' })
+  updateArticles(@Body() dto: BulkBlogPostDto) {
+    return this.content.updateArticles(dto);
   }
 
   /* ---------- content types ---------- */
