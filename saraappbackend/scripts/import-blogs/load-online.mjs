@@ -26,8 +26,16 @@ const { hostname, origin } = new URL(server);
 const isLocal = ['localhost', '127.0.0.1'].includes(hostname);
 
 console.log(`Stores ${data.articles.length} old articles as DRAFTS on ${hostname}. Visitors do not see drafts.`);
-const storage = await fetch(`${origin}/api/storage/status`, { signal: AbortSignal.timeout(120_000) }).then((r) => r.json(), () => null);
-if (!storage) stop('The server does not answer. Try again in a minute.');
+let storage;
+for (let tries = 1; !storage; tries++) {
+  try {
+    storage = await (await fetch(`${origin}/api/storage/status`, { signal: AbortSignal.timeout(60_000) })).json();
+  } catch (err) {
+    console.log(`No answer from the server (${err.cause?.code ?? err.cause?.message ?? err.message}).`);
+    if (tries === 3) stop('Try again in a minute. Nothing stored.');
+    await new Promise((done) => setTimeout(done, 5000));
+  }
+}
 // Without cloud storage the photos would be gone after the next restart of the server
 if (!isLocal && storage.data?.storage !== 'ok') stop(`The photo storage of the server is not ready (${storage.data?.storage}). Nothing stored.`);
 
