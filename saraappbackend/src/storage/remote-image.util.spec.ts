@@ -24,7 +24,7 @@ describe('imageFromAddress', () => {
   const here = (ip: string) => ip === '127.0.0.1' || ip === '::1';
 
   beforeAll(async () => {
-    photo = await sharp({ create: { width: 1200, height: 600, channels: 3, background: '#c90' } }).png().toBuffer();
+    photo = await sharp({ create: { width: 3000, height: 1500, channels: 3, background: '#c90' } }).png().toBuffer();
     server = http.createServer((req, res) => {
       requests.push(req.url!);
       const path = req.url!.split('?')[0];
@@ -55,10 +55,10 @@ describe('imageFromAddress', () => {
     requests = [];
   });
 
-  it('brings the photo as a JPEG of at most 900 pixels, named after the address', async () => {
+  it('brings the photo as a JPEG of at most 1600 pixels, named after the address', async () => {
     const image = await imageFromAddress(`${base}/ring.png?width=9000`, here);
     expect([image.name, image.extension]).toEqual(['ring.png', '.jpg']);
-    expect(await sharp(image.data).metadata()).toMatchObject({ format: 'jpeg', width: 900, height: 450 });
+    expect(await sharp(image.data).metadata()).toMatchObject({ format: 'jpeg', width: 1600, height: 800 });
   });
 
   it('follows an address that has moved', async () => {
