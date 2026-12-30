@@ -4,7 +4,7 @@ Branch `feat/menu-charts-shadcn`, on top of `feat/blog-cms`. Not pushed, not liv
 
 ## CMS
 - **Menu button** in the top bar: the menu becomes as narrow as its icons (57 px) and wide again (227.5 px, as before). Each browser remembers it (`src/store/menuStore.ts`, `src/components/Menu.tsx`).
-- **Total + GST** is as wide as HUID on every row with purity Fixed, for all metals (`ItemTable.tsx`).
+- **Total + GST** is 130 pixels wide on every row with purity Fixed, for all metals (`ItemTable.tsx`). It was as wide as HUID first; the owner asked for 130 on 30 December 2026.
 - **Charts**: the four charts use `echarts-for-react` (`src/components/charts/Charts.tsx`); Recharts is removed. Drawn as SVG, so the colours stay theme variables. The chart file is larger (577 KB, before 455 KB, uncompressed) but loads only on the Dashboard and the scheme reports.
 
 ## Website

@@ -111,19 +111,21 @@ test('the table cannot be cleared while it is being saved', async ({ page }) => 
   await expect(page.getByLabel('Tag No, row 1')).toHaveValue('E2E-C1');
 });
 
-test('the box for a fixed price is as wide as the box for the HUID', async ({ page }) => {
+test('the box for a fixed price is 130 pixels wide', async ({ page }) => {
   await signIn(page, 'admin');
   await page.goto('/products/bulk');
   const row = page.locator('tr[data-row="0"]');
-  const width = async (col: string) => (await row.locator(`[data-col="${col}"]`).boundingBox())!.width;
   for (const metal of ['SILVER', 'GOLD']) {
     await row.locator('[data-col="material"]').selectOption(metal);
     await row.getByLabel('Purity').selectOption({ label: 'Fixed' });
     const box = row.getByLabel('Price incl. GST, row 1');
     await expect(box).toBeVisible();
-    expect(await width('fixed_price')).toBe(await width('huid'));
-    // The hint and a price up to 99 lakh can be read
-    for (const text of ['', '99999.50', '9999999']) {
+    for (const screen of [1280, 1920, 2560]) {
+      await page.setViewportSize({ width: screen, height: 900 });
+      expect((await box.boundingBox())!.width, `screen of ${screen}`).toBe(130);
+    }
+    // The hint and a price in crores can be read
+    for (const text of ['', '99999.50', '123456789.00']) {
       await box.fill(text);
       expect(await box.evaluate((e: HTMLInputElement) => {
         const style = getComputedStyle(e);
