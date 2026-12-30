@@ -249,6 +249,8 @@ function ArticleEditor({ start, copy, person, onCreated }: { start: Article | nu
       const text = 'It keeps text, headings, lists, links, photos and tables. Special design (own CSS, columns, boxes) is lost when you save.';
       if (!(await askConfirm({ title: 'Change to the visual editor?', text, yes: 'Change', danger: true }))) return;
     }
+    // In an empty new article only the editor was chosen: nothing to save, nothing to ask when someone leaves
+    if (!article && !content.trim() && !getValues('content_css').trim()) saved.current = { ...saved.current, content_format: next };
     if (next === 'HTML') setValue('content', linesOf(content));
     setValue('content_format', next);
     setEditors((e) => ({ round: e.round + 1, takeOver: next === 'RICH' }));

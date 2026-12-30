@@ -13,6 +13,7 @@ before.
   author, card image, top banner, date, state.
 - **Two editors:** a visual editor (headings, lists, links, photos, tables; text can be pasted from Word and Google Docs), or own
   HTML and CSS. Own CSS works only inside its article.
+  A new article starts with HTML & CSS (asked by the owner on 30 December 2026); a saved article opens in the editor it was made in.
 - **Categories** can be added, changed and deleted at any time. Deleting one keeps its articles.
 - **Date:** a day in the future publishes the article by itself at midnight in India.
 - **Preview** for computer and phone before saving.
