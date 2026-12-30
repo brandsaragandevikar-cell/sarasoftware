@@ -16,6 +16,7 @@ import { site } from '@/config/site';
 import { mergeCategoryFacet } from '@/lib/catalog/facets';
 import { absoluteMediaUrl, apiGet, apiGetWithStatus, asList, unwrapData } from './client';
 import { canonicalCategory, findMergedCategory, mergeCategories } from '@/lib/catalog/merged-categories';
+import { sameCode } from '@/lib/content/old-shop';
 import { num, str, titleCase } from '@/lib/utils/format';
 
 type Raw = Record<string, unknown>;
@@ -279,6 +280,14 @@ export async function searchProducts(query: ListingQuery, scope: { categoryIds?:
     facets: mergeCategoryFacet(Array.isArray(raw.facets) ? (raw.facets as Facet[]) : []),
     price: site.showPriceFilter && min !== undefined && max !== undefined ? { min, max } : null,
   };
+}
+
+/** The product with this item code, if customers can see it. `answered` is false when the backend is down. */
+export async function findProductByCode(code: string): Promise<{ slug?: string; answered: boolean }> {
+  const { data } = await apiGetWithStatus<Raw>('/search/products', { tags: ['products'], query: { q: code, pageSize: PAGE_SIZE } });
+  const raw = unwrapData<Raw>(data);
+  const found = asList(raw?.items).find((item) => sameCode(str(item.sku) ?? '', code));
+  return { slug: str(found?.slug), answered: raw !== null };
 }
 
 /** Search items are already reduced to card fields; only their names differ from the product API. */
