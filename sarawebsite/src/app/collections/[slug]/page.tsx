@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import Image from 'next/image';
 import { notFound } from 'next/navigation';
-import { getCollection, getCollections, searchProducts } from '@/lib/api/catalog';
+import { getCollection, searchProducts } from '@/lib/api/catalog';
 import { parseListingQuery } from '@/lib/catalog/listing-query';
 import { pageMetadata } from '@/lib/seo/metadata';
 import { site } from '@/config/site';
@@ -11,10 +11,6 @@ import { ProductListing } from '@/components/catalog/ProductListing';
 export const revalidate = 300;
 
 type Props = { params: Promise<{ slug: string }>; searchParams: Promise<Record<string, string | string[] | undefined>> };
-
-export async function generateStaticParams() {
-  return (await getCollections()).map((c) => ({ slug: c.slug }));
-}
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params;
