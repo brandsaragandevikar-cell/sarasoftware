@@ -59,7 +59,8 @@ const nextConfig: NextConfig = {
   poweredByHeader: false,
   images: {
     remotePatterns,
-    formats: ['image/avif', 'image/webp'],
+    // No AVIF: making it for one home page takes over 500 MB, and the server is stopped at 512 MB. WebP stays below 430 MB
+    formats: ['image/webp'],
   },
   webpack(config, { dir, isServer }) {
     // The React copy inside Next 15.5 sometimes draws the whole page again (error 418); see the file for the reason
