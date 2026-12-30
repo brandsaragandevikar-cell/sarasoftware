@@ -1,5 +1,6 @@
 import type { MetadataRoute } from 'next';
-import { getCategories, getCollections, getProducts } from '@/lib/api/catalog';
+import { allPages, filled } from '@/lib/api/all-pages';
+import { getAllProductSlugs, getCategories, getCollections } from '@/lib/api/catalog';
 import { getBranches } from '@/lib/api/stores';
 import { getBlogCategories, getBlogPosts, getGallery, type BlogSummary } from '@/lib/api/website';
 import { absoluteUrl } from '@/lib/seo/jsonld';
@@ -27,30 +28,22 @@ const STATIC_PATHS = [
   ['/cookies', 0.2, 'yearly'],
 ] as const;
 
+/**
+ * All public pages. When the backend does not answer this fails, and Google keeps getting the last good list instead of one with holes.
+ * One sitemap may have 50,000 addresses at most; with more it has to be split (generateSitemaps).
+ */
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  const [categories, collections, branches, gallery, blogCategories] = await Promise.all([
-    getCategories(),
+  const [categories, collections, branches, gallery, blogCategories, posts, productSlugs] = await Promise.all([
+    getCategories().then((list) => filled(list, 'categories')),
     getCollections(),
     getBranches(),
     getGallery(),
     getBlogCategories(),
+    allPages((page) => getBlogPosts(page, undefined, undefined, 50)),
+    getAllProductSlugs()
+      .catch((): string[] => [])
+      .then((list) => filled(list, 'products')),
   ]);
-
-  // Blog articles (bounded).
-  const posts: BlogSummary[] = [];
-  for (let page = 1; page <= 10; page++) {
-    const res = await getBlogPosts(page);
-    posts.push(...res.items);
-    if (page >= res.totalPages || res.items.length === 0) break;
-  }
-
-  // Products: walk the public listing page by page (bounded).
-  const productSlugs: string[] = [];
-  for (let page = 1; page <= 20; page++) {
-    const res = await getProducts({ page, limit: 60, sort: 'newest' });
-    productSlugs.push(...res.items.map((p) => p.slug));
-    if (page >= res.totalPages || res.items.length === 0) break;
-  }
 
   const xmlUrl = (path: string) => absoluteUrl(path).replace(/&/g, '&amp;');
 

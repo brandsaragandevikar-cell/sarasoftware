@@ -367,7 +367,7 @@ export class WebsiteContentService {
     const [items, total] = await Promise.all([
       this.prisma.websiteBlogPost.findMany({
         where,
-        orderBy: { published_at: 'desc' },
+        orderBy: [{ published_at: 'desc' }, { id: 'asc' }],
         skip: (page - 1) * limit,
         take: limit,
         select: {

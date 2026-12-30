@@ -62,6 +62,7 @@ was back. 12,545 old addresses lead to category pages, so the owner asked to cor
 ## Found on the way, not changed
 
 - **The sitemap of the new website stops at 1,200 products** (20 pages of 60 in `sitemap.ts`). Today there are 344.
+  Corrected on 30 December 2026, see `docs/13-menu-charts-shadcn/result.md`.
 - **The live website is slow after a pause:** one category page needed 25 to 42 seconds on 30 December, and one call failed with 502.
 
 ## Known limits

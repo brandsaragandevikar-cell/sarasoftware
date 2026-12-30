@@ -319,6 +319,11 @@ describe('WebsiteContentService', () => {
       expect(where.published_at.lte).toBeInstanceOf(Date);
     });
 
+    it('gives articles of the same day a fixed place, so that no page misses or repeats one', async () => {
+      await service.publicBlog({ page: 2 });
+      expect(prisma.websiteBlogPost.findMany.mock.lastCall[0].orderBy).toEqual([{ published_at: 'desc' }, { id: 'asc' }]);
+    });
+
     it('blog list is paginated with metadata', async () => {
       prisma.websiteBlogPost.count.mockResolvedValue(25);
       const res = await service.publicBlog({ page: 2, limit: 10 });
