@@ -26,5 +26,12 @@ This replaces the decision against both libraries in `docs/11-frontend-foundatio
 - Gold SIP with a made-up customer (login with MPIN and OTP, registration, enrolment, test payment, passbook, PDF): same steps, same data sent, same pictures. A real payment was not tried.
 - Reviewed by the author only, not by a second person.
 
-## Still open
-- The fix for React error 418 is on `feat/blog-cms` (merge commit `5ccd422`) and not yet on this branch.
+## Merged with feat/blog-cms (30 December 2026)
+This branch now also has the fix for React error 418, the forwards from the old website (`docs/13-old-addresses/`) and the correction of the category pages. No file was changed on both sides. Checked together:
+
+- CMS: 193 unit tests, 80 browser tests, lint, build. Website: 95 unit tests, types, build. Server: 576 unit tests; the 59 tests that need a database were left out, as the server did not change.
+- All 2,390 old product addresses lead to the right page; an old product that is here leads to its own page.
+- Error 418: 4 of 80 visits before, 0 of 80 now.
+- Pictures, phone menu, cookie window, filters, contact form and Gold SIP: as before the merge.
+
+For going live: the server answers 120 searches a minute for each caller, and each old product address is one search. The website is not counted when `WEBSITE_API_KEY` has the same value on both services. Without it, more than 120 a minute get only a temporary forward to the category.

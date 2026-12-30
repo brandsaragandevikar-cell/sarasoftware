@@ -98,9 +98,7 @@ about the same subject, long addresses made a page wider than a phone, and two g
 
 ## Known limits
 
-- **Page error on the website, older than this work:** on some visits React reports error 418 (the page of the server and the
-  page in the browser differ) and draws the page again. Measured: 12 of 96 visits before the blog, 18 of 120 now, mostly on Home
-  and Collections. The cause is not known yet.
+- **Page error 418**, older than this work: corrected on 29 December 2026 (`sarawebsite/patches/react-hydration-fix.cjs`).
 - A missing page answers with status 200 and "noindex" instead of 404, like products and stores today.
 - The Back button of the browser cannot ask about unsaved text; the safety copy is there for that.
 - Outside Website, the CMS does not yet ask for the password when the login ends.
