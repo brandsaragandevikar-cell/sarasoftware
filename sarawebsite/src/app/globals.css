@@ -29,6 +29,23 @@
   --color-warning: var(--color-warning);
   --color-whatsapp: var(--color-whatsapp);
 
+  /* The names that shadcn/ui parts use (components/ui), in our colours. primary, accent and muted are above. */
+  --color-background: var(--bg-body);
+  --color-foreground: var(--text-primary);
+  --color-card: var(--bg-surface);
+  --color-card-foreground: var(--text-primary);
+  --color-popover: var(--bg-surface);
+  --color-popover-foreground: var(--text-primary);
+  --color-primary-foreground: var(--text-on-primary);
+  --color-secondary: var(--color-secondary);
+  --color-secondary-foreground: var(--text-primary);
+  --color-muted-foreground: var(--text-secondary);
+  --color-accent-foreground: var(--text-primary);
+  --color-destructive: var(--color-error);
+  --color-border: var(--border-color);
+  --color-input: var(--border-strong);
+  --color-ring: var(--focus-ring);
+
   --font-heading: var(--font-heading);
   --font-body: var(--font-body);
 
@@ -279,6 +296,113 @@
 .prose-sara ul {
   list-style: disc;
   padding-left: 1.25rem;
+}
+
+/* Articles from the visual editor or with own HTML; the text pages keep the rules above only. */
+.article-text h2,
+.article-text h3,
+.article-text h4 {
+  scroll-margin-top: 6rem;
+}
+
+/* A long web address in the text must not make the page wider than a phone */
+.article-text {
+  overflow-wrap: break-word;
+}
+
+.article-text h4,
+.article-text h5,
+.article-text h6 {
+  font-weight: 600;
+  margin: 1.25rem 0 0.5rem;
+}
+
+.article-text ol {
+  list-style: decimal;
+  padding-left: 1.5rem;
+}
+
+.article-text ul,
+.article-text ol {
+  margin-bottom: 1rem;
+}
+
+.article-text li > p {
+  margin-bottom: 0.25rem;
+}
+
+.article-text a {
+  color: var(--color-primary);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.article-text img {
+  display: block;
+  height: auto;
+  max-width: 100%;
+  margin: 1.5rem auto;
+  border-radius: var(--radius-lg);
+}
+
+.article-text figcaption {
+  margin: -0.75rem 0 1.5rem;
+  text-align: center;
+  font-size: var(--fs-sm);
+  color: var(--text-muted);
+}
+
+.article-text blockquote {
+  margin: 1.5rem 0;
+  padding: 0.25rem 0 0.25rem 1.25rem;
+  border-left: 3px solid var(--color-secondary);
+}
+
+.article-text hr {
+  margin: 2rem 0;
+  border-color: var(--border-color);
+}
+
+.article-text table {
+  display: block;
+  width: fit-content;
+  max-width: 100%;
+  overflow-x: auto;
+  margin: 1.5rem 0;
+  border-collapse: collapse;
+}
+
+.article-text th,
+.article-text td {
+  min-width: 6rem;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--border-color);
+  text-align: left;
+  vertical-align: top;
+  color: var(--text-secondary);
+}
+
+.article-text th {
+  background: var(--bg-tint);
+  color: var(--text-primary);
+}
+
+.article-text :is(th, td) > p {
+  margin-bottom: 0;
+}
+
+.article-text pre {
+  overflow-x: auto;
+  margin: 1rem 0;
+  padding: 1rem;
+  background: var(--bg-muted);
+  border-radius: var(--radius-md);
+}
+
+/* Own CSS of an article: nothing of it may leave the box, whatever the writer moves or enlarges. */
+.article-own {
+  contain: layout;
+  overflow: clip;
 }
 
 @media (prefers-reduced-motion: reduce) {

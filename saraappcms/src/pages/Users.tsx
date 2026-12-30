@@ -23,6 +23,9 @@ import { DataTable, type Column } from '../components/DataTable/DataTable';
 import { SummaryCards } from '../components/DataTable/SummaryCards';
 import { API_BASE } from '../utils/api';
 import { PasswordInput } from '../components/PasswordInput';
+import { showDateTime } from '../utils/date';
+import { askText } from '../store/askStore';
+import { notify } from '../utils/notify';
 
 interface AssignedBranchInfo {
   assignmentId: string;
@@ -285,7 +288,7 @@ export default function Users() {
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!isValidIndianMobile(formState.mobile)) {
-      alert(INDIAN_MOBILE_ERROR);
+      notify.check(INDIAN_MOBILE_ERROR);
       return;
     }
     const normalizedMobile = normalizeIndianPhone(formState.mobile);
@@ -378,13 +381,14 @@ export default function Users() {
         });
         const data = await res.json();
         if (!res.ok) throw new Error(data.message || 'Failed to create person');
-        alert(data.message || 'Account created successfully');
+        if (data.alreadyExists) notify.check(data.message);
+        else notify.done(data.message || 'Account created successfully');
       }
 
       setIsModalOpen(false);
       fetchAll();
     } catch (err: unknown) {
-      alert(err instanceof Error ? err.message : 'Save failed');
+      notify.error(err, 'Save failed');
     } finally {
       setSaving(false);
     }
@@ -443,11 +447,11 @@ export default function Users() {
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.message || 'Failed to update employee status');
-      alert(data.message || `Status updated to ${nextStatus}`);
+      notify.done(data.message || `Status updated to ${nextStatus}`);
       setStatusModalUser(null);
       await Promise.all([fetchAll(), refreshBranches()]);
     } catch (err: unknown) {
-      alert(err instanceof Error ? err.message : 'Failed to update status');
+      notify.error(err, 'Failed to update status');
     } finally {
       setUpdatingStatus(false);
     }
@@ -466,7 +470,7 @@ export default function Users() {
         if (!res.ok) throw new Error(data.message || 'Failed to fetch history');
         setLifecycleData(data.data || null);
       } catch (err: unknown) {
-        alert(err instanceof Error ? err.message : 'Failed to fetch employee history');
+        notify.error(err, 'Failed to fetch employee history');
         setHistoryUser(null);
       } finally {
         setLoadingHistory(false);
@@ -480,10 +484,14 @@ export default function Users() {
       const defaultReason = nextEnabled
         ? 'Peak / festival special-day billing assistance'
         : 'End of special-day billing permission';
-      const reason = prompt(
-        `${nextEnabled ? 'Enable' : 'Disable'} Special-Day Billing for ${u.name}? Enter audit reason:`,
-        defaultReason,
-      );
+      const verb = nextEnabled ? 'Enable' : 'Disable';
+      const reason = await askText({
+        title: `${verb} Special-Day Billing?`,
+        text: `${verb} Special-Day Billing for ${u.name}?`,
+        label: 'Enter audit reason:',
+        start: defaultReason,
+        yes: verb,
+      });
       if (reason === null) return;
       try {
         const res = await fetch(`${API_BASE}/admin/users/${u.id}/special-permission`, {
@@ -495,15 +503,15 @@ export default function Users() {
           body: JSON.stringify({
             permission_type: 'SPECIAL_DAY_BILLING',
             is_enabled: nextEnabled,
-            reason: reason.trim() || defaultReason,
+            reason: reason || defaultReason,
           }),
         });
         const data = await res.json();
         if (!res.ok) throw new Error(data.message || 'Failed to update Special-Day Billing');
-        alert(data.message);
+        notify.done(data.message);
         fetchAll();
       } catch (err: unknown) {
-        alert(err instanceof Error ? err.message : 'Failed to update permission');
+        notify.error(err, 'Failed to update permission');
       }
     },
     [token, fetchAll],
@@ -652,7 +660,7 @@ export default function Users() {
               </div>
               {actorInfo && timeInfo && (
                 <p className="text-[10px] text-ink-500">
-                  {enabled ? 'ON' : 'OFF'} by {actorInfo} • {new Date(timeInfo).toLocaleString()}
+                  {enabled ? 'ON' : 'OFF'} by {actorInfo} • {showDateTime(timeInfo)}
                 </p>
               )}
             </div>
@@ -1342,9 +1350,9 @@ export default function Users() {
                                 {stint.assignedBy}
                               </div>
                               <div className="text-xs text-ink-400 mt-0.5">
-                                {new Date(stint.effectiveFrom).toLocaleString('en-IN')} →{' '}
+                                {showDateTime(stint.effectiveFrom)} →{' '}
                                 {stint.effectiveTo
-                                  ? new Date(stint.effectiveTo).toLocaleString('en-IN')
+                                  ? showDateTime(stint.effectiveTo)
                                   : 'Present'}
                               </div>
                             </div>
@@ -1398,7 +1406,7 @@ export default function Users() {
                                   {ev.action}
                                 </span>
                                 <span className="text-xs text-ink-400">
-                                  {new Date(ev.createdAt).toLocaleString('en-IN')}
+                                  {showDateTime(ev.createdAt)}
                                 </span>
                               </div>
                               {ev.reason && (

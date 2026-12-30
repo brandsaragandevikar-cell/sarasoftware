@@ -5,6 +5,9 @@ import { getRolePermissionSpec } from '../config/rolePermissions';
 import { apiRequest } from '../utils/api';
 import { PurityInput } from '../components/PurityInput';
 import { purityForMaterial, purityLabel } from '../utils/liveRates';
+import { indiaDay, showDate } from '../utils/date';
+import { askText } from '../store/askStore';
+import { notify } from '../utils/notify';
 
 interface Supplier {
   id: string;
@@ -79,7 +82,7 @@ export default function PurchaseInwards() {
 
   const [supplierId, setSupplierId] = useState('');
   const [billNumber, setBillNumber] = useState('');
-  const [billDate, setBillDate] = useState(new Date().toISOString().slice(0, 10));
+  const [billDate, setBillDate] = useState(() => indiaDay());
   const [remarks, setRemarks] = useState('');
   const [lines, setLines] = useState<PurchaseLineForm[]>([
     {
@@ -125,13 +128,13 @@ export default function PurchaseInwards() {
       const res = await apiRequest<{ data: PurchaseVoucher }>(`/purchase-inwards/${id}`, token);
       setSelectedVoucher(res.data);
     } catch (err) {
-      alert(err instanceof Error ? err.message : 'Failed to load voucher');
+      notify.error(err, 'Failed to load voucher');
     }
   };
 
   const handleSubmit = async (postNow: boolean) => {
     if (!supplierId || !billNumber.trim()) {
-      alert('Select supplier and enter supplier bill number.');
+      notify.check('Select supplier and enter supplier bill number.');
       return;
     }
     setSaving(true);
@@ -149,13 +152,13 @@ export default function PurchaseInwards() {
           lines,
         }),
       });
-      alert(res.message);
+      notify.done(res.message);
       setIsCreateOpen(false);
       setBillNumber('');
       setRemarks('');
       await loadData();
     } catch (err) {
-      alert(err instanceof Error ? err.message : 'Failed to create Purchase Inward');
+      notify.error(err, 'Failed to create Purchase Inward');
     } finally {
       setSaving(false);
     }
@@ -166,31 +169,31 @@ export default function PurchaseInwards() {
       const res = await apiRequest<{ message: string }>(`/purchase-inwards/${id}/post`, token, {
         method: 'POST',
       });
-      alert(res.message);
+      notify.done(res.message);
       await loadData();
       if (selectedVoucher?.id === id) {
         await handleViewVoucher(id);
       }
     } catch (err) {
-      alert(err instanceof Error ? err.message : 'Failed to post voucher');
+      notify.error(err, 'Failed to post voucher');
     }
   };
 
   const handleReverse = async (id: string) => {
-    const reason = prompt('Enter mandatory correction/reversal reason:');
-    if (!reason?.trim()) return;
+    const reason = await askText({ title: 'Reverse this purchase?', label: 'Enter mandatory correction/reversal reason:', required: true, yes: 'Reverse', danger: true });
+    if (reason === null) return;
     try {
       const res = await apiRequest<{ message: string }>(`/purchase-inwards/${id}/reverse`, token, {
         method: 'POST',
-        body: JSON.stringify({ correction_reason: reason.trim() }),
+        body: JSON.stringify({ correction_reason: reason }),
       });
-      alert(res.message);
+      notify.done(res.message);
       await loadData();
       if (selectedVoucher?.id === id) {
         await handleViewVoucher(id);
       }
     } catch (err) {
-      alert(err instanceof Error ? err.message : 'Reversal failed');
+      notify.error(err, 'Reversal failed');
     }
   };
 
@@ -239,7 +242,7 @@ export default function PurchaseInwards() {
                   <td className="px-4 py-3">
                     <p className="text-heading font-semibold">{v.supplier.name}</p>
                     <p className="text-xs text-ink-400">
-                      Bill: {v.supplierBillNumber} • {new Date(v.supplierBillDate).toLocaleDateString('en-IN')}
+                      Bill: {v.supplierBillNumber} • {showDate(v.supplierBillDate)}
                     </p>
                   </td>
                   <td className="px-4 py-3 text-ink-300">

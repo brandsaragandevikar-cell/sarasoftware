@@ -174,7 +174,7 @@ function ItemRow({ row, index, selected, problems, preview, body, onSelect, onCh
               aria-label={`Price incl. GST, row ${n}`}
               value={row.fixed_price ?? ''}
               onChange={(e) => set({ fixed_price: e.target.value })}
-              className={`${cell} min-w-[96px] text-right font-bold`}
+              className={`${cell} !px-1.5 text-right font-bold placeholder:text-xs placeholder:font-normal`}
             />
           </td>
         ) : (
@@ -299,7 +299,8 @@ export function ItemTable({ rows, filled, previews, problems, selectedKey, bodyO
               <th className={headRight}>Other Amt</th>
               <th className={headRight}>Total (no GST)</th>
               <th className={headRight}>GST{gstRates.length === 1 ? ` ${gstRates[0]}%` : ''}</th>
-              <th className={headRight}>Total + GST</th>
+              {/* A box for a fixed price is as wide as the one for the HUID */}
+              <th className={`${headRight} ${rows.some(isFixed) ? 'w-[95px]' : ''}`}>Total + GST</th>
               {actions && <th className={head} aria-label="Actions" />}
             </tr>
           </thead>

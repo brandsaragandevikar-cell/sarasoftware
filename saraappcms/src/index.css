@@ -108,7 +108,8 @@
   --sara-heading-size: 20px;
 
   /* sidebar (aside) */
-  --sara-aside-width: calc(var(--spacing) * 65); /* 260px */
+  --sara-aside-width: calc(var(--spacing) * 65); /* 227.5px, as 1rem is 14px here */
+  --sara-aside-width-small: calc(var(--spacing) * 16 + 1px); /* icon 17.5px, padding 19.25px at each side, line 1px */
   --sara-aside-font-size: 12px;
 }
 
@@ -379,4 +380,47 @@
   button {
     font-family: var(--font-sans);
   }
+}
+
+/* Messages at the top right (components/Notices.tsx). Sonner's own styles are in no layer, so these are not either. */
+.notices[data-sonner-toaster][data-sonner-theme] {
+  --width: 380px;
+  --normal-bg: var(--sara-surface);
+  --normal-border: color-mix(in srgb, var(--sara-fg) 15%, transparent);
+  --normal-text: var(--sara-heading);
+  font-family: var(--font-sans);
+}
+.notices [data-sonner-toast][data-styled='true'] {
+  align-items: flex-start;
+  padding: 14px 44px 14px 16px;
+  font-size: 14px;
+}
+.notices [data-sonner-toast] [data-icon] {
+  margin-top: 3px;
+}
+.notices [data-type='success'] [data-icon] {
+  color: var(--sara-success-500);
+}
+.notices [data-type='warning'] [data-icon] {
+  color: var(--sara-warning-500);
+}
+.notices [data-type='error'] [data-icon] {
+  color: var(--sara-danger-500);
+}
+/* Lines stay lines; a long message scrolls inside its own box */
+.notices [data-sonner-toast] [data-content] {
+  max-height: 25vh;
+  overflow-y: auto;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+.notices [data-sonner-toast][data-styled='true'] [data-close-button] {
+  top: 8px;
+  right: 8px;
+  left: auto;
+  width: 28px;
+  height: 28px;
+  border: 0;
+  border-radius: 8px;
+  transform: none;
 }

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { useAuthStore } from '../../store/authStore';
 import { apiRequest } from '../../utils/api';
 import { CARD, INPUT, LABEL, errorText, rupees } from './ui';
+import { indiaDay, showDateTime } from '../../utils/date';
 
 interface BillRow {
   invoice_id: string;
@@ -19,14 +20,11 @@ interface BillRow {
   problems: string[];
 }
 
-/** Local date as YYYY-MM-DD */
-const day = (d: Date) => new Date(d.getTime() - d.getTimezoneOffset() * 60_000).toISOString().slice(0, 10);
-
 /** Finished bills whose price is not the one the rates and rules gave. */
 export function BillCheckPanel() {
   const { token } = useAuthStore();
-  const [from, setFrom] = useState(() => day(new Date(Date.now() - 30 * 86_400_000)));
-  const [to, setTo] = useState(() => day(new Date()));
+  const [from, setFrom] = useState(() => indiaDay(Date.now() - 30 * 86_400_000));
+  const [to, setTo] = useState(() => indiaDay());
   const [report, setReport] = useState<{ summary: { items: number; different: number; without_details: number; limited: boolean }; rows: BillRow[] } | null>(null);
   const [error, setError] = useState('');
 
@@ -77,7 +75,7 @@ export function BillCheckPanel() {
                 <tr key={`${r.invoice_id}-${i}`} className="align-top">
                   <td className="px-3 py-2">
                     <span className="text-heading font-semibold">{r.invoice_number}</span>
-                    <p className="text-ink-400">{new Date(r.finalized_at).toLocaleString('en-IN')}, {r.branch}{r.cashier ? `, ${r.cashier}` : ''}</p>
+                    <p className="text-ink-400">{showDateTime(r.finalized_at)}, {r.branch}{r.cashier ? `, ${r.cashier}` : ''}</p>
                   </td>
                   <td className="px-3 py-2">{r.item_name}</td>
                   <td className="px-3 py-2">{rupees(r.calculated_total)}</td>

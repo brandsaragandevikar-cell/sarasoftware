@@ -14,8 +14,10 @@ import type {
 import type { ListingQuery } from '@/lib/catalog/listing-query';
 import { site } from '@/config/site';
 import { mergeCategoryFacet } from '@/lib/catalog/facets';
+import { allPages } from './all-pages';
 import { absoluteMediaUrl, apiGet, apiGetWithStatus, asList, unwrapData } from './client';
 import { canonicalCategory, findMergedCategory, mergeCategories } from '@/lib/catalog/merged-categories';
+import { sameCode } from '@/lib/content/old-shop';
 import { num, str, titleCase } from '@/lib/utils/format';
 
 type Raw = Record<string, unknown>;
@@ -183,7 +185,7 @@ export const getCollection = cache(async (slug: string): Promise<Collection | nu
   return raw ? mapCollection(raw) : null;
 });
 
-/** Plain product lists (home page, sitemap). Lists with filters use searchProducts(). */
+/** Plain product lists (home page). Lists with filters use searchProducts(). */
 export async function getProducts(filters: ProductFilters = {}): Promise<Paginated<ProductSummary>> {
   const limit = Math.min(filters.limit ?? 24, 60);
   const page = Math.max(filters.page ?? 1, 1);
@@ -202,6 +204,19 @@ export async function getProducts(filters: ProductFilters = {}): Promise<Paginat
     page: num(meta.page) ?? page,
     totalPages: num(meta.totalPages) ?? 1,
   };
+}
+
+/** The address of every product that customers can see, for the sitemap. Throws when the backend does not answer. */
+export async function getAllProductSlugs(): Promise<string[]> {
+  const slugs = await allPages(async (page) => {
+    const { status, data } = await apiGetWithStatus<Raw>('/products', { tags: ['products'], revalidate: 3600, query: { page, limit: 100, sort: 'newest' } });
+    if (!data) throw new Error(`Page ${page} of the products could not be loaded (status ${status})`);
+    return {
+      items: asList(data).map((p) => str(p.slug)).filter((slug): slug is string => Boolean(slug)),
+      totalPages: num(unwrapData<{ meta?: Raw }>(data)?.meta?.totalPages) ?? 1,
+    };
+  });
+  return [...new Set(slugs)];
 }
 
 export const getProduct = cache(async (slug: string): Promise<ProductDetail | null> => {
@@ -279,6 +294,14 @@ export async function searchProducts(query: ListingQuery, scope: { categoryIds?:
     facets: mergeCategoryFacet(Array.isArray(raw.facets) ? (raw.facets as Facet[]) : []),
     price: site.showPriceFilter && min !== undefined && max !== undefined ? { min, max } : null,
   };
+}
+
+/** The product with this item code, if customers can see it. `answered` is false when the backend is down. */
+export async function findProductByCode(code: string): Promise<{ slug?: string; answered: boolean }> {
+  const { data } = await apiGetWithStatus<Raw>('/search/products', { tags: ['products'], query: { q: code, pageSize: PAGE_SIZE } });
+  const raw = unwrapData<Raw>(data);
+  const found = asList(raw?.items).find((item) => sameCode(str(item.sku) ?? '', code));
+  return { slug: str(found?.slug), answered: raw !== null };
 }
 
 /** Search items are already reduced to card fields; only their names differ from the product API. */

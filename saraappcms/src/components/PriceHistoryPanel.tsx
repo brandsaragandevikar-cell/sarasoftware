@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useAuthStore } from '../store/authStore';
 import { apiRequest } from '../utils/api';
 import { partTitle } from './product-row/styles';
+import { showDateTime } from '../utils/date';
 
 interface PriceHistory {
   last_7_days: { low: number; high: number } | null;
@@ -51,7 +52,7 @@ export function PriceHistoryPanel({ productId, className = '' }: { productId: st
           <tbody className="divide-y divide-fg/5 text-ink-200">
             {history.changes.map((c) => (
               <tr key={c.created_at + String(c.price)}>
-                <td className="py-2 pr-4">{new Date(c.created_at).toLocaleString('en-IN')}</td>
+                <td className="py-2 pr-4">{showDateTime(c.created_at)}</td>
                 <td className="py-2 pr-4 font-semibold text-heading">{rupees(c.price)}</td>
                 <td className="py-2">{c.metal_rate === null ? '-' : rupees(c.metal_rate)}</td>
               </tr>

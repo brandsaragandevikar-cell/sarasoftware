@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react';
 import { ImagePlus, Loader2, X } from 'lucide-react';
 import { useAuthStore } from '../../store/authStore';
-import { inputClass, previewUrl, uploadWebsiteImage } from './websiteApi';
+import { inputClass, photoProblem, previewUrl, uploadWebsiteImage } from './websiteApi';
 
 /** Image picker: upload a file (stored by the backend) or paste an image URL. */
 export function ImageField({ value, onChange, required }: { value: string; onChange: (v: string) => void; required?: boolean }) {
@@ -12,18 +12,12 @@ export function ImageField({ value, onChange, required }: { value: string; onCha
 
   const pick = async (file: File | undefined) => {
     if (!file) return;
-    setError(null);
-    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
-      setError('Please choose a JPG, PNG or WebP image');
-      return;
-    }
-    if (file.size > 8 * 1024 * 1024) {
-      setError('Image must be smaller than 8 MB');
-      return;
-    }
+    const problem = photoProblem(file);
+    setError(problem);
+    if (problem) return;
     setUploading(true);
     try {
-      onChange(await uploadWebsiteImage(file, token));
+      onChange((await uploadWebsiteImage(file, token)).url);
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Upload failed');
     } finally {

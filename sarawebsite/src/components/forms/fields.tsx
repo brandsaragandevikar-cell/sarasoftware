@@ -2,10 +2,10 @@
 
 import type { ComponentProps, ReactNode } from 'react';
 import { forwardRef, useId } from 'react';
-import { cn } from '@/lib/utils/cn';
-
-const control =
-  'w-full rounded-md border border-line-strong bg-surface px-3.5 text-sm text-ink placeholder:text-ink-muted transition-colors focus:border-primary focus:outline-none focus:ring-2 focus:ring-[var(--focus-ring)]/20 aria-[invalid=true]:border-error';
+import { Input as InputBox } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { NativeSelect } from '@/components/ui/native-select';
+import { Textarea as TextareaBox } from '@/components/ui/textarea';
 
 function FieldShell({
   id,
@@ -24,10 +24,10 @@ function FieldShell({
 }) {
   return (
     <div className="space-y-1.5">
-      <label htmlFor={id} className="block text-sm font-medium text-ink">
+      <Label htmlFor={id}>
         {label}
         {required && <span className="text-error"> *</span>}
-      </label>
+      </Label>
       {children}
       {hint && !error && (
         <p id={`${id}-hint`} className="text-xs text-ink-muted">
@@ -52,12 +52,12 @@ export const Input = forwardRef<HTMLInputElement, ComponentProps<'input'> & Comm
   const id = useId();
   return (
     <FieldShell id={id} label={label} error={error} hint={hint} required={required}>
-      <input
+      <InputBox
         ref={ref}
         id={id}
         aria-invalid={Boolean(error)}
         aria-describedby={error ? `${id}-error` : hint ? `${id}-hint` : undefined}
-        className={cn(control, 'h-11', className)}
+        className={className}
         {...props}
       />
     </FieldShell>
@@ -75,7 +75,7 @@ export const PhoneInput = forwardRef<HTMLInputElement, ComponentProps<'input'> &
         <span className="inline-flex items-center rounded-l-md border border-r-0 border-line-strong bg-muted px-3 text-sm text-ink-soft">
           +91
         </span>
-        <input
+        <InputBox
           ref={ref}
           id={id}
           type="tel"
@@ -84,7 +84,7 @@ export const PhoneInput = forwardRef<HTMLInputElement, ComponentProps<'input'> &
           maxLength={14}
           aria-invalid={Boolean(error)}
           aria-describedby={error ? `${id}-error` : `${id}-hint`}
-          className={cn(control, 'h-11 rounded-l-none')}
+          className="rounded-l-none"
           {...props}
         />
       </div>
@@ -99,13 +99,13 @@ export const Textarea = forwardRef<HTMLTextAreaElement, ComponentProps<'textarea
   const id = useId();
   return (
     <FieldShell id={id} label={label} error={error} hint={hint} required={required}>
-      <textarea
+      <TextareaBox
         ref={ref}
         id={id}
         rows={rows}
         aria-invalid={Boolean(error)}
         aria-describedby={error ? `${id}-error` : hint ? `${id}-hint` : undefined}
-        className={cn(control, 'py-2.5', className)}
+        className={className}
         {...props}
       />
     </FieldShell>
@@ -119,12 +119,12 @@ export const Select = forwardRef<
   const id = useId();
   return (
     <FieldShell id={id} label={label} error={error} hint={hint} required={required}>
-      <select
+      <NativeSelect
         ref={ref}
         id={id}
         aria-invalid={Boolean(error)}
         aria-describedby={error ? `${id}-error` : hint ? `${id}-hint` : undefined}
-        className={cn(control, 'h-11', className)}
+        className={className}
         {...props}
       >
         <option value="">{placeholder}</option>
@@ -139,7 +139,7 @@ export const Select = forwardRef<
             </option>
           ),
         )}
-      </select>
+      </NativeSelect>
     </FieldShell>
   );
 });

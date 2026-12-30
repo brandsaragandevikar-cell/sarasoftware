@@ -1,6 +1,6 @@
 import { Body, Controller, Get, Headers, HttpCode, Param, Post, Query } from '@nestjs/common';
 import { ApiHeader, ApiOperation, ApiTags } from '@nestjs/swagger';
-import { CreateWebsiteInquiryDto, PublicBlogQuery } from './dto/website-content.dto';
+import { BlogAddressQuery, CreateWebsiteInquiryDto, PublicBlogQuery } from './dto/website-content.dto';
 import { WebsiteContentService } from './website-content.service';
 import { WebsiteInquiriesService } from './website-inquiries.service';
 
@@ -35,6 +35,18 @@ export class WebsitePublicController {
   @ApiOperation({ summary: 'A published blog article' })
   getBlogPost(@Param('slug') slug: string) {
     return this.content.publicBlogPost(slug);
+  }
+
+  @Get('blog-categories')
+  @ApiOperation({ summary: 'Blog categories with at least one published article' })
+  getBlogCategories() {
+    return this.content.publicBlogCategories();
+  }
+
+  @Get('blog-address')
+  @ApiOperation({ summary: 'The article that had this address before, here or on the old website' })
+  getBlogAddress(@Query() query: BlogAddressQuery) {
+    return this.content.articleOfOldAddress(query.path);
   }
 
   @Get('gallery')

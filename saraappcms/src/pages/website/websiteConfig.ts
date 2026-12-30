@@ -3,7 +3,7 @@
  * (ResourceManager) builds its table and form from these.
  */
 
-export type FieldType = 'text' | 'textarea' | 'longtext' | 'image' | 'link' | 'date' | 'number' | 'select' | 'tags' | 'status' | 'slug';
+export type FieldType = 'text' | 'textarea' | 'longtext' | 'image' | 'link' | 'date' | 'number' | 'select' | 'status' | 'slug';
 
 export type FieldDef = {
   name: string;
@@ -168,30 +168,6 @@ export const RESOURCES: ResourceDef[] = [
       { name: 'slug', label: 'Web address', type: 'slug', required: true, placeholder: 'about', help: 'Use about, privacy-policy, terms, exchange-policy or cookies to replace those pages. Any other address opens at /pages/<address>' },
       { name: 'description', label: 'Short description', type: 'textarea', max: 300 },
       { name: 'content', label: 'Content', type: 'longtext', required: true, help: 'Leave a blank line between paragraphs. Start a line with "## " for a heading.' },
-      { name: 'seo_title', label: 'SEO title (optional)', type: 'text', max: 160 },
-      { name: 'seo_description', label: 'SEO description (optional)', type: 'textarea', max: 300 },
-      status,
-    ],
-  },
-  {
-    key: 'blog',
-    label: 'Blog',
-    singular: 'Article',
-    description: 'Jewellery guides and news. Drafts are not shown on the website until set to Active.',
-    titleField: 'title',
-    subtitleField: 'excerpt',
-    imageField: 'cover_image',
-    defaults: { status: 'DRAFT', tags: [] },
-    publicPath: (row) => (row.status === 'ACTIVE' ? `/blog/${String(row.slug ?? '')}` : null),
-    fields: [
-      { name: 'cover_image', label: 'Cover image', type: 'image', help: 'Recommended 1200 × 630 px' },
-      { name: 'title', label: 'Title', type: 'text', required: true, max: 200 },
-      { name: 'slug', label: 'Web address (optional)', type: 'slug', help: 'Created from the title if left empty' },
-      { name: 'excerpt', label: 'Summary', type: 'textarea', max: 500 },
-      { name: 'content', label: 'Article', type: 'longtext', required: true, help: 'Blank line between paragraphs. "## " for headings.' },
-      { name: 'author', label: 'Author', type: 'text', max: 80 },
-      { name: 'tags', label: 'Tags', type: 'tags', help: 'Comma separated, e.g. care, gold, bridal' },
-      { name: 'published_at', label: 'Publish date', type: 'date', help: 'Set automatically when first made Active' },
       { name: 'seo_title', label: 'SEO title (optional)', type: 'text', max: 160 },
       { name: 'seo_description', label: 'SEO description (optional)', type: 'textarea', max: 300 },
       status,

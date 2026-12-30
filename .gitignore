@@ -11,6 +11,9 @@ node_modules/
 
 # Build outputs and caches
 dist/
+.e2e-dist/
+test-results/
+playwright-report/
 build/
 out/
 web-build/

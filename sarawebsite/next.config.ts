@@ -1,4 +1,6 @@
+import path from 'node:path';
 import type { NextConfig } from 'next';
+import { oldNameRewrites } from './src/config/old-website';
 import { mergedCategoryRedirects } from './src/lib/catalog/merged-categories';
 
 /**
@@ -58,8 +60,27 @@ const nextConfig: NextConfig = {
     remotePatterns,
     formats: ['image/avif', 'image/webp'],
   },
+  webpack(config, { dir, isServer }) {
+    // The React copy inside Next 15.5 sometimes draws the whole page again (error 418); see the file for the reason
+    if (!isServer) {
+      config.module.rules.push({
+        test: /[\\/]next[\\/]dist[\\/]compiled[\\/]react-dom[\\/]cjs[\\/]react-dom-client\.(production|development)\.js$/,
+        enforce: 'pre',
+        loader: path.join(dir, 'patches/react-hydration-fix.cjs'),
+      });
+    }
+    return config;
+  },
   async redirects() {
-    return mergedCategoryRedirects();
+    return [
+      ...mergedCategoryRedirects(),
+      // RSS feed of the old website
+      { source: '/index.php', has: [{ type: 'query', key: 'route', value: 'journal3/blog/feed' }], destination: '/blog/feed.xml', permanent: true },
+    ];
+  },
+  // Old short names (/bangle, /about_us). Pages of this website come first
+  async rewrites() {
+    return oldNameRewrites();
   },
   async headers() {
     return [{ source: '/:path*', headers: securityHeaders }];

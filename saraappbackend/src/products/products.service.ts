@@ -386,6 +386,8 @@ export class ProductsService {
     } else if (query?.sort === ProductSortOrder.NAME_ASC) {
       orderBy = [{ name: 'asc' }];
     }
+    // Products of one import can have the same time. Without a fixed place, one page repeats some and another misses them
+    orderBy.push({ id: 'asc' });
 
     const canEnrichPricing = typeof this.pricingEngine.enrichProductsWithPricing === 'function';
 

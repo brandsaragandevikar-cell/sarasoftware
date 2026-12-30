@@ -2,10 +2,11 @@
 
 import { useState, type ReactNode } from 'react';
 import { Eye, EyeOff } from 'lucide-react';
+import { Input } from '@/components/ui/input';
 import { cn } from '@/lib/utils/cn';
 
-export const inputCls =
-  'h-11 w-full rounded-md border border-line bg-surface px-3 text-ink outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 disabled:opacity-60';
+/** The boxes of the Gold SIP pages have larger text and a lighter line than those of the forms. */
+export const sipBox = 'border-line px-3 text-base';
 
 export function errorText(err: unknown): string {
   return err instanceof Error ? err.message : 'Something went wrong. Please try again.';
@@ -55,7 +56,7 @@ export function MobileField({
       <span className="text-sm font-medium text-ink">Mobile number</span>
       <span className="mt-1.5 flex">
         <span className="inline-flex items-center rounded-l-md border border-r-0 border-line bg-tint px-3 text-sm text-ink-soft">+91</span>
-        <input
+        <Input
           inputMode="numeric"
           autoComplete="tel-national"
           maxLength={10}
@@ -64,7 +65,7 @@ export function MobileField({
           autoFocus={autoFocus}
           onChange={(e) => onChange(e.target.value.replace(/\D/g, '').slice(0, 10))}
           placeholder="10-digit mobile number"
-          className={cn(inputCls, 'rounded-l-none')}
+          className={cn(sipBox, 'rounded-l-none')}
           required
         />
       </span>
@@ -94,7 +95,7 @@ export function MpinField({
     <label className="block">
       <span className="text-sm font-medium text-ink">{label}</span>
       <span className="relative mt-1.5 block">
-        <input
+        <Input
           type={visible ? 'text' : 'password'}
           inputMode="numeric"
           autoComplete={autoComplete}
@@ -102,7 +103,7 @@ export function MpinField({
           value={value}
           onChange={(e) => onChange(e.target.value.replace(/\D/g, '').slice(0, 4))}
           placeholder="4-digit PIN"
-          className={cn(inputCls, 'pr-11 tracking-[0.35em]')}
+          className={cn(sipBox, 'pr-11 tracking-[0.35em]')}
           required={required}
         />
         <button

@@ -5,13 +5,14 @@ import type { FieldDef, ResourceDef } from './websiteConfig';
 import { STATUS_OPTIONS } from './websiteConfig';
 import { ImageField } from './ImageField';
 import { inputClass, previewUrl, websiteApi, WEBSITE_ORIGIN } from './websiteApi';
+import { indiaDay } from '../../utils/date';
+import { askConfirm } from '../../store/askStore';
 
 type Row = Record<string, unknown> & { id: string };
 
 function toFormValue(field: FieldDef, value: unknown): string {
   if (value === null || value === undefined) return '';
   if (field.type === 'date') return String(value).slice(0, 10);
-  if (field.type === 'tags') return Array.isArray(value) ? value.join(', ') : String(value);
   return String(value);
 }
 
@@ -20,7 +21,6 @@ function fromForm(fields: FieldDef[], form: Record<string, string>): Record<stri
   for (const f of fields) {
     const raw = form[f.name] ?? '';
     if (f.type === 'number') out[f.name] = raw === '' ? (f.name === 'sort_order' ? 0 : null) : Number(raw);
-    else if (f.type === 'tags') out[f.name] = raw.split(',').map((t) => t.trim()).filter(Boolean);
     else if (f.type === 'longtext') out[f.name] = raw;
     else out[f.name] = raw.trim();
   }
@@ -30,11 +30,11 @@ function fromForm(fields: FieldDef[], form: Record<string, string>): Record<stri
 function isLive(row: Row, scheduled?: boolean): { live: boolean; note?: string } {
   if (row.status !== 'ACTIVE') return { live: false, note: row.status === 'DRAFT' ? 'Draft' : 'Hidden' };
   if (!scheduled) return { live: true };
-  const ist = new Date(Date.now() + 330 * 60_000).toISOString().slice(0, 10);
+  const today = indiaDay();
   const start = row.start_date ? String(row.start_date).slice(0, 10) : null;
   const end = row.end_date ? String(row.end_date).slice(0, 10) : null;
-  if (start && ist < start) return { live: false, note: `Starts ${start}` };
-  if (end && ist > end) return { live: false, note: `Ended ${end}` };
+  if (start && today < start) return { live: false, note: `Starts ${start}` };
+  if (end && today > end) return { live: false, note: `Ended ${end}` };
   return { live: true, note: end ? `Until ${end}` : undefined };
 }
 
@@ -103,7 +103,9 @@ export function ResourceManager({ def }: { def: ResourceDef }) {
   };
 
   const remove = async (row: Row) => {
-    if (!window.confirm(`Delete this ${def.singular.toLowerCase()} permanently?\n\n“${String(row[def.titleField] ?? '')}”`)) return;
+    const name = def.singular.toLowerCase();
+    const text = `Delete this ${name} permanently?\n\n“${String(row[def.titleField] ?? '')}”`;
+    if (!(await askConfirm({ title: `Delete this ${name}?`, text, yes: 'Delete', danger: true }))) return;
     try {
       await websiteApi(`/${def.key}/${row.id}`, token, { method: 'DELETE' });
       await load();

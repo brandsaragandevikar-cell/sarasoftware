@@ -6,15 +6,18 @@ import { usePathname } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { Coins, Heart, Menu, Search } from 'lucide-react';
 import { site } from '@/config/site';
+import { useOnDemand } from '@/hooks/useOnDemand';
 import { cn } from '@/lib/utils/cn';
 import { MegaMenu } from './MegaMenu';
-import { MobileMenu } from './MobileMenu';
 import { SearchBar } from './SearchBar';
 import type { NavData } from './nav';
+
+const loadMenu = () => import('./MobileMenu').then((m) => m.MobileMenu);
 
 export function Header({ nav }: { nav: NavData }) {
   const [compact, setCompact] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [MobileMenu, fetchMenu] = useOnDemand(loadMenu);
   const [searchOpen, setSearchOpen] = useState(false);
   const pathname = usePathname();
 
@@ -24,6 +27,13 @@ export function Header({ nav }: { nav: NavData }) {
     window.addEventListener('scroll', onScroll, { passive: true });
     return () => window.removeEventListener('scroll', onScroll);
   }, []);
+
+  // Fetched soon after the page on phones and tablets, so that the first tap on the button need not wait
+  useEffect(() => {
+    if (!matchMedia('(max-width: 1023px)').matches) return;
+    const timer = setTimeout(fetchMenu, 2000);
+    return () => clearTimeout(timer);
+  }, [fetchMenu]);
 
   useEffect(() => {
     setMobileOpen(false);
@@ -43,8 +53,11 @@ export function Header({ nav }: { nav: NavData }) {
             type="button"
             className="rounded-md p-2 text-primary lg:hidden"
             aria-label="Open menu"
-            aria-expanded={mobileOpen}
-            onClick={() => setMobileOpen(true)}
+            aria-expanded={mobileOpen && MobileMenu !== null}
+            onClick={() => {
+              setMobileOpen(true);
+              void fetchMenu();
+            }}
           >
             <Menu className="h-6 w-6" aria-hidden />
           </button>
@@ -93,7 +106,7 @@ export function Header({ nav }: { nav: NavData }) {
         </div>
       )}
 
-      <MobileMenu nav={nav} open={mobileOpen} onClose={() => setMobileOpen(false)} />
+      {mobileOpen && MobileMenu && <MobileMenu nav={nav} onClose={() => setMobileOpen(false)} />}
     </header>
   );
 }

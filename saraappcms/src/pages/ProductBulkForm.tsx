@@ -30,6 +30,7 @@ import {
   type BulkRow,
   type SharedSettings,
 } from '../utils/bulkProducts';
+import { askConfirm } from '../store/askStore';
 
 interface Option {
   id: string;
@@ -180,16 +181,21 @@ export default function ProductBulkForm() {
     setPreviews((prev) => ({ ...prev, [copy.key]: prev[key] ?? null }));
   };
 
-  const remove = (key: string) => {
+  const remove = async (key: string) => {
     const row = rows.find((r) => r.key === key);
-    if (row && !isBlank(row) && !window.confirm(`Remove row ${rows.indexOf(row) + 1}${row.sku ? ` (${row.sku})` : ''}?`)) return;
-    const rest = rows.filter((r) => r.key !== key);
-    setRows(rest.length ? rest : [blankRow()]);
+    const text = `Remove row ${rows.findIndex((r) => r.key === key) + 1}${row?.sku ? ` (${row.sku})` : ''}?`;
+    if (row && !isBlank(row) && !(await askConfirm({ title: 'Remove this row?', text, yes: 'Remove', danger: true }))) return;
+    // The rows of now, not of before the question: a photo may have arrived meanwhile
+    setRows((prev) => {
+      const rest = prev.filter((r) => r.key !== key);
+      return rest.length ? rest : [blankRow()];
+    });
     clearProblems(key);
   };
 
-  const clearAll = () => {
-    if (filled.length && !window.confirm(`Remove all ${filled.length} items from this table? They are not saved yet.`)) return;
+  const clearAll = async () => {
+    const text = `Remove all ${filled.length} items from this table? They are not saved yet.`;
+    if (filled.length && !(await askConfirm({ title: 'Clear the table?', text, yes: 'Clear table', danger: true }))) return;
     const row = blankRow();
     setRows([row]);
     setSelectedKey(row.key);
@@ -278,7 +284,7 @@ export default function ProductBulkForm() {
           <h2 className="text-[20px] font-semibold text-heading mb-1">Add Multiple Products</h2>
           <p className="text-ink-400">One row is one product. All rows are saved together.</p>
         </div>
-        <button type="button" onClick={clearAll} className="px-4 py-2 text-ink-400 hover:text-heading">Clear table</button>
+        <button type="button" onClick={() => void clearAll()} disabled={saving} className="px-4 py-2 text-ink-400 hover:text-heading disabled:opacity-50">Clear table</button>
       </div>
 
       <fieldset disabled={saving} className="space-y-4 min-w-0">
@@ -347,7 +353,7 @@ export default function ProductBulkForm() {
             onSelect={setSelectedKey}
             onChange={changeRow}
             onPreview={receivePreview}
-            actions={{ canCopy: rows.length < MAX_ROWS, onCopy: duplicate, onRemove: remove }}
+            actions={{ canCopy: rows.length < MAX_ROWS, onCopy: duplicate, onRemove: (key) => void remove(key) }}
             tableRef={tableRef}
             onKeyDown={onTableKeyDown}
           />

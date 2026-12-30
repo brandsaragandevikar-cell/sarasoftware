@@ -22,6 +22,8 @@ import { centerCards } from '../utils/centerCounts';
 import { bulkEditChanges, savedBulkValues, type BulkEditProduct } from '../utils/bulkEdit';
 import { previewUrl } from './website/websiteApi';
 import { downloadProductsExcel } from '../utils/productExcel';
+import { askConfirm } from '../store/askStore';
+import { notify } from '../utils/notify';
 
 interface Product extends BulkEditProduct {
   id: string;
@@ -182,18 +184,18 @@ export default function Products() {
           body: JSON.stringify({ apply_to_sibling_pieces: false }),
         },
       );
-      alert(res.message);
+      notify.done(res.message);
       await fetchProducts();
     } catch (err: unknown) {
-      alert(err instanceof Error ? err.message : 'Publish failed');
+      notify.error(err, 'Publish failed');
     } finally {
       setPublishingId(null);
     }
   };
 
   const handleDelete = async (id: string) => {
-    if (!token) return alert('No auth token found.');
-    if (!confirm('Are you sure you want to delete this product?')) return;
+    if (!token) return notify.error('No auth token found.');
+    if (!(await askConfirm({ title: 'Delete this product?', text: 'Are you sure you want to delete this product?', yes: 'Delete', danger: true }))) return;
 
     try {
       const res = await fetch(`${API_BASE}/admin/products/${id}`, {
@@ -208,12 +210,12 @@ export default function Products() {
 
       fetchProducts();
     } catch (err: any) {
-      alert(err.message);
+      notify.error(err);
     }
   };
 
   const handleBulkDelete = async (ids: string[]) => {
-    if (!token) return alert('No auth token found.');
+    if (!token) return notify.error('No auth token found.');
     setLoading(true);
     await deleteMany('/admin/products', ids, token);
     void fetchProducts();
@@ -256,7 +258,7 @@ export default function Products() {
       setBulkSoldOut('');
       fetchProducts();
     } catch (err: any) {
-      alert(err.message);
+      notify.error(err);
       setLoading(false);
     }
   };

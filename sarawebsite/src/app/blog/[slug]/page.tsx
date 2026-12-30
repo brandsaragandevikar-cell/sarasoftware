@@ -1,26 +1,44 @@
 import type { Metadata } from 'next';
 import Image from 'next/image';
 import Link from 'next/link';
-import { notFound } from 'next/navigation';
+import { notFound, permanentRedirect } from 'next/navigation';
 import { site } from '@/config/site';
-import { getBlogPost, getBlogPosts } from '@/lib/api/website';
-import { pageMetadata } from '@/lib/seo/metadata';
-import { absoluteUrl, siteUrl } from '@/lib/seo/jsonld';
+import { findMovedArticle, getBlogPost, getBlogPosts, type BlogPost } from '@/lib/api/website';
+import { articleJsonLd, relatedArticles } from '@/lib/content/blog-seo';
+import { blogMetadata } from '@/lib/seo/metadata';
+import { siteUrl } from '@/lib/seo/jsonld';
 import { formatDate } from '@/lib/utils/format';
 import { Breadcrumb, Container } from '@/components/layout/primitives';
 import { JsonLd } from '@/components/common/JsonLd';
-import { ContentBlocks } from '@/components/common/ContentPage';
+import { ArticleBody } from '@/components/blog/ArticleBody';
 import { ButtonLink } from '@/components/ui';
 
 export const revalidate = 300;
 
 type Props = { params: Promise<{ slug: string }> };
 
-export async function generateMetadata({ params }: Props): Promise<Metadata> {
+/** No article is made at build time; each is kept after its first visit. */
+export function generateStaticParams() {
+  return [];
+}
+
+/**
+ * The article, or a forward to its present address, or "not found". Also asked for the title: from there the forward is
+ * part of the page's head, which Google reads as "moved for ever". From the page alone only visitors would be forwarded,
+ * because it runs behind the loading screen.
+ */
+async function findArticle({ params }: Props): Promise<BlogPost> {
   const { slug } = await params;
   const post = await getBlogPost(slug);
-  if (!post) return { title: 'Article not found', robots: { index: false } };
-  const meta = pageMetadata({
+  if (post) return post;
+  const moved = await findMovedArticle(`/blog/${slug}`);
+  if (moved) permanentRedirect(moved);
+  notFound();
+}
+
+export async function generateMetadata(props: Props): Promise<Metadata> {
+  const post = await findArticle(props);
+  const meta = blogMetadata({
     title: post.seoTitle ?? post.title,
     description: post.seoDescription ?? post.excerpt,
     path: `/blog/${post.slug}`,
@@ -28,34 +46,28 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   });
   return {
     ...meta,
-    openGraph: { ...meta.openGraph, type: 'article', ...(post.publishedAt ? { publishedTime: post.publishedAt } : {}), tags: post.tags },
+    openGraph: {
+      ...meta.openGraph,
+      type: 'article',
+      ...(post.publishedAt ? { publishedTime: post.publishedAt } : {}),
+      ...(post.updatedAt ? { modifiedTime: post.updatedAt } : {}),
+      ...(post.categories[0] ? { section: post.categories[0].name } : {}),
+      tags: post.tags,
+    },
   };
 }
 
-export default async function BlogPostPage({ params }: Props) {
-  const { slug } = await params;
-  const [post, recent] = await Promise.all([getBlogPost(slug), getBlogPosts(1)]);
-  if (!post) notFound();
-  const more = recent.items.filter((p) => p.slug !== post.slug).slice(0, 3);
+export default async function BlogPostPage(props: Props) {
+  const post = await findArticle(props);
+  const more = relatedArticles(post, (await getBlogPosts(1, undefined, undefined, 50)).items);
   const crumbs = [{ name: 'Blog', href: '/blog' }, { name: post.title }];
-
-  const articleJsonLd = {
-    '@context': 'https://schema.org',
-    '@type': 'BlogPosting',
-    headline: post.title,
-    ...(post.excerpt ? { description: post.excerpt } : {}),
-    ...(post.coverImage ? { image: [post.coverImage] } : {}),
-    ...(post.publishedAt ? { datePublished: post.publishedAt } : {}),
-    ...(post.updatedAt ? { dateModified: post.updatedAt } : {}),
-    author: post.author ? { '@type': 'Person', name: post.author } : { '@type': 'Organization', name: site.name },
-    publisher: { '@id': `${siteUrl()}/#organization` },
-    mainEntityOfPage: absoluteUrl(`/blog/${post.slug}`),
-    ...(post.tags.length ? { keywords: post.tags.join(', ') } : {}),
-  };
 
   return (
     <>
-      <JsonLd data={articleJsonLd} />
+      <JsonLd data={articleJsonLd({ url: siteUrl(), siteName: site.name, post, words: post.words })} />
+      {post.bannerImage && (
+        <Image src={post.bannerImage} alt={post.title} width={2280} height={600} priority sizes="100vw" className="h-auto max-h-[70vh] w-full bg-tint object-contain" />
+      )}
       <Container>
         <Breadcrumb items={crumbs} />
       </Container>
@@ -65,16 +77,22 @@ export default async function BlogPostPage({ params }: Props) {
             <h1 className="text-3xl sm:text-4xl">{post.title}</h1>
             <p className="mt-3 text-sm text-ink-muted">
               {[formatDate(post.publishedAt), post.author].filter(Boolean).join(' · ')}
+              {post.categories.map((c) => (
+                <span key={c.slug}>
+                  {' · '}
+                  <Link href={`/blog/category/${c.slug}`} className="text-primary hover:underline">
+                    {c.name}
+                  </Link>
+                </span>
+              ))}
             </p>
           </header>
-          {post.coverImage && (
+          {post.coverImage && !post.bannerImage && (
             <div className="relative mb-8 aspect-[1200/630] overflow-hidden rounded-lg">
-              <Image src={post.coverImage} alt="" fill priority sizes="(min-width:768px) 768px, 100vw" className="object-cover" />
+              <Image src={post.coverImage} alt={post.title} fill priority sizes="(min-width:768px) 768px, 100vw" className="object-cover" />
             </div>
           )}
-          <div className="prose-sara">
-            <ContentBlocks blocks={post.body} />
-          </div>
+          <ArticleBody post={post} />
           {post.tags.length > 0 && (
             <ul className="mt-8 flex flex-wrap gap-2 text-sm">
               {post.tags.map((t) => (

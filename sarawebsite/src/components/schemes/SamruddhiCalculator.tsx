@@ -2,10 +2,12 @@
 
 import { useMemo, useState } from 'react';
 import { Calculator, TrendingUp } from 'lucide-react';
+import { Input } from '@/components/ui/input';
 import { calculateSuvarnaSamruddhiBenefit, formatINR } from '@/config/schemes';
+import { cn } from '@/lib/utils/cn';
+import { sipBox } from './SamruddhiShared';
 
-const inputCls =
-  'h-11 w-full rounded-md border border-line bg-surface pl-8 pr-3 text-ink outline-none focus:border-primary focus:ring-2 focus:ring-primary/20';
+const amountBox = cn(sipBox, 'pl-8'); // room for the rupee sign
 
 /**
  * Interactive, illustrative benefit calculator (same maths as the SARA app). Gold accumulated uses
@@ -47,12 +49,12 @@ export function SamruddhiCalculator({
             <span className="text-sm font-medium text-ink">Sample Monthly Installment (₹)</span>
             <span className="relative mt-1.5 block">
               <span className="absolute left-3 top-1/2 -translate-y-1/2 text-ink-muted">₹</span>
-              <input
+              <Input
                 inputMode="numeric"
                 value={monthly}
                 onChange={(e) => setMonthly(e.target.value.replace(/\D/g, ''))}
                 placeholder="5000"
-                className={inputCls}
+                className={amountBox}
               />
             </span>
             <span className="mt-1 block text-xs text-ink-muted">Minimum ₹1,000, in multiples of ₹1,000.</span>
@@ -62,12 +64,12 @@ export function SamruddhiCalculator({
             <span className="text-sm font-medium text-ink">Today’s 22K Gold Rate (₹ per 10 grams)</span>
             <span className="relative mt-1.5 block">
               <span className="absolute left-3 top-1/2 -translate-y-1/2 text-ink-muted">₹</span>
-              <input
+              <Input
                 inputMode="numeric"
                 value={rate}
                 onChange={(e) => setRate(e.target.value.replace(/\D/g, ''))}
                 placeholder="e.g. 118700"
-                className={inputCls}
+                className={amountBox}
               />
             </span>
             <span className="mt-1 block text-xs text-ink-muted">

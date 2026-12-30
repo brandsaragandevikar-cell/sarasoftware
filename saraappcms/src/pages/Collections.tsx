@@ -1,7 +1,13 @@
 import { useState, useEffect, useMemo } from 'react';
 import { Plus, Edit2, Trash2, Loader2, AlertCircle } from 'lucide-react';
+import { Controller } from 'react-hook-form';
+import { TextAreaField, TextField } from '../components/form/fields';
+import { useZodForm } from '../components/form/useZodForm';
 import { useAuthStore } from '../store/authStore';
+import { askConfirm } from '../store/askStore';
 import { deleteMany } from '../utils/deleteMany';
+import { collectionSchema } from '../utils/formSchemas';
+import { notify } from '../utils/notify';
 import { DataTable, type Column } from '../components/DataTable/DataTable';
 import { SummaryCards } from '../components/DataTable/SummaryCards';
 import { API_BASE } from '../utils/api';
@@ -25,6 +31,8 @@ const photo = (row: Collection) => (
         )
       );
 
+const EMPTY = { name: '', description: '', image_url: '' };
+
 export default function Collections() {
   const { token } = useAuthStore();
   const [collections, setCollections] = useState<Collection[]>([]);
@@ -34,8 +42,8 @@ export default function Collections() {
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   
-  const [formData, setFormData] = useState({ name: '', description: '', image_url: '' });
-  const [saving, setSaving] = useState(false);
+  const form = useZodForm(collectionSchema, EMPTY);
+  const { errors, isSubmitting } = form.formState;
 
   const fetchCollections = async () => {
     setLoading(true);
@@ -58,19 +66,16 @@ export default function Collections() {
   const handleOpenModal = (collection?: Collection) => {
     if (collection) {
       setEditingId(collection.id);
-      setFormData({ name: collection.name, description: collection.description || '', image_url: collection.image_url || '' });
+      form.reset({ name: collection.name, description: collection.description || '', image_url: collection.image_url || '' });
     } else {
       setEditingId(null);
-      setFormData({ name: '', description: '', image_url: '' });
+      form.reset(EMPTY);
     }
     setIsModalOpen(true);
   };
 
-  const handleSave = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!token) return alert('Please enter your Admin Token in the top header first.');
-    
-    setSaving(true);
+  const handleSave = form.handleSubmit(async (values) => {
+    if (!token) return notify.check('Please enter your Admin Token in the top header first.');
     try {
       const url = editingId 
         ? `${API_BASE}/admin/collections/${editingId}`
@@ -78,7 +83,7 @@ export default function Collections() {
       
       const method = editingId ? 'PUT' : 'POST';
 
-      const payload = { ...formData, image_url: formData.image_url || null };
+      const payload = { ...values, image_url: values.image_url || null };
 
       const res = await fetch(url, {
         method,
@@ -97,15 +102,13 @@ export default function Collections() {
       setIsModalOpen(false);
       fetchCollections();
     } catch (err: any) {
-      alert(err.message);
-    } finally {
-      setSaving(false);
+      notify.error(err);
     }
-  };
+  });
 
   const handleDelete = async (id: string) => {
-    if (!token) return alert('Please enter your Admin Token.');
-    if (!confirm('Are you sure you want to delete this collection?')) return;
+    if (!token) return notify.check('Please enter your Admin Token.');
+    if (!(await askConfirm({ title: 'Delete this collection?', text: 'Are you sure you want to delete this collection?', yes: 'Delete', danger: true }))) return;
 
     try {
       const res = await fetch(`${API_BASE}/admin/collections/${id}`, {
@@ -120,12 +123,12 @@ export default function Collections() {
 
       fetchCollections();
     } catch (err: any) {
-      alert(err.message);
+      notify.error(err);
     }
   };
 
   const handleBulkDelete = async (ids: string[]) => {
-    if (!token) return alert('No auth token found.');
+    if (!token) return notify.error('No auth token found.');
     setLoading(true);
     await deleteMany('/admin/collections', ids, token);
     void fetchCollections();
@@ -210,32 +213,13 @@ export default function Collections() {
               </button>
             </div>
             
-            <form onSubmit={handleSave} className="p-6 space-y-6">
-              <div>
-                <label className="block text-sm font-medium text-ink-400 mb-2">Collection Name *</label>
-                <input 
-                  type="text" 
-                  required
-                  value={formData.name}
-                  onChange={e => setFormData({...formData, name: e.target.value})}
-                  className="w-full bg-canvas border border-fg/10 rounded-lg px-3 py-2 text-[14px] text-heading focus:border-info-500 focus:ring-1 focus:ring-info-500 outline-none transition"
-                  placeholder="e.g. Bridal 2026"
-                />
-              </div>
+            <form noValidate onSubmit={handleSave} className="p-6 space-y-6">
+              <TextField label="Collection Name" required placeholder="e.g. Bridal 2026" error={errors.name?.message} {...form.register('name')} />
+              <TextAreaField label="Description" placeholder="Optional description" className="h-24 resize-none" {...form.register('description')} />
 
               <div>
-                <label className="block text-sm font-medium text-ink-400 mb-2">Description</label>
-                <textarea 
-                  value={formData.description}
-                  onChange={e => setFormData({...formData, description: e.target.value})}
-                  className="w-full bg-canvas border border-fg/10 rounded-lg px-3 py-2 text-[14px] text-heading h-24 resize-none focus:border-info-500 focus:ring-1 focus:ring-info-500 outline-none transition"
-                  placeholder="Optional description"
-                />
-              </div>
-
-              <div>
-                <label className="block text-sm font-medium text-ink-400 mb-2">Image</label>
-                <ImageField value={formData.image_url} onChange={(image_url) => setFormData((f) => ({ ...f, image_url }))} />
+                <span className="block text-sm font-medium text-ink-400 mb-1.5">Image</span>
+                <Controller control={form.control} name="image_url" render={({ field }) => <ImageField value={field.value} onChange={field.onChange} />} />
                 <p className="mt-1 text-xs text-ink-500">Without an image the website shows a photo of one of its products.</p>
               </div>
 
@@ -249,10 +233,10 @@ export default function Collections() {
                 </button>
                 <button 
                   type="submit" 
-                  disabled={saving}
+                  disabled={isSubmitting}
                   className="px-5 py-2.5 bg-info-600 text-on-color rounded-lg hover:bg-info-700 transition font-medium disabled:opacity-50"
                 >
-                  {saving ? 'Saving...' : 'Save Collection'}
+                  {isSubmitting ? 'Saving...' : 'Save Collection'}
                 </button>
               </div>
             </form>

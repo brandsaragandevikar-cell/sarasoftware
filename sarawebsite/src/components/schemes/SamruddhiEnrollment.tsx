@@ -3,7 +3,8 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { CheckCircle2, KeyRound, Loader2, Lock, LogOut, Plus, ShieldCheck, XCircle } from 'lucide-react';
 import { cn } from '@/lib/utils/cn';
-import { buttonClasses } from '@/components/ui';
+import { Button } from '@/components/ui';
+import { NativeSelect } from '@/components/ui/native-select';
 import { isCustomerBranch } from '@/config/branches';
 import { formatINR } from '@/config/schemes';
 import {
@@ -19,7 +20,7 @@ import {
 } from '@/lib/customer/goldSip';
 import { AuthTabsPanel, RegisterPanel, SetMpinCard } from './SamruddhiAuthPanel';
 import { Passbook } from './SamruddhiPassbook';
-import { errorText, inputCls, Row } from './SamruddhiShared';
+import { errorText, Row, sipBox } from './SamruddhiShared';
 
 type Stage = 'loading' | 'guest' | 'needsName' | 'ready';
 type Notice = { tone: 'success' | 'error' | 'info'; text: string } | null;
@@ -359,7 +360,7 @@ function EnrollForm({
 
       <label className="block max-w-md">
         <span className="text-sm font-medium">1. Select preferred showroom branch</span>
-        <select value={branchId} onChange={(e) => setBranchId(e.target.value)} required className={cn(inputCls, 'mt-1.5')}>
+        <NativeSelect value={branchId} onChange={(e) => setBranchId(e.target.value)} required className={cn(sipBox, 'mt-1.5')}>
           <option value="">Select a showroom branch</option>
           {branches.map((b) => (
             <option key={b.id} value={b.id}>
@@ -367,7 +368,7 @@ function EnrollForm({
               {b.city ? ` (${b.city})` : ''}
             </option>
           ))}
-        </select>
+        </NativeSelect>
       </label>
 
       <fieldset>
@@ -421,9 +422,9 @@ function EnrollForm({
         </span>
       </label>
 
-      <button type="submit" disabled={busy || !branchId || !accepted} className={buttonClasses('primary', 'lg')}>
+      <Button type="submit" disabled={busy || !branchId || !accepted} size="lg">
         {busy && <Loader2 className="h-4 w-4 animate-spin" aria-hidden />} Enroll & Pay 1st Installment ({formatINR(amount)})
-      </button>
+      </Button>
     </form>
   );
 }
@@ -449,12 +450,12 @@ function SandboxDialog({ order, busy, onConfirm, onFail }: { order: RazorpayOrde
           Online payments are in test mode (no Razorpay keys on the server yet). Confirming credits 22K gold and creates a receipt.
         </p>
         <div className="mt-5 flex flex-col gap-2">
-          <button type="button" disabled={busy} onClick={onConfirm} className={buttonClasses('primary')}>
+          <Button disabled={busy} onClick={onConfirm}>
             {busy && <Loader2 className="h-4 w-4 animate-spin" aria-hidden />} Confirm Payment
-          </button>
-          <button type="button" disabled={busy} onClick={onFail} className={buttonClasses('ghost')}>
+          </Button>
+          <Button disabled={busy} onClick={onFail} variant="ghost">
             Cancel Payment
-          </button>
+          </Button>
         </div>
       </div>
     </div>

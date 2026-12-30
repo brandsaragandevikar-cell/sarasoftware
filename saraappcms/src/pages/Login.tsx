@@ -1,27 +1,21 @@
-import { useState } from 'react';
+import { lazy, Suspense, useState } from 'react';
 import { useAuthStore } from '../store/authStore';
-import { ROLE_PERMISSION_LIST, type RolePermissionSpec } from '../config/rolePermissions';
 import { normalizeIndianPhone } from '../utils/phone';
-import { Lock, Mail, Loader2, AlertCircle, ShieldCheck } from 'lucide-react';
+import { Lock, Mail, Loader2, AlertCircle } from 'lucide-react';
 import { API_BASE } from '../utils/api';
 import { PasswordInput } from '../components/PasswordInput';
 
+// Left out of the live build, together with the logins in it
+const DemoLogins = import.meta.env.DEV ? lazy(() => import('../components/DemoLogins')) : null;
 
 export default function Login() {
   const setAuth = useAuthStore((state) => state.setAuth);
 
-  const [selectedDemoRole, setSelectedDemoRole] = useState<RolePermissionSpec | null>(null);
+  const [demoLabel, setDemoLabel] = useState('');
   const [identifier, setIdentifier] = useState('');
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-
-  const handleSelectDemoRole = (spec: RolePermissionSpec) => {
-    setSelectedDemoRole(spec);
-    setIdentifier(spec.demoIdentifier);
-    setPassword(spec.demoSecret);
-    setError(null);
-  };
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -103,7 +97,7 @@ export default function Login() {
                 value={identifier}
                 onChange={(e) => setIdentifier(e.target.value)}
                 className="w-full h-10 bg-canvas border border-fg/10 rounded-lg pl-9 text-[14px] text-heading focus:outline-none focus:border-info-500 transition-colors placeholder-ink-500"
-                placeholder="+91 98980 45120 or admin@sara.com"
+                placeholder="+91 98980 45120 or name@sara.com"
               />
             </div>
           </div>
@@ -135,56 +129,24 @@ export default function Login() {
               <Loader2 className="w-4 h-4 animate-spin" />
             ) : (
               <span>
-                {selectedDemoRole ? `Sign In as ${selectedDemoRole.label}` : 'Sign In'}
+                {demoLabel ? `Sign In as ${demoLabel}` : 'Sign In'}
               </span>
             )}
           </button>
         </form>
 
-        {/* Quick Demo Staff Roles */}
-        <div className="mt-5 pt-4 border-t border-fg/10">
-          <div className="flex items-center justify-between mb-2.5">
-            <span className="text-[12px] font-semibold uppercase tracking-wider text-ink-400">
-              Quick Demo Roles (Click to fill)
-            </span>
-            <span className="text-[12px] text-ink-500">CMS Staff Roles</span>
-          </div>
-
-          <div className="flex flex-wrap gap-1.5">
-            {ROLE_PERMISSION_LIST.map((spec) => {
-              const isSelected = selectedDemoRole?.role === spec.role;
-              return (
-                <button
-                  key={spec.role}
-                  type="button"
-                  onClick={() => handleSelectDemoRole(spec)}
-                  className={`px-2.5 py-1.5 rounded-lg border text-[12px] font-medium transition ${isSelected
-                      ? 'bg-gold-500/15 border-gold-500/60 text-gold-300 shadow-sm'
-                      : 'bg-canvas border-fg/10 text-ink-300 hover:border-fg/25 hover:text-heading'
-                    }`}
-                >
-                  {spec.label}
-                </button>
-              );
-            })}
-          </div>
-
-          {selectedDemoRole && (
-            <div className="mt-3 p-3 rounded-lg bg-canvas border border-fg/10 text-[12px] space-y-1">
-              <div className="flex items-center gap-1.5 text-gold-400 font-semibold">
-                <ShieldCheck className="w-3.5 h-3.5" />
-                <span>
-                  {selectedDemoRole.label} — {selectedDemoRole.scopeSummary}
-                </span>
-              </div>
-              <p className="text-ink-400">
-                Credentials filled:{' '}
-                <span className="text-ink-200 font-mono">{selectedDemoRole.demoIdentifier}</span> /{' '}
-                <span className="text-ink-200 font-mono">{selectedDemoRole.demoSecret}</span>
-              </p>
-            </div>
-          )}
-        </div>
+        {DemoLogins && (
+          <Suspense fallback={null}>
+            <DemoLogins
+              onPick={(login) => {
+                setDemoLabel(login.label);
+                setIdentifier(login.identifier);
+                setPassword(login.secret);
+                setError(null);
+              }}
+            />
+          </Suspense>
+        )}
       </div>
     </div>
   );

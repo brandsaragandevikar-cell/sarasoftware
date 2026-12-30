@@ -3,6 +3,9 @@ import { Check, X } from 'lucide-react';
 import { getRolePermissionSpec } from '../config/rolePermissions';
 import { useAuthStore } from '../store/authStore';
 import { apiRequest } from '../utils/api';
+import { showDateTime } from '../utils/date';
+import { askConfirm, askText } from '../store/askStore';
+import { notify } from '../utils/notify';
 
 interface RateBatch {
   batch_id: string;
@@ -51,8 +54,8 @@ export function RateRequests({ refreshKey, onChanged }: { refreshKey: number; on
   const decide = async (batch: RateBatch, action: 'approve' | 'reject') => {
     if (!token) return;
     const list = batch.changes.map((c) => `${c.label}: ₹${c.current_rate.toLocaleString('en-IN')} → ₹${c.new_rate.toLocaleString('en-IN')}`).join('\n');
-    if (action === 'approve' && !confirm(`Approve these rates?\n\n${list}`)) return;
-    const note = action === 'reject' ? prompt('Reason (optional):', '') : '';
+    if (action === 'approve' && !(await askConfirm({ title: 'Approve these rates?', text: list, yes: 'Approve' }))) return;
+    const note = action === 'reject' ? await askText({ title: 'Reject these rates?', text: list, label: 'Reason (optional):', yes: 'Reject' }) : '';
     if (note === null) return;
     setBusy(true);
     try {
@@ -60,7 +63,7 @@ export function RateRequests({ refreshKey, onChanged }: { refreshKey: number; on
       onChanged();
       await load();
     } catch (err) {
-      alert(err instanceof Error ? err.message : 'The request failed');
+      notify.error(err, 'The request failed');
     } finally {
       setBusy(false);
     }
@@ -91,7 +94,7 @@ export function RateRequests({ refreshKey, onChanged }: { refreshKey: number; on
                 <p className="flex flex-wrap items-center gap-2">
                   <span className={`px-2 py-0.5 rounded text-xs font-medium ${COLORS[b.status]}`}>{LABELS[b.status]}</span>
                   <span className="text-ink-300">
-                    {b.requested_by.name}, {new Date(b.created_at).toLocaleString('en-IN')}
+                    {b.requested_by.name}, {showDateTime(b.created_at)}
                   </span>
                 </p>
                 {b.changes.map((c) => (
@@ -101,7 +104,7 @@ export function RateRequests({ refreshKey, onChanged }: { refreshKey: number; on
                   </p>
                 ))}
                 {isOpen && new Date(b.effective_from) > new Date() && (
-                  <p className="text-ink-300">Starts {new Date(b.effective_from).toLocaleString('en-IN')}</p>
+                  <p className="text-ink-300">Starts {showDateTime(b.effective_from)}</p>
                 )}
                 {b.reason && <p className="text-ink-400">Reason: {b.reason}</p>}
                 {b.decided_by && (

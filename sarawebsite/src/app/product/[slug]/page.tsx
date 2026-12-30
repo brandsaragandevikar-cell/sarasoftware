@@ -88,10 +88,10 @@ export default async function ProductPage({ params }: Props) {
           <div className="min-w-0">
             <div className="flex flex-wrap gap-2">
               {product.isNew && <Badge>New Arrival</Badge>}
-              {product.isFeatured && <Badge tone="gold">Featured</Badge>}
-              {product.soldOut && <Badge tone="muted">Unavailable</Badge>}
+              {product.isFeatured && <Badge variant="gold">Featured</Badge>}
+              {product.soldOut && <Badge variant="muted">Unavailable</Badge>}
               {product.isHallmarked && (
-                <Badge tone="muted">
+                <Badge variant="muted">
                   <ShieldCheck className="mr-1 h-3.5 w-3.5" aria-hidden /> BIS Hallmarked
                 </Badge>
               )}

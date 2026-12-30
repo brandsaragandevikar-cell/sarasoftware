@@ -1,7 +1,9 @@
 import { useState, useEffect, useMemo } from 'react';
 import { Plus, Edit2, Trash2, Loader2, AlertCircle } from 'lucide-react';
 import { useAuthStore } from '../store/authStore';
+import { askConfirm } from '../store/askStore';
 import { deleteMany } from '../utils/deleteMany';
+import { notify } from '../utils/notify';
 import { DataTable, type Column } from '../components/DataTable/DataTable';
 import { SummaryCards } from '../components/DataTable/SummaryCards';
 import { API_BASE } from '../utils/api';
@@ -99,7 +101,7 @@ export default function Categories() {
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!token) return alert('Please enter your Admin Token in the top header first.');
+    if (!token) return notify.check('Please enter your Admin Token in the top header first.');
     
     setSaving(true);
     try {
@@ -139,15 +141,15 @@ export default function Categories() {
       setIsModalOpen(false);
       fetchCategories();
     } catch (err: any) {
-      alert(err.message);
+      notify.error(err);
     } finally {
       setSaving(false);
     }
   };
 
   const handleDelete = async (id: string) => {
-    if (!token) return alert('Please enter your Admin Token.');
-    if (!confirm('Are you sure you want to delete this category?')) return;
+    if (!token) return notify.check('Please enter your Admin Token.');
+    if (!(await askConfirm({ title: 'Delete this category?', text: 'Are you sure you want to delete this category?', yes: 'Delete', danger: true }))) return;
 
     try {
       const res = await fetch(`${API_BASE}/admin/categories/${id}`, {
@@ -162,12 +164,12 @@ export default function Categories() {
 
       fetchCategories();
     } catch (err: any) {
-      alert(err.message);
+      notify.error(err);
     }
   };
 
   const handleBulkDelete = async (ids: string[]) => {
-    if (!token) return alert('No auth token found.');
+    if (!token) return notify.error('No auth token found.');
     setLoading(true);
     await deleteMany('/admin/categories', ids, token);
     void fetchCategories();

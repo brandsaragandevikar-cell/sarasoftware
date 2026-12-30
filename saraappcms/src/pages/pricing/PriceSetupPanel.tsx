@@ -4,6 +4,9 @@ import { apiRequest } from '../../utils/api';
 import { exportToExcel } from '../../utils/excel';
 import { purityLabel } from '../../utils/liveRates';
 import { CARD, PRIMARY, SECONDARY, errorText, rupees } from './ui';
+import { showDateTime } from '../../utils/date';
+import { askConfirm } from '../../store/askStore';
+import { notify } from '../../utils/notify';
 
 interface SetupRow {
   product_id: string;
@@ -95,26 +98,28 @@ export function PriceSetupPanel() {
 
   const apply = async () => {
     if (!token || chosen.size === 0) return;
-    if (!confirm(`Save price details for ${chosen.size} products? You can undo this later.`)) return;
+    if (!(await askConfirm({ title: 'Save price details?', text: `Save price details for ${chosen.size} products? You can undo this later.`, yes: 'Save' }))) return;
     setBusy(true);
     try {
       const res = await apiRequest<any>('/pricing/setup-apply', token, { method: 'POST', body: JSON.stringify({ product_ids: [...chosen] }) });
-      alert(`${(res.data ?? res).products} products now have a price.`);
+      notify.done(`${(res.data ?? res).products} products now have a price.`);
       await load();
     } catch (err) {
-      alert(errorText(err));
+      notify.error(err);
       setBusy(false);
     }
   };
 
   const undo = async (batchId: string, products: number) => {
-    if (!token || !confirm(`Remove the price details this run added to ${products} products?`)) return;
+    if (!token) return;
+    const text = `Remove the price details this run added to ${products} products?`;
+    if (!(await askConfirm({ title: 'Remove these price details?', text, yes: 'Remove', danger: true }))) return;
     setBusy(true);
     try {
       await apiRequest(`/pricing/setup-undo/${batchId}`, token, { method: 'POST' });
       await load();
     } catch (err) {
-      alert(errorText(err));
+      notify.error(err);
       setBusy(false);
     }
   };
@@ -208,7 +213,7 @@ export function PriceSetupPanel() {
           <ul className="divide-y divide-fg/5 text-[14px]">
             {report.runs.map((run) => (
               <li key={run.batch_id} className="py-2 flex items-center justify-between gap-4 text-ink-200">
-                <span>{new Date(run.created_at).toLocaleString('en-IN')}: {run.products} products{run.by ? `, by ${run.by}` : ''}</span>
+                <span>{showDateTime(run.created_at)}: {run.products} products{run.by ? `, by ${run.by}` : ''}</span>
                 {run.undone ? <span className="text-ink-400">Undone</span> : (
                   <button type="button" disabled={busy} onClick={() => void undo(run.batch_id, run.products)} className={SECONDARY}>Undo</button>
                 )}

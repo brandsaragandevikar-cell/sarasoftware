@@ -30,6 +30,7 @@ describe('WebsiteContentService', () => {
       websiteFaq: delegate(),
       websitePage: delegate(),
       websiteBlogPost: delegate(),
+      websiteBlogCategory: delegate(),
       websiteGalleryItem: delegate(),
       websiteSettings: delegate(),
     };
@@ -175,6 +176,109 @@ describe('WebsiteContentService', () => {
     });
   });
 
+  describe('blog articles', () => {
+    const existing = {
+      id: 'b1', title: 'Gold care', slug: 'gold-care', status: 'ACTIVE', content: '<p>Old</p>', content_format: 'RICH', content_css: null,
+      published_at: new Date('2026-12-01T09:15:00Z'), old_addresses: [] as string[],
+    };
+    const created = () => prisma.websiteBlogPost.create.mock.calls[0][0].data;
+    const updated = () => prisma.websiteBlogPost.update.mock.calls[0][0].data;
+    beforeEach(() => prisma.websiteBlogPost.findUnique.mockResolvedValue(existing));
+
+    it('cleans the visual editor and own HTML, and says what was removed', async () => {
+      const row = await service.create('blog', { title: 'A', content: '<h1>Care</h1><script>x</script>', content_format: 'RICH' });
+      expect(created().content).toBe('<h2>Care</h2>');
+      expect(row).toMatchObject({ removed: ['a script'] });
+    });
+
+    it('saves plain text as it is', async () => {
+      await service.create('blog', { title: 'A', content: '## Care\n\n5 < 6 <b>' });
+      expect(created().content).toBe('## Care\n\n5 < 6 <b>');
+    });
+
+    it('refuses an article of which nothing is left, and CSS with a mistake', async () => {
+      await expect(service.create('blog', { title: 'A', content: '<script>x</script>', content_format: 'HTML' })).rejects.toThrow(/no text/);
+      await expect(service.create('blog', { title: 'A', content: '<p>x</p>', content_format: 'HTML', content_css: '.a{' })).rejects.toThrow(/CSS/);
+    });
+
+    it('cleans with the format that is saved when only the text is sent', async () => {
+      await service.update('blog', 'b1', { content: '<p onclick="x">New</p>' });
+      expect(updated().content).toBe('<p>New</p>');
+    });
+
+    it('drops the CSS when the article goes to the visual editor', async () => {
+      prisma.websiteBlogPost.findUnique.mockResolvedValue({ ...existing, content_format: 'HTML', content_css: '.a{color:red}' });
+      await service.update('blog', 'b1', { content: '<p>x</p>', content_format: 'RICH' });
+      expect(updated().content_css).toBeNull();
+    });
+
+    it('starts an article at midnight in India', async () => {
+      await service.create('blog', { title: 'A', content: 'x', published_at: '2027-01-05' });
+      expect(created().published_at.toISOString()).toBe('2027-01-04T18:30:00.000Z');
+    });
+
+    it('keeps the exact time when the same day is sent again', async () => {
+      await service.update('blog', 'b1', { published_at: '2026-12-01' });
+      expect(updated().published_at).toEqual(existing.published_at);
+    });
+
+    it('remembers the earlier address of a live article, and forgets it when it is used again', async () => {
+      await service.update('blog', 'b1', { slug: 'gold-care-tips' });
+      expect(updated().old_addresses).toEqual(['/blog/gold-care']);
+      prisma.websiteBlogPost.update.mockClear();
+      prisma.websiteBlogPost.findUnique.mockResolvedValue({ ...existing, slug: 'gold-care-tips', old_addresses: ['/blog/gold-care', '/blogs/Gold'] });
+      await service.update('blog', 'b1', { slug: 'gold-care' });
+      expect(updated().old_addresses).toEqual(['/blogs/Gold', '/blog/gold-care-tips']);
+    });
+
+    it('does not remember the address of a draft that was never shown', async () => {
+      prisma.websiteBlogPost.findUnique.mockResolvedValue({ ...existing, status: 'DRAFT', published_at: null });
+      await service.update('blog', 'b1', { slug: 'other' });
+      expect(updated().old_addresses).toBeUndefined();
+    });
+
+    it('asks for an address when the title has no English letters', async () => {
+      await expect(service.create('blog', { title: 'સોનાની સંભાળ', content: 'x' })).rejects.toThrow(/web address in English letters/);
+    });
+
+    it('sets the categories', async () => {
+      const id = '4a4c1a0e-0d5c-4a51-9a53-0a4f7d1c0001';
+      await service.create('blog', { title: 'A', content: 'x', category_ids: [id] });
+      expect(created()).toMatchObject({ categories: { connect: [{ id }] } });
+      expect(created().category_ids).toBeUndefined();
+      await service.update('blog', 'b1', { category_ids: [] });
+      expect(updated()).toMatchObject({ categories: { set: [] } });
+    });
+
+    it('takes only earlier addresses of the blog', async () => {
+      await service.create('blog', { title: 'A', content: 'x', old_addresses: ['/blogs?journal_blog_post_id=54', '/blogs/Sara,Chef,2025'] });
+      expect(created().old_addresses).toHaveLength(2);
+      await expect(service.create('blog', { title: 'A', content: 'x', old_addresses: ['//evil.example'] })).rejects.toBeInstanceOf(BadRequestException);
+    });
+
+    it('makes the address of a category from its name', async () => {
+      await service.create('blog-categories', { name: 'Festivals & Culture' });
+      expect(prisma.websiteBlogCategory.create.mock.calls[0][0].data.slug).toBe('festivals-and-culture');
+    });
+
+    it('previews without saving', () => {
+      expect(service.previewArticle({ content: '<h1>A</h1><form></form>', content_format: 'HTML', content_css: 'h2{color:red}' })).toEqual({
+        html: '<h2>A</h2>', css: '.blog-own-preview h2{color:red}', scope: 'blog-own-preview', removed: ['a form'],
+      });
+    });
+
+    it('shows a clean article to the website, with its CSS limited, and without internal details', async () => {
+      prisma.websiteBlogPost.findFirst.mockResolvedValue({
+        ...existing, id: '1a2b3c4d-0000-4000-8000-000000000000', content_format: 'HTML', content: '<p>x</p><script>bad()</script>', content_css: 'p{color:red}',
+        focus_keyword: 'secret plan', old_addresses: ['/blogs/x'], categories: [],
+      });
+      const post = await service.publicBlogPost('gold-care');
+      expect(post).toMatchObject({ content: '<p>x</p>', content_css: '.blog-own-1a2b3c4d p{color:red}', content_scope: 'blog-own-1a2b3c4d' });
+      expect(post).not.toHaveProperty('focus_keyword');
+      expect(post).not.toHaveProperty('old_addresses');
+    });
+  });
+
   describe('settings', () => {
     it('returns empty defaults before anything is saved', async () => {
       prisma.websiteSettings.findUnique.mockResolvedValue(null);
@@ -213,6 +317,11 @@ describe('WebsiteContentService', () => {
       const where = prisma.websiteBlogPost.findFirst.mock.calls[0][0].where;
       expect(where.status).toBe(Status.ACTIVE);
       expect(where.published_at.lte).toBeInstanceOf(Date);
+    });
+
+    it('gives articles of the same day a fixed place, so that no page misses or repeats one', async () => {
+      await service.publicBlog({ page: 2 });
+      expect(prisma.websiteBlogPost.findMany.mock.lastCall[0].orderBy).toEqual([{ published_at: 'desc' }, { id: 'asc' }]);
     });
 
     it('blog list is paginated with metadata', async () => {

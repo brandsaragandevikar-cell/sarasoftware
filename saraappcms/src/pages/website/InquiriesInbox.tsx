@@ -4,6 +4,7 @@ import { PageJump } from '../../components/DataTable/PageJump';
 import { useAuthStore } from '../../store/authStore';
 import { INQUIRY_STATUS, INQUIRY_TYPES } from './websiteConfig';
 import { inputClass, websiteApi } from './websiteApi';
+import { showDateTime, showDayMonthTime } from '../../utils/date';
 
 type Inquiry = {
   id: string;
@@ -162,7 +163,7 @@ export function InquiriesInbox() {
                     className={`cursor-pointer hover:bg-fg/[0.03] ${selected?.id === row.id ? 'bg-info-500/5' : ''}`}
                   >
                     <td className="whitespace-nowrap px-4 py-3 text-ink-400">
-                      {new Date(row.created_at).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}
+                      {showDayMonthTime(row.created_at)}
                     </td>
                     <td className="px-4 py-3">
                       <p className="font-semibold text-heading">{row.name || '-'}</p>
@@ -200,7 +201,7 @@ export function InquiriesInbox() {
             <div className="flex items-start justify-between gap-2">
               <div>
                 <p className="text-lg font-semibold text-heading">{selected.name || 'No name'}</p>
-                <p className="text-[13px] text-ink-500">{INQUIRY_TYPES[selected.type] ?? selected.type} · {new Date(selected.created_at).toLocaleString('en-IN')}</p>
+                <p className="text-[13px] text-ink-500">{INQUIRY_TYPES[selected.type] ?? selected.type} · {showDateTime(selected.created_at)}</p>
               </div>
               {statusBadge(selected.status)}
             </div>

@@ -3,6 +3,8 @@ import { CheckCircle2, Download, Search } from 'lucide-react';
 import { exportToExcel } from '../../utils/excel';
 import { ApiError, linkButton, useImportApi } from './importApi';
 import { BigButton, ErrorBox, FilePicker, Stat } from './shared';
+import { indiaDay } from '../../utils/date';
+import { askConfirm } from '../../store/askStore';
 
 interface EditRow {
   row: number;
@@ -69,11 +71,12 @@ export function EditProducts({ onSaved }: { onSaved: () => void }) {
       setAdd(new Set(next.rows.filter((r) => r.action === 'create').map((r) => r.row)));
     });
 
-  const save = () => {
+  const save = async () => {
     if (remove.size > 0) {
       const skus = deletes.filter((r) => remove.has(r.row)).map((r) => r.sku);
       const names = skus.slice(0, 10).join(', ') + (skus.length > 10 ? ` and ${skus.length - 10} more` : '');
-      if (!window.confirm(`Delete ${skus.length} product(s)?\n\n${names}\n\nThey disappear from the website, the app and the CMS.`)) return;
+      const text = `${names}\n\nThey disappear from the website, the app and the CMS.`;
+      if (!(await askConfirm({ title: `Delete ${skus.length} ${skus.length === 1 ? 'product' : 'products'}?`, text, yes: 'Delete', danger: true }))) return;
     }
     void api.run('save', async () => {
       try {
@@ -114,7 +117,7 @@ export function EditProducts({ onSaved }: { onSaved: () => void }) {
             type="button"
             className={linkButton}
             disabled={api.busy !== null}
-            onClick={() => void api.run('download', () => api.download('/export', `all-products-${new Date().toLocaleDateString('en-CA')}.xlsx`))}
+            onClick={() => void api.run('download', () => api.download('/export', `all-products-${indiaDay()}.xlsx`))}
           >
             <Download className="w-4 h-4" /> {api.busy === 'download' ? 'Preparing...' : 'Download all products'}
           </button>
@@ -198,7 +201,7 @@ export function EditProducts({ onSaved }: { onSaved: () => void }) {
           />
 
           {updates.length + creates.length + deletes.length > 0 && (
-            <BigButton tone="success" busy={api.busy === 'save'} disabled={chosen === 0 || api.busy !== null} onClick={save}>
+            <BigButton tone="success" busy={api.busy === 'save'} disabled={chosen === 0 || api.busy !== null} onClick={() => void save()}>
               {api.busy === 'save' ? 'Saving...' : `Submit: ${replace.size} replace, ${add.size} add, ${remove.size} delete`}
             </BigButton>
           )}

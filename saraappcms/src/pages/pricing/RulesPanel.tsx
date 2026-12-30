@@ -5,6 +5,9 @@ import { useAuthStore } from '../../store/authStore';
 import { apiRequest } from '../../utils/api';
 import { purityLabel } from '../../utils/liveRates';
 import { CARD, INPUT, LABEL, PRIMARY, SECONDARY, errorText, rupees } from './ui';
+import { indiaInputToIso, showDateTime } from '../../utils/date';
+import { askText } from '../../store/askStore';
+import { notify } from '../../utils/notify';
 
 type RuleType = 'MAKING' | 'DISCOUNT' | 'GST';
 type Method = 'PERCENT' | 'PER_GRAM' | 'FIXED';
@@ -69,7 +72,6 @@ const target = (rule: Rule) => {
   ].filter(Boolean);
   return `${parts.join(', ') || 'All products'}${rule.branch ? ` (${rule.branch.name} only)` : ''}`;
 };
-const date = (value: string) => new Date(value).toLocaleString('en-IN');
 
 export function RulesPanel() {
   const { token, user } = useAuthStore();
@@ -110,7 +112,7 @@ export function RulesPanel() {
       await load();
       return true;
     } catch (err) {
-      alert(errorText(err));
+      notify.error(err);
       return false;
     } finally {
       setBusy(false);
@@ -119,7 +121,7 @@ export function RulesPanel() {
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
-    const iso = (v: string) => (v ? new Date(v).toISOString() : undefined);
+    const iso = (v: string) => (v ? indiaInputToIso(v) : undefined);
     const saved = await send('/pricing/rules', {
       type: form.type,
       method: form.type === 'GST' ? 'PERCENT' : form.method,
@@ -137,16 +139,16 @@ export function RulesPanel() {
     if (saved) {
       setForm(EMPTY);
       setFormOpen(false);
-      alert('Saved. The rule starts after another Admin approves it.');
+      notify.done('Saved. The rule starts after another Admin approves it.');
     }
   };
 
   const reject = async (rule: Rule) => {
-    const note = prompt('Reason (optional):', '');
+    const note = await askText({ title: 'Reject this rule?', label: 'Reason (optional):', yes: 'Reject' });
     if (note !== null) await send(`/pricing/rules/${rule.id}/reject`, { note: note || undefined });
   };
   const stop = async (rule: Rule) => {
-    const reason = prompt('Why should this rule stop?', '');
+    const reason = await askText({ title: 'Stop this rule?', label: 'Why should this rule stop?', required: true, yes: 'Stop rule' });
     if (reason) await send(`/pricing/rules/${rule.id}/stop`, { reason });
   };
 
@@ -284,7 +286,7 @@ export function RulesPanel() {
                   </p>
                   <p className="text-ink-200">{target(r)}</p>
                   <p className="text-ink-400">
-                    {r.state === 'PENDING' ? 'Start' : 'From'} {date(r.starts_at)}{r.ends_at ? ` to ${date(r.ends_at)}` : ''}
+                    {r.state === 'PENDING' ? 'Start' : 'From'} {showDateTime(r.starts_at)}{r.ends_at ? ` to ${showDateTime(r.ends_at)}` : ''}
                   </p>
                   <p className="text-ink-400">
                     Asked by {r.requested_by.name}{r.decided_by ? `, ${r.state === 'REJECTED' ? 'rejected' : 'approved'} by ${r.decided_by.name}` : ''}{r.reason ? `. Reason: ${r.reason}` : ''}
@@ -344,7 +346,7 @@ function PriceTestBox({ categories, branches }: { categories: Person[]; branches
       });
       setResult(res.data ?? res);
     } catch (err) {
-      alert(errorText(err));
+      notify.error(err);
     }
   };
 

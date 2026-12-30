@@ -3,6 +3,8 @@ import { History, Loader2, Search } from 'lucide-react';
 import { useAuthStore } from '../store/authStore';
 import { apiRequest } from '../utils/api';
 import { purityLabel } from '../utils/liveRates';
+import { showDateTime } from '../utils/date';
+import { notify } from '../utils/notify';
 
 interface StockSummaryData {
   totalLivePieces: number;
@@ -86,7 +88,7 @@ export default function StockLedger() {
       );
       setHistoryData(res.data);
     } catch (err) {
-      alert(err instanceof Error ? err.message : 'Failed to load piece history');
+      notify.error(err, 'Failed to load piece history');
     }
   };
 
@@ -244,7 +246,7 @@ export default function StockLedger() {
                   <div className="flex justify-between items-center">
                     <span className="font-mono font-bold text-gold-400">{entry.voucher_type}</span>
                     <span className="text-ink-500">
-                      {new Date(entry.created_at).toLocaleString('en-IN')}
+                      {showDateTime(entry.created_at)}
                     </span>
                   </div>
                   <div className="text-heading">

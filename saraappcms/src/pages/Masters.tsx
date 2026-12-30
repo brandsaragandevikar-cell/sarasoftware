@@ -1,9 +1,13 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Building2, Layers, Plus, Store, Truck, Loader2 } from 'lucide-react';
+import { SelectField, TextField } from '../components/form/fields';
+import { useZodForm } from '../components/form/useZodForm';
 import { useAuthStore } from '../store/authStore';
 import { useSyncedBranches } from '../store/branchStore';
 import { getRolePermissionSpec } from '../config/rolePermissions';
 import { apiRequest } from '../utils/api';
+import { counterSchema, departmentSchema, supplierSchema } from '../utils/formSchemas';
+import { notify } from '../utils/notify';
 
 interface Supplier {
   id: string;
@@ -33,6 +37,10 @@ interface SellingCounter {
   branch: { id: string; code: string; name: string };
 }
 
+const NO_SUPPLIER = { code: '', name: '', contact_person: '', phone: '', gstin: '', city: '' };
+/** Written in capitals; the example in the empty box stays as it is */
+const CAPITALS = 'uppercase placeholder:normal-case';
+
 export default function Masters() {
   const { token, user } = useAuthStore();
   const perms = getRolePermissionSpec(user?.role);
@@ -46,25 +54,10 @@ export default function Masters() {
   const [counters, setCounters] = useState<SellingCounter[]>([]);
   const [departments, setDepartments] = useState<Department[]>([]);
 
-  // Supplier form
-  const [supForm, setSupForm] = useState({
-    code: '',
-    name: '',
-    contact_person: '',
-    phone: '',
-    gstin: '',
-    city: '',
-  });
-  // Counter form
-  const [ctrForm, setCtrForm] = useState({ branch_id: '', code: '', name: '' });
-  // Department form
-  const [deptForm, setDeptForm] = useState({
-    branch_id: '',
-    code: '',
-    name: '',
-    type: 'PURCHASE',
-  });
-  const [saving, setSaving] = useState(false);
+  // The forms live here and not in the tabs, so another tab keeps what was typed
+  const supplierForm = useZodForm(supplierSchema, NO_SUPPLIER);
+  const counterForm = useZodForm(counterSchema, { branch_id: '', code: '', name: '' });
+  const deptForm = useZodForm(departmentSchema, { branch_id: '', type: 'PURCHASE', code: '', name: '' });
 
   const loadAll = useCallback(async () => {
     setLoading(true);
@@ -86,59 +79,43 @@ export default function Masters() {
     void loadAll();
   }, [loadAll]);
 
-  const effectiveBranchForCounter = ctrForm.branch_id || branches[0]?.id || '';
-  const effectiveBranchForDept = deptForm.branch_id || branches[0]?.id || '';
+  // The first branch is chosen until the person chooses another, and again when the chosen one is no longer in the list
+  useEffect(() => {
+    if (branches.length === 0) return;
+    const inList = (id: string) => branches.some((b) => b.id === id);
+    if (!inList(counterForm.getValues('branch_id'))) counterForm.setValue('branch_id', branches[0].id);
+    if (!inList(deptForm.getValues('branch_id'))) deptForm.setValue('branch_id', branches[0].id);
+  }, [branches, counterForm, deptForm]);
 
-  const handleCreateSupplier = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setSaving(true);
+  const createSupplier = supplierForm.handleSubmit(async (values) => {
     try {
-      await apiRequest('/masters/suppliers', token, {
-        method: 'POST',
-        body: JSON.stringify(supForm),
-      });
-      setSupForm({ code: '', name: '', contact_person: '', phone: '', gstin: '', city: '' });
+      await apiRequest('/masters/suppliers', token, { method: 'POST', body: JSON.stringify(values) });
+      supplierForm.reset(NO_SUPPLIER);
       await loadAll();
     } catch (err) {
-      alert(err instanceof Error ? err.message : 'Failed to create supplier');
-    } finally {
-      setSaving(false);
+      notify.error(err, 'Failed to create supplier');
     }
-  };
+  });
 
-  const handleCreateCounter = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setSaving(true);
+  const createCounter = counterForm.handleSubmit(async (values) => {
     try {
-      await apiRequest('/masters/counters', token, {
-        method: 'POST',
-        body: JSON.stringify({ ...ctrForm, branch_id: effectiveBranchForCounter }),
-      });
-      setCtrForm({ branch_id: effectiveBranchForCounter, code: '', name: '' });
+      await apiRequest('/masters/counters', token, { method: 'POST', body: JSON.stringify(values) });
+      counterForm.reset({ branch_id: values.branch_id, code: '', name: '' });
       await loadAll();
     } catch (err) {
-      alert(err instanceof Error ? err.message : 'Failed to create counter');
-    } finally {
-      setSaving(false);
+      notify.error(err, 'Failed to create counter');
     }
-  };
+  });
 
-  const handleCreateDept = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setSaving(true);
+  const createDept = deptForm.handleSubmit(async (values) => {
     try {
-      await apiRequest('/masters/departments', token, {
-        method: 'POST',
-        body: JSON.stringify({ ...deptForm, branch_id: effectiveBranchForDept }),
-      });
-      setDeptForm({ branch_id: effectiveBranchForDept, code: '', name: '', type: 'PURCHASE' });
+      await apiRequest('/masters/departments', token, { method: 'POST', body: JSON.stringify(values) });
+      deptForm.reset({ branch_id: values.branch_id, type: 'PURCHASE', code: '', name: '' });
       await loadAll();
     } catch (err) {
-      alert(err instanceof Error ? err.message : 'Failed to create department');
-    } finally {
-      setSaving(false);
+      notify.error(err, 'Failed to create department');
     }
-  };
+  });
 
   return (
     <div className="pb-8 space-y-6">
@@ -197,64 +174,27 @@ export default function Masters() {
       ) : activeTab === 'SUPPLIERS' ? (
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
           <form
-            onSubmit={handleCreateSupplier}
+            noValidate
+            onSubmit={createSupplier}
             className="bg-surface border border-fg/10 rounded-2xl p-6 space-y-4 h-fit"
           >
             <h3 className="text-sm font-bold uppercase text-gold-400 flex items-center gap-2">
               <Plus className="w-4 h-4" /> Add Supplier
             </h3>
-            <input
-              type="text"
-              required
-              placeholder="Supplier Code (e.g. SUP-003)"
-              value={supForm.code}
-              onChange={(e) => setSupForm({ ...supForm, code: e.target.value.toUpperCase() })}
-              className="w-full bg-canvas border border-fg/10 rounded-lg px-3 py-2 text-sm text-heading"
-            />
-            <input
-              type="text"
-              required
-              placeholder="Supplier Legal Name"
-              value={supForm.name}
-              onChange={(e) => setSupForm({ ...supForm, name: e.target.value })}
-              className="w-full bg-canvas border border-fg/10 rounded-lg px-3 py-2 text-sm text-heading"
-            />
-            <input
-              type="text"
-              placeholder="Contact Person"
-              value={supForm.contact_person}
-              onChange={(e) => setSupForm({ ...supForm, contact_person: e.target.value })}
-              className="w-full bg-canvas border border-fg/10 rounded-lg px-3 py-2 text-sm text-heading"
-            />
+            <TextField label="Supplier Code" required placeholder="e.g. SUP-003" className={CAPITALS} error={supplierForm.formState.errors.code?.message} {...supplierForm.register('code')} />
+            <TextField label="Supplier Legal Name" required error={supplierForm.formState.errors.name?.message} {...supplierForm.register('name')} />
+            <TextField label="Contact Person" {...supplierForm.register('contact_person')} />
             <div className="grid grid-cols-2 gap-3">
-              <input
-                type="text"
-                placeholder="Phone"
-                value={supForm.phone}
-                onChange={(e) => setSupForm({ ...supForm, phone: e.target.value })}
-                className="w-full bg-canvas border border-fg/10 rounded-lg px-3 py-2 text-sm text-heading"
-              />
-              <input
-                type="text"
-                placeholder="City"
-                value={supForm.city}
-                onChange={(e) => setSupForm({ ...supForm, city: e.target.value })}
-                className="w-full bg-canvas border border-fg/10 rounded-lg px-3 py-2 text-sm text-heading"
-              />
+              <TextField label="Phone" {...supplierForm.register('phone')} />
+              <TextField label="City" {...supplierForm.register('city')} />
             </div>
-            <input
-              type="text"
-              placeholder="GSTIN (Optional)"
-              value={supForm.gstin}
-              onChange={(e) => setSupForm({ ...supForm, gstin: e.target.value.toUpperCase() })}
-              className="w-full bg-canvas border border-fg/10 rounded-lg px-3 py-2 text-sm text-heading font-mono"
-            />
+            <TextField label="GSTIN (Optional)" className={`font-mono ${CAPITALS}`} {...supplierForm.register('gstin')} />
             <button
               type="submit"
-              disabled={saving}
+              disabled={supplierForm.formState.isSubmitting}
               className="w-full py-2.5 bg-gold-500 hover:bg-gold-400 text-on-accent font-bold rounded-xl text-sm"
             >
-              {saving ? 'Saving...' : 'Save Supplier'}
+              {supplierForm.formState.isSubmitting ? 'Saving...' : 'Save Supplier'}
             </button>
           </form>
 
@@ -287,46 +227,28 @@ export default function Masters() {
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
           {perms.canEditBranches && (
             <form
-              onSubmit={handleCreateCounter}
+              noValidate
+              onSubmit={createCounter}
               className="bg-surface border border-fg/10 rounded-2xl p-6 space-y-4 h-fit"
             >
               <h3 className="text-sm font-bold uppercase text-gold-400 flex items-center gap-2">
                 <Plus className="w-4 h-4" /> Add Selling Counter
               </h3>
-              <select
-                required
-                value={effectiveBranchForCounter}
-                onChange={(e) => setCtrForm({ ...ctrForm, branch_id: e.target.value })}
-                className="w-full bg-canvas border border-fg/10 rounded-lg px-3 py-2 text-sm text-heading"
-              >
+              <SelectField label="Branch" required error={counterForm.formState.errors.branch_id?.message} {...counterForm.register('branch_id')}>
                 {branches.map((b) => (
                   <option key={b.id} value={b.id}>
                     {b.name} ({b.code})
                   </option>
                 ))}
-              </select>
-              <input
-                type="text"
-                required
-                placeholder="Counter Code (e.g. CTR-03)"
-                value={ctrForm.code}
-                onChange={(e) => setCtrForm({ ...ctrForm, code: e.target.value.toUpperCase() })}
-                className="w-full bg-canvas border border-fg/10 rounded-lg px-3 py-2 text-sm text-heading"
-              />
-              <input
-                type="text"
-                required
-                placeholder="Counter Name (e.g. Diamond Counter)"
-                value={ctrForm.name}
-                onChange={(e) => setCtrForm({ ...ctrForm, name: e.target.value })}
-                className="w-full bg-canvas border border-fg/10 rounded-lg px-3 py-2 text-sm text-heading"
-              />
+              </SelectField>
+              <TextField label="Counter Code" required placeholder="e.g. CTR-03" className={CAPITALS} error={counterForm.formState.errors.code?.message} {...counterForm.register('code')} />
+              <TextField label="Counter Name" required placeholder="e.g. Diamond Counter" error={counterForm.formState.errors.name?.message} {...counterForm.register('name')} />
               <button
                 type="submit"
-                disabled={saving}
+                disabled={counterForm.formState.isSubmitting}
                 className="w-full py-2.5 bg-gold-500 hover:bg-gold-400 text-on-accent font-bold rounded-xl text-sm"
               >
-                {saving ? 'Saving...' : 'Create Selling Counter'}
+                {counterForm.formState.isSubmitting ? 'Saving...' : 'Create Selling Counter'}
               </button>
             </form>
           )}
@@ -361,57 +283,35 @@ export default function Masters() {
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
           {perms.canEditBranches && (
             <form
-              onSubmit={handleCreateDept}
+              noValidate
+              onSubmit={createDept}
               className="bg-surface border border-fg/10 rounded-2xl p-6 space-y-4 h-fit"
             >
               <h3 className="text-sm font-bold uppercase text-gold-400 flex items-center gap-2">
                 <Plus className="w-4 h-4" /> Add Department
               </h3>
-              <select
-                required
-                value={effectiveBranchForDept}
-                onChange={(e) => setDeptForm({ ...deptForm, branch_id: e.target.value })}
-                className="w-full bg-canvas border border-fg/10 rounded-lg px-3 py-2 text-sm text-heading"
-              >
+              <SelectField label="Branch" required error={deptForm.formState.errors.branch_id?.message} {...deptForm.register('branch_id')}>
                 {branches.map((b) => (
                   <option key={b.id} value={b.id}>
                     {b.name} ({b.code})
                   </option>
                 ))}
-              </select>
-              <select
-                value={deptForm.type}
-                onChange={(e) => setDeptForm({ ...deptForm, type: e.target.value })}
-                className="w-full bg-canvas border border-fg/10 rounded-lg px-3 py-2 text-sm text-heading"
-              >
+              </SelectField>
+              <SelectField label="Type" {...deptForm.register('type')}>
                 <option value="PURCHASE">PURCHASE</option>
                 <option value="BARCODE">BARCODE</option>
                 <option value="SELLING_COUNTER">SELLING_COUNTER</option>
                 <option value="BILLING">BILLING</option>
                 <option value="AUDIT">AUDIT</option>
-              </select>
-              <input
-                type="text"
-                required
-                placeholder="Department Code"
-                value={deptForm.code}
-                onChange={(e) => setDeptForm({ ...deptForm, code: e.target.value.toUpperCase() })}
-                className="w-full bg-canvas border border-fg/10 rounded-lg px-3 py-2 text-sm text-heading"
-              />
-              <input
-                type="text"
-                required
-                placeholder="Department Name"
-                value={deptForm.name}
-                onChange={(e) => setDeptForm({ ...deptForm, name: e.target.value })}
-                className="w-full bg-canvas border border-fg/10 rounded-lg px-3 py-2 text-sm text-heading"
-              />
+              </SelectField>
+              <TextField label="Department Code" required className={CAPITALS} error={deptForm.formState.errors.code?.message} {...deptForm.register('code')} />
+              <TextField label="Department Name" required error={deptForm.formState.errors.name?.message} {...deptForm.register('name')} />
               <button
                 type="submit"
-                disabled={saving}
+                disabled={deptForm.formState.isSubmitting}
                 className="w-full py-2.5 bg-gold-500 hover:bg-gold-400 text-on-accent font-bold rounded-xl text-sm"
               >
-                {saving ? 'Saving...' : 'Create Department'}
+                {deptForm.formState.isSubmitting ? 'Saving...' : 'Create Department'}
               </button>
             </form>
           )}

@@ -7,6 +7,8 @@ import { AddProducts } from './AddProducts';
 import { EditProducts } from './EditProducts';
 import { ApiError, linkButton, useImportApi } from './importApi';
 import { ErrorBox } from './shared';
+import { showDateTime } from '../../utils/date';
+import { askConfirm } from '../../store/askStore';
 
 interface LastUpload {
   id: string;
@@ -58,21 +60,22 @@ export function ProductExcel() {
   };
 
   const last = state?.last;
-  const undo = () => {
+  const undo = async () => {
     if (!last) return;
     const parts = [
       last.added && `${last.added} added product(s) are removed`,
       last.replaced && `${last.replaced} changed product(s) get their old values back`,
       last.deleted && `${last.deleted} deleted product(s) come back`,
     ].filter(Boolean);
-    if (!window.confirm(`Undo the upload of ${last.file_name}?\n\n${parts.join('\n')}`)) return;
+    if (!(await askConfirm({ title: 'Undo this upload?', text: `Undo the upload of ${last.file_name}?\n\n${parts.join('\n')}`, yes: 'Undo' }))) return;
     void api.run('undo', async () => {
       const send = (force: boolean) =>
         api.request(`/${last.id}/undo`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ force }) });
       try {
         await send(false);
       } catch (err) {
-        if (!(err instanceof ApiError && err.code === 'CHANGED_SINCE') || !window.confirm(`${err.message}\n\nUndo anyway?`)) throw err;
+        const changedSince = err instanceof ApiError && err.code === 'CHANGED_SINCE';
+        if (!changedSince || !(await askConfirm({ title: 'Undo anyway?', text: err.message, yes: 'Undo anyway', danger: true }))) throw err;
         await send(true);
       }
       setMessage('The last upload was undone. All its products are as they were before.');
@@ -118,12 +121,12 @@ export function ProductExcel() {
           <div className="text-sm">
             <p className="text-heading font-medium">Last upload: {last.file_name}</p>
             <p className="text-ink-500 mt-1">
-              {new Date(last.started_at).toLocaleString('en-IN')} by {last.uploaded_by}. {last.added} added, {last.replaced} replaced, {last.deleted} deleted.
+              {showDateTime(last.started_at)} by {last.uploaded_by}. {last.added} added, {last.replaced} replaced, {last.deleted} deleted.
               {last.undone && ' This upload was undone.'}
             </p>
           </div>
           {last.can_undo && (role === 'ADMIN' || role === 'SUPER_ADMIN') && (
-            <button type="button" className={linkButton} disabled={api.busy !== null} onClick={undo}>
+            <button type="button" className={linkButton} disabled={api.busy !== null} onClick={() => void undo()}>
               <Undo2 className="w-4 h-4" /> {api.busy === 'undo' ? 'Undoing...' : 'Undo last upload'}
             </button>
           )}

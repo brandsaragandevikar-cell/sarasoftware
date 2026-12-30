@@ -25,6 +25,9 @@ import { SummaryCards } from '../components/DataTable/SummaryCards';
 import { API_BASE } from '../utils/api';
 import { PasswordInput } from '../components/PasswordInput';
 import { ImageField } from './website/ImageField';
+import { indiaDay, indiaInputToIso, showDate } from '../utils/date';
+import { askConfirm } from '../store/askStore';
+import { notify } from '../utils/notify';
 
 const EMPTY_WEB = { slug: '', whatsapp: '', email: '', opening_hours: '', map_url: '', latitude: '', longitude: '', image_url: '', website_description: '' };
 type WebFields = typeof EMPTY_WEB;
@@ -174,7 +177,7 @@ export default function Branches() {
   const [transferTargetEmployee, setTransferTargetEmployee] = useState<any | null>(null);
   const [transferForm, setTransferForm] = useState({
     destination_branch_id: '',
-    effective_date: new Date().toISOString().slice(0, 10),
+    effective_date: indiaDay(),
     reason: '',
   });
   const [transferring, setTransferring] = useState(false);
@@ -211,7 +214,7 @@ export default function Branches() {
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!token) return alert('No auth token found. Please log in again.');
+    if (!token) return notify.error('No auth token found. Please log in again.');
 
     setSaving(true);
     try {
@@ -243,15 +246,16 @@ export default function Branches() {
       setIsModalOpen(false);
       await refreshBranches();
     } catch (err: any) {
-      alert(err.message);
+      notify.error(err);
     } finally {
       setSaving(false);
     }
   };
 
   const handleDelete = async (id: string) => {
-    if (!token) return alert('No auth token found.');
-    if (!confirm('Are you sure you want to deactivate this branch? Schemes and payments will remain preserved.')) return;
+    if (!token) return notify.error('No auth token found.');
+    const text = 'Are you sure you want to deactivate this branch? Schemes and payments will remain preserved.';
+    if (!(await askConfirm({ title: 'Deactivate this branch?', text, yes: 'Deactivate', danger: true }))) return;
 
     try {
       const res = await fetch(`${API_BASE}/admin/branches/${id}`, {
@@ -266,7 +270,7 @@ export default function Branches() {
 
       await refreshBranches();
     } catch (err: any) {
-      alert(err.message);
+      notify.error(err);
     }
   };
 
@@ -280,7 +284,7 @@ export default function Branches() {
       const data = await res.json();
       setRosterData(data);
     } catch (e) {
-      alert('Failed to load staff roster');
+      notify.error('Failed to load staff roster');
     } finally {
       setLoadingRoster(false);
     }
@@ -303,7 +307,7 @@ export default function Branches() {
       }
       setIsAssignModalOpen(true);
     } catch (e) {
-      alert('Failed to load available staff');
+      notify.error('Failed to load available staff');
     }
   };
 
@@ -335,7 +339,7 @@ export default function Branches() {
       handleOpenStaffRoster(selectedBranchForStaff);
       await refreshBranches();
     } catch (err: any) {
-      alert(err.message);
+      notify.error(err);
     } finally {
       setAssigning(false);
     }
@@ -345,7 +349,7 @@ export default function Branches() {
     e.preventDefault();
     if (!selectedBranchForStaff) return;
     if (!isValidIndianMobile(newStaffForm.mobile)) {
-      alert(INDIAN_MOBILE_ERROR);
+      notify.check(INDIAN_MOBILE_ERROR);
       return;
     }
     setCreatingStaff(true);
@@ -378,7 +382,7 @@ export default function Branches() {
       handleOpenStaffRoster(selectedBranchForStaff);
       await refreshBranches();
     } catch (err: any) {
-      alert(err.message);
+      notify.error(err);
     } finally {
       setCreatingStaff(false);
     }
@@ -389,7 +393,7 @@ export default function Branches() {
     const dest = branches.find((b) => b.id !== selectedBranchForStaff?.id);
     setTransferForm({
       destination_branch_id: dest?.id || '',
-      effective_date: new Date().toISOString().slice(0, 10),
+      effective_date: indiaDay(),
       reason: '',
     });
     setIsTransferModalOpen(true);
@@ -409,7 +413,8 @@ export default function Branches() {
         body: JSON.stringify({
           employee_id: transferTargetEmployee.employeeId,
           destination_branch_id: transferForm.destination_branch_id,
-          effective_date: transferForm.effective_date,
+          // Midnight in India; the server reads a day without a time as 5:30 am
+          effective_date: indiaInputToIso(`${transferForm.effective_date}T00:00`),
           reason: transferForm.reason,
         }),
       });
@@ -424,9 +429,9 @@ export default function Branches() {
         handleOpenStaffRoster(selectedBranchForStaff);
       }
       await refreshBranches();
-      alert('Employee transferred successfully. Historical attribution remains preserved.');
+      notify.done('Employee transferred successfully. Historical attribution remains preserved.');
     } catch (err: any) {
-      alert(err.message);
+      notify.error(err);
     } finally {
       setTransferring(false);
     }
@@ -442,7 +447,7 @@ export default function Branches() {
       const data = await res.json();
       setTransferHistoryList(data.data || []);
     } catch (e) {
-      alert('Failed to load transfer history');
+      notify.error('Failed to load transfer history');
     } finally {
       setLoadingHistory(false);
     }
@@ -874,7 +879,7 @@ export default function Branches() {
                                     </div>
                                     {emp.effectiveFrom && (
                                       <div className="text-[11px] text-ink-500">
-                                        Active since {new Date(emp.effectiveFrom).toLocaleDateString('en-IN')}
+                                        Active since {showDate(emp.effectiveFrom)}
                                       </div>
                                     )}
                                   </div>
@@ -1225,7 +1230,7 @@ export default function Branches() {
                     {transferHistoryList.map((h) => (
                       <tr key={h.id} className="hover:bg-fg/[0.02]">
                         <td className="py-3 px-3 text-ink-400">
-                          {new Date(h.effectiveAt).toLocaleDateString('en-IN')}
+                          {showDate(h.effectiveAt)}
                         </td>
                         <td className="py-3 px-3 font-bold text-heading">
                           {h.employeeName} ({h.employeeCode})

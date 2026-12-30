@@ -104,6 +104,18 @@ describe('ProductsService', () => {
     expect(result.meta.totalPages).toBe(1);
   });
 
+  it.each(['newest', 'featured', 'name_asc', 'price_asc', 'price_desc'])(
+    'gives products that are equal in the order "%s" a fixed place, so that no page misses or repeats one',
+    async (sort) => {
+      prisma.product.count.mockResolvedValue(0);
+      prisma.product.findMany.mockResolvedValue([]);
+
+      await service.findAll({ page: 2, limit: 10, sort: sort as any });
+
+      expect(prisma.product.findMany.mock.lastCall[0].orderBy.at(-1)).toEqual({ id: 'asc' });
+    },
+  );
+
   it('should throw NotFoundException if product is not found in findOne', async () => {
     prisma.product.findUnique.mockResolvedValue(null);
 

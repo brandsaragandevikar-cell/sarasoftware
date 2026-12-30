@@ -1,10 +1,11 @@
-import { useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { ExternalLink } from 'lucide-react';
 import { useAuthStore } from '../store/authStore';
 import { ResourceManager } from './website/ResourceManager';
 import { SettingsPanel } from './website/SettingsPanel';
 import { GoldRateTablePanel } from './website/GoldRateTablePanel';
 import { InquiriesInbox } from './website/InquiriesInbox';
+import { BlogList } from './website/blog/BlogList';
 import { RESOURCES, WEBSITE_CONTENT_ROLES, WEBSITE_INQUIRY_ROLES } from './website/websiteConfig';
 import { WEBSITE_ORIGIN } from './website/websiteApi';
 
@@ -16,11 +17,14 @@ export default function WebsiteContent() {
 
   const tabs = [
     ...(canSeeInquiries ? [{ key: 'inquiries', label: 'Inquiries' }] : []),
-    ...(canEdit ? RESOURCES.map((r) => ({ key: r.key, label: r.label })) : []),
+    // Blog stands before Gallery and has its own list and article page
+    ...(canEdit ? RESOURCES.flatMap((r) => [...(r.key === 'gallery' ? [{ key: 'blog', label: 'Blog' }] : []), { key: r.key, label: r.label }]) : []),
     ...(canEdit ? [{ key: 'gold-rate-table', label: 'Gold Rate Table' }] : []),
     ...(canEdit ? [{ key: 'settings', label: 'Settings' }] : []),
   ];
-  const [tab, setTab] = useState(tabs[0]?.key ?? '');
+  // In the address, so that Back, a reload and the article page lead to the same tab
+  const [params, setParams] = useSearchParams();
+  const tab = (tabs.find((t) => t.key === params.get('tab')) ?? tabs[0])?.key ?? '';
   const resource = RESOURCES.find((r) => r.key === tab);
 
   return (
@@ -39,7 +43,7 @@ export default function WebsiteContent() {
         {tabs.map((t) => (
           <button
             key={t.key}
-            onClick={() => setTab(t.key)}
+            onClick={() => setParams({ tab: t.key }, { replace: true })}
             className={`whitespace-nowrap border-b-2 px-4 py-2.5 text-[14px] transition ${tab === t.key ? 'border-info-500 text-heading' : 'border-transparent text-ink-400 hover:text-heading'}`}
           >
             {t.label}
@@ -50,6 +54,7 @@ export default function WebsiteContent() {
       {tab === 'inquiries' && <InquiriesInbox />}
       {tab === 'gold-rate-table' && <GoldRateTablePanel />}
       {tab === 'settings' && <SettingsPanel />}
+      {tab === 'blog' && <BlogList />}
       {resource && <ResourceManager key={resource.key} def={resource} />}
       {tabs.length === 0 && <p className="text-ink-500">You do not have access to website content.</p>}
     </div>

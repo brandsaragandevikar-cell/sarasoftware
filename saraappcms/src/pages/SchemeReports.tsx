@@ -18,6 +18,9 @@ import { useSyncedBranches } from '../store/branchStore';
 import { formatIndianPhone } from '../utils/phone';
 import { API_BASE } from '../utils/api';
 import { exportToExcel } from '../utils/excel';
+import { showDate } from '../utils/date';
+import { askConfirm } from '../store/askStore';
+import { notify } from '../utils/notify';
 
 const MonthlyCollectionChart = lazy(() => import('../components/charts/Charts').then((m) => ({ default: m.MonthlyCollectionChart })));
 const BranchCollectionChart = lazy(() => import('../components/charts/Charts').then((m) => ({ default: m.BranchCollectionChart })));
@@ -201,7 +204,7 @@ export default function SchemeReports() {
       const json = await res.json();
       setSelectedSchemeStatement(json.data);
     } catch {
-      alert('Failed to load passbook statement');
+      notify.error('Failed to load passbook statement');
     } finally {
       setLoadingStatement(false);
     }
@@ -222,14 +225,13 @@ export default function SchemeReports() {
       document.body.removeChild(link);
       URL.revokeObjectURL(url);
     } catch {
-      alert('PDF download failed');
+      notify.error('PDF download failed');
     }
   };
 
   const handleApproveCancellation = async (schemeId: string, schemeNumber: string) => {
-    if (!confirm(`Approve cancellation for ${schemeNumber}? Customer will receive paid principal refund with 0% deductions (no gold or 80% benefit).`)) {
-      return;
-    }
+    const text = `Approve cancellation for ${schemeNumber}? Customer will receive paid principal refund with 0% deductions (no gold or 80% benefit).`;
+    if (!(await askConfirm({ title: 'Approve this cancellation?', text, yes: 'Approve', danger: true }))) return;
     try {
       const res = await fetch(`${API_BASE}/schemes/${schemeId}/cancel-approve`, {
         method: 'POST',
@@ -242,7 +244,7 @@ export default function SchemeReports() {
       if (!res.ok) throw new Error('Approval failed');
       await Promise.all([fetchSchemesList(), fetchReports()]);
     } catch {
-      alert('Failed to approve cancellation');
+      notify.error('Failed to approve cancellation');
     }
   };
 
@@ -253,9 +255,9 @@ export default function SchemeReports() {
         headers: { Authorization: `Bearer ${token}` },
       });
       await Promise.all([fetchReports(), activeTab === 'SCHEMES' ? fetchSchemesList() : Promise.resolve()]);
-      alert('Scheme lifecycles synced (maturity, 1st-of-month bonus credits, and overdue 15th checks).');
+      notify.done('Scheme lifecycles synced (maturity, 1st-of-month bonus credits, and overdue 15th checks).');
     } catch {
-      alert('Lifecycle sync failed');
+      notify.error('Lifecycle sync failed');
     }
   };
 
@@ -285,7 +287,7 @@ export default function SchemeReports() {
       setSipConfig(json.data);
       setConfigMsg('Configuration updated! Existing enrolled accounts remain unchanged.');
     } catch (err: any) {
-      alert(err.message || 'Failed to update configuration');
+      notify.error(err, 'Failed to update configuration');
     } finally {
       setSavingConfig(false);
     }
@@ -1112,7 +1114,7 @@ export default function SchemeReports() {
                       </td>
                       <td className="py-3 px-3 text-right font-bold">₹{inst.amount.toLocaleString('en-IN')}</td>
                       <td className="py-3 px-3 text-ink-400">
-                        {inst.paidAt ? new Date(inst.paidAt).toLocaleDateString('en-IN') : '-'}
+                        {showDate(inst.paidAt)}
                       </td>
                       <td className="py-3 px-3 text-right text-ink-300">
                         {inst.goldRatePer10Gm

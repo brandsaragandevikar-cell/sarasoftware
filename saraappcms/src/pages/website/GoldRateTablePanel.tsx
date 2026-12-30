@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { AlertCircle, CheckCircle2, Loader2 } from 'lucide-react';
 import { useAuthStore } from '../../store/authStore';
 import { inputClass, websiteApi } from './websiteApi';
+import { showDateTime } from '../../utils/date';
 
 type MonthRate = { month: number; rate_per_gram: number | null; rate_per_10g: number | null };
 type RatesResponse = { months: MonthRate[]; updated_at: string | null };
@@ -99,7 +100,7 @@ export function GoldRateTablePanel() {
           </tbody>
         </table>
       </div>
-      {updatedAt && <p className="text-xs text-ink-500">Last saved: {new Date(updatedAt).toLocaleString('en-IN')}</p>}
+      {updatedAt && <p className="text-xs text-ink-500">Last saved: {showDateTime(updatedAt)}</p>}
       {message && (
         <div className={`flex items-start gap-2 rounded-lg border p-3 text-sm ${message.ok ? 'border-success-500/20 bg-success-500/10 text-success-300' : 'border-danger-500/20 bg-danger-500/10 text-danger-400'}`}>
           {message.ok ? <CheckCircle2 className="mt-0.5 h-4 w-4" /> : <AlertCircle className="mt-0.5 h-4 w-4" />}

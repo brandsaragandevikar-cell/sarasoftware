@@ -15,7 +15,8 @@ import {
   type Testimonial,
 } from '@/config/site';
 import { isActiveWindow, num, str } from '@/lib/utils/format';
-import { absoluteMediaUrl, apiGet, unwrapData } from './client';
+import { absoluteMediaUrl, apiGet, apiGetWithStatus, backendOrigin, unwrapData } from './client';
+import { prepareArticle, type PreparedArticle } from '@/lib/content/article';
 import { parseContent, type PageBlock } from '@/lib/content/parse';
 
 export type { PageBlock };
@@ -213,10 +214,22 @@ export type BlogSummary = {
   excerpt?: string;
   coverImage?: string;
   author?: string;
+  bannerImage?: string;
   tags: string[];
+  categories: { name: string; slug: string }[];
   publishedAt?: string;
+  updatedAt?: string;
 };
-export type BlogPost = BlogSummary & { body: PageBlock[]; seoTitle?: string; seoDescription?: string; updatedAt?: string };
+export type BlogPost = BlogSummary & {
+  /** Plain text articles */
+  body: PageBlock[];
+  /** Articles of the visual editor or with own HTML; `css` works only inside the class `scope` */
+  article?: PreparedArticle & { css: string; scope: string };
+  words: number;
+  seoTitle?: string;
+  seoDescription?: string;
+};
+export type BlogCategory = { name: string; slug: string; description?: string; articles: number };
 
 function mapBlogSummary(r: Raw): BlogSummary | null {
   const slug = str(r.slug);
@@ -228,14 +241,20 @@ function mapBlogSummary(r: Raw): BlogSummary | null {
     excerpt: str(r.excerpt),
     coverImage: absoluteMediaUrl(str(r.cover_image)),
     author: str(r.author),
+    bannerImage: absoluteMediaUrl(str(r.banner_image)),
     tags: Array.isArray(r.tags) ? r.tags.filter((t): t is string => typeof t === 'string') : [],
+    categories: mapped(r.categories, (c) => {
+      const [name, categorySlug] = [str(c.name), str(c.slug)];
+      return name && categorySlug ? { name, slug: categorySlug } : null;
+    }),
     publishedAt: str(r.published_at),
+    updatedAt: str(r.updated_at),
   };
 }
 
 export const getBlogPosts = cache(
-  async (page = 1, tag?: string): Promise<{ items: BlogSummary[]; page: number; totalPages: number; total: number }> => {
-    const payload = await apiGet('/website/blog', { tags: TAGS, revalidate: REVALIDATE, query: { page, limit: 12, tag } });
+  async (page = 1, tag?: string, category?: string, limit = 12): Promise<{ items: BlogSummary[]; page: number; totalPages: number; total: number }> => {
+    const payload = await apiGet('/website/blog', { tags: TAGS, revalidate: REVALIDATE, query: { page, limit, tag, category } });
     const data = unwrapData<{ items?: unknown; meta?: Raw }>(payload);
     const items = mapped(data?.items, mapBlogSummary);
     return {
@@ -248,17 +267,36 @@ export const getBlogPosts = cache(
 );
 
 export const getBlogPost = cache(async (slug: string): Promise<BlogPost | null> => {
-  const raw = unwrapData<Raw>(await apiGet(`/website/blog/${encodeURIComponent(slug)}`, { tags: TAGS, revalidate: REVALIDATE }));
+  const { status, data } = await apiGetWithStatus(`/website/blog/${encodeURIComponent(slug)}`, { tags: TAGS, revalidate: REVALIDATE });
+  // "Not found" would make Google forget the article, so a server that is down must not look like one that is gone
+  if (!data && status !== 404 && status !== 400) throw new Error(`The article could not be loaded (status ${status})`);
+  const raw = unwrapData<Raw>(data);
   const summary = raw ? mapBlogSummary(raw) : null;
   const content = str(raw?.content);
   if (!raw || !summary || !content) return null;
-  return {
-    ...summary,
-    body: parseContent(content),
-    seoTitle: str(raw.seo_title),
-    seoDescription: str(raw.seo_description),
-    updatedAt: str(raw.updated_at),
-  };
+  const seo = { seoTitle: str(raw.seo_title), seoDescription: str(raw.seo_description) };
+  if (raw.content_format === 'RICH' || raw.content_format === 'HTML') {
+    const article = prepareArticle(content, backendOrigin());
+    return { ...summary, ...seo, body: [], article: { ...article, css: str(raw.content_css) ?? '', scope: str(raw.content_scope) ?? '' }, words: article.words };
+  }
+  return { ...summary, ...seo, body: parseContent(content), words: content.split(/\s+/).filter(Boolean).length };
+});
+
+/** Categories with at least one published article */
+export const getBlogCategories = cache(async (): Promise<BlogCategory[]> => {
+  const payload = await apiGet('/website/blog-categories', { tags: TAGS, revalidate: REVALIDATE });
+  const data = (payload as { data?: unknown } | null)?.data ?? payload;
+  return mapped(data, (r) => {
+    const [name, slug] = [str(r.name), str(r.slug)];
+    return name && slug ? { name, slug, description: str(r.description), articles: num(r.articles) ?? 0 } : null;
+  });
+});
+
+/** The present address of the article that had this one before, here or on the old website */
+export const findMovedArticle = cache(async (path: string): Promise<string | null> => {
+  const raw = unwrapData<Raw>(await apiGet('/website/blog-address', { tags: TAGS, revalidate: REVALIDATE, query: { path } }));
+  const slug = str(raw?.slug);
+  return slug ? `/blog/${slug}` : null;
 });
 
 /* -------------------------------- Gallery -------------------------------- */
