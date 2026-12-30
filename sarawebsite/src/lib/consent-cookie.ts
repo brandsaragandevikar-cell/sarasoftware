@@ -43,3 +43,6 @@ export function serializeConsent(choice: ConsentChoice, now = new Date()): strin
   const consent: Consent = { ...choice, version: CONSENT_VERSION, decidedAt: now.toISOString() };
   return encodeURIComponent(JSON.stringify(consent));
 }
+
+/** Where the privacy policy explains the cookies. */
+export const COOKIE_INFO = '/privacy-policy#cookies-4';

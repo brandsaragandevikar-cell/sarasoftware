@@ -8,6 +8,9 @@ export function slugify(value: string): string {
     .replace(/^-+|-+$/g, '');
 }
 
+/** Anchor for a section, so the "On this page" links can jump to it. The number keeps repeated headings apart. */
+export const sectionId = (heading: string, index: number) => `${slugify(heading) || 'section'}-${index}`;
+
 export function titleCase(value?: string | null): string | undefined {
   if (!value) return undefined;
   return value.toLowerCase().replace(/(^|\s|-)\S/g, (c) => c.toUpperCase());

@@ -2,6 +2,7 @@ import path from 'node:path';
 import type { NextConfig } from 'next';
 import { oldNameRewrites } from './src/config/old-website';
 import { mergedCategoryRedirects } from './src/lib/catalog/merged-categories';
+import { COOKIE_INFO } from './src/lib/consent-cookie';
 
 /**
  * Images: product/category photos come from the backend (relative /uploads paths are made
@@ -74,6 +75,8 @@ const nextConfig: NextConfig = {
   async redirects() {
     return [
       ...mergedCategoryRedirects(),
+      // The cookie page is a section of the privacy policy since 30 December 2026
+      { source: '/cookies', destination: COOKIE_INFO, permanent: true },
       // RSS feed of the old website
       { source: '/index.php', has: [{ type: 'query', key: 'route', value: 'journal3/blog/feed' }], destination: '/blog/feed.xml', permanent: true },
     ];

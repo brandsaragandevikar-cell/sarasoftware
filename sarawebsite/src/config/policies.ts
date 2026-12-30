@@ -2,8 +2,8 @@ import type { PageBlock } from '@/lib/content/parse';
 
 /**
  * Built-in policy pages. A page published in CMS > Website > Pages with the same web address
- * (terms, privacy-policy, exchange-policy, cookies) is shown instead.
- * When the wording changes, update UPDATED as well.
+ * (terms, privacy-policy, exchange-policy) is shown instead.
+ * When the wording changes, update its date as well.
  */
 type PolicyPage = { title: string; description: string; body: PageBlock[] };
 
@@ -54,7 +54,7 @@ export const privacyPage: PolicyPage = {
   body: [
     {
       paragraphs: [
-        UPDATED,
+        'Last updated on 30 December 2026',
         `This privacy policy sets out how ${COMPANY} uses and protects any information that you give ${COMPANY} when you use this website.`,
         `${COMPANY} is committed to ensuring that your privacy is protected. Should we ask you to provide certain information by which you can be identified when using this website, then you can be assured that it will only be used in accordance with this privacy statement.`,
         `${COMPANY} may change this policy from time to time by updating this page. You should check this page from time to time to ensure that you are happy with any changes.`,
@@ -88,14 +88,19 @@ export const privacyPage: PolicyPage = {
         'We are committed to ensuring that your information is secure. In order to prevent unauthorised access or disclosure we have put in place suitable measures.',
       ],
     },
+    // The links to this section are COOKIE_INFO (lib/consent-cookie.ts)
     {
-      heading: 'How we use cookies',
+      heading: 'Cookies',
       paragraphs: [
-        "A cookie is a small file which asks permission to be placed on your computer's hard drive. Once you agree, the file is added and the cookie helps analyse web traffic or lets you know when you visit a particular site. Cookies allow web applications to respond to you as an individual. The web application can tailor its operations to your needs, likes and dislikes by gathering and remembering information about your preferences.",
-        'We use traffic log cookies to identify which pages are being used. This helps us analyse data about webpage traffic and improve our website in order to tailor it to customer needs. We only use this information for statistical analysis purposes and then the data is removed from the system.',
-        'Overall, cookies help us provide you with a better website, by enabling us to monitor which pages you find useful and which you do not. A cookie in no way gives us access to your computer or any information about you, other than the data you choose to share with us.',
-        'You can choose to accept or decline cookies. Most web browsers automatically accept cookies, but you can usually modify your browser setting to decline cookies if you prefer. This may prevent you from taking full advantage of the website.',
-        'Our Cookie Policy lists the cookies and browser storage this website uses.',
+        'Cookies are small files that a website saves in your browser. On your first visit we ask which ones you allow. You can change your choice at any time with "Cookie Settings" at the bottom of every page. We do not use advertising cookies and we do not sell your browsing data.',
+      ],
+      bullets: [
+        'Necessary, always on: one cookie remembers your choice for 180 days (sara_consent). If you log in to Gold SIP, another one keeps you logged in for up to 30 days or until you log out (sara_customer_token).',
+        'Performance, only if you allow it: Google Analytics counts visits and shows us which pages are popular.',
+        'Functional, only if you allow it or open a map: Google Maps shows where our showrooms are.',
+        'Other companies: Razorpay may set its own cookies when you pay online for Gold SIP. Cloudflare Turnstile, if switched on, checks that a real person is sending a form.',
+        'Only on your device: your wishlist, and a short pause after you send a form.',
+        'You can also block or delete cookies in your browser. Your wishlist is then cleared, and Gold SIP login does not work without cookies.',
       ],
     },
     {
@@ -151,67 +156,6 @@ export const exchangePage: PolicyPage = {
         'An order is confirmed only after its payment is confirmed. Payment has to be made at the time of placing the order. If payment is made later, the current rate will be considered; the rate on the day of the order will not be considered.',
         'SARA Gandevikar Jewellers reserves the right to cancel the order.',
       ],
-    },
-  ],
-};
-
-export const cookiesPage: PolicyPage = {
-  title: 'Cookie Policy',
-  description: 'How the SARA Gandevikar Jewellers website uses cookies and browser storage.',
-  body: [
-    {
-      paragraphs: [
-        'Last updated on 18 December 2026',
-        'This page explains the cookies and browser storage used on this website. A cookie is a small text file that a website saves in your browser. Browser storage works in a similar way, but what it holds stays on your device.',
-        'We do not use advertising cookies and we do not sell your browsing data.',
-      ],
-    },
-    {
-      heading: 'Your cookie choice',
-      paragraphs: [
-        'On your first visit we ask which cookies you allow. We remember your answer in a cookie (sara_consent) for 180 days. It holds only your choice, its date and the version of this policy. If we change how we use cookies, we ask again.',
-        'You can change your choice at any time with "Cookie Settings" at the bottom of every page:',
-      ],
-      bullets: [
-        'Necessary: always on. The website does not work properly without them.',
-        'Performance: Google Analytics. Off until you allow it.',
-        'Targeting: advertising. We do not use any at present. Off until you allow it.',
-        'Functional: extras from other companies, such as Google Maps on our showroom pages. Off until you allow it. You can also open a single map yourself.',
-      ],
-    },
-    {
-      heading: 'Cookie needed for Gold SIP login',
-      paragraphs: [
-        'When you log in to your Gold SIP account, we set one cookie (sara_customer_token) to keep you logged in. It lasts for up to 30 days and is removed when you log out. It is not set if you only browse the website.',
-      ],
-    },
-    {
-      heading: 'What we store in your browser',
-      paragraphs: ['These stay on your device:'],
-      bullets: [
-        'Wishlist: the jewellery you save, kept until you remove it or clear your browser data.',
-        'Form pause: after you send a form, the time until you can send it again (a few minutes), so the same message is not sent twice.',
-      ],
-    },
-    {
-      heading: 'Services from other companies',
-      paragraphs: ['These companies may set their own cookies, under their own privacy policies:'],
-      bullets: [
-        'Razorpay: used only when you make an online Gold SIP payment, to process the payment securely.',
-        'Google Analytics: only if you allow performance cookies. Counts visits and shows us which pages are popular.',
-        'Google Maps: only if you allow functional cookies or open a map. Shows where our showrooms are.',
-        'Cloudflare Turnstile: if switched on, checks that a real person is sending a form.',
-      ],
-    },
-    {
-      heading: 'Your choices',
-      paragraphs: [
-        'Use "Cookie Settings" at the bottom of every page. You can also block or delete cookies and browser storage in your browser settings. You can still browse the website, but your wishlist will be cleared and you will need to log in to Gold SIP again. If you block cookies, Gold SIP login will not work.',
-      ],
-    },
-    {
-      heading: 'Contact us',
-      paragraphs: [`For questions about this policy, email ${EMAIL}. Our Privacy Policy explains how we use the information you share with us.`],
     },
   ],
 };

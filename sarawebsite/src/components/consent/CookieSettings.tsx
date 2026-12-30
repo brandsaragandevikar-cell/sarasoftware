@@ -9,11 +9,11 @@ import { Switch } from '@/components/ui/switch';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { cn } from '@/lib/utils/cn';
 import { saveConsent } from '@/lib/consent';
-import { ACCEPT_ALL, NECESSARY_ONLY, type ConsentChoice, type OptionalCategory } from '@/lib/consent-cookie';
+import { ACCEPT_ALL, COOKIE_INFO, NECESSARY_ONLY, type ConsentChoice, type OptionalCategory } from '@/lib/consent-cookie';
 
 type Tab = { id: 'privacy' | 'necessary' | OptionalCategory; name: string; text: string };
 
-/** Keep in step with the Cookie Policy (config/policies.ts). */
+/** Keep in step with "Cookies" in the privacy policy (config/policies.ts). */
 const TABS: Tab[] = [
   {
     id: 'privacy',
@@ -92,8 +92,8 @@ export function CookieSettings({ initial, onClose }: { initial: ConsentChoice; o
                   )}
                 </div>
                 <p className="mt-3 text-sm text-ink-soft">{text}</p>
-                <Link href="/cookies" onClick={onClose} className="mt-3 inline-block text-sm font-medium text-primary underline">
-                  Cookie Policy
+                <Link href={COOKIE_INFO} onClick={onClose} className="mt-3 inline-block text-sm font-medium text-primary underline">
+                  Privacy Policy
                 </Link>
               </TabsContent>
             ))}

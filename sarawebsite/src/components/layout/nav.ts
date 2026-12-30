@@ -61,5 +61,4 @@ export const policyLinks = [
   { name: 'Terms & Conditions', href: '/terms' },
   { name: 'Privacy Policy', href: '/privacy-policy' },
   { name: 'Exchange, Refund & Shipping Policy', href: '/exchange-policy' },
-  { name: 'Cookies', href: '/cookies' },
 ];
