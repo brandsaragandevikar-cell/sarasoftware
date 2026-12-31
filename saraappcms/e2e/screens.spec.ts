@@ -1,7 +1,7 @@
 import { api, expect, signIn, test } from './support/app';
 
 const SCREENS: Record<string, string> = {
-  '/': 'Role & Permission Overview',
+  '/': 'Sara Gandevikar Jewellery Overview',
   '/rates': 'Live',
   '/pricing-rules': 'Pricing Rules',
   '/categories': 'Categories',
@@ -37,7 +37,7 @@ for (const [address, heading] of Object.entries(SCREENS)) {
     await signIn(page, 'admin');
     let path = address;
     if (address.includes(':id')) {
-      const { data } = await api(page, '/admin/products?limit=100');
+      const { data } = await api(page, '/admin/products?search=SARA-RG-001');
       path = address.replace(':id', data.data.find((p: any) => p.sku === 'SARA-RG-001').id);
     }
     await page.goto(path);

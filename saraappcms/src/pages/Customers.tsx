@@ -31,6 +31,7 @@ import { purityLabel } from '../utils/liveRates';
 import { showDateTime } from '../utils/date';
 import { askConfirm, askText } from '../store/askStore';
 import { notify } from '../utils/notify';
+import { useNewInAddress } from '../utils/useNewInAddress';
 
 interface BranchSummary {
   id: string;
@@ -424,6 +425,30 @@ export default function Customers() {
     }
   };
 
+  const openNewCustomer = () => {
+    void refreshBranches();
+    setEditingCustomer(null);
+    setCreateForm({
+      phone: '',
+      full_name: '',
+      email: '',
+      city: '',
+      address: '',
+      pincode: '',
+      date_of_birth: '',
+      marital_status: '',
+      anniversary_date: '',
+      pan_number: '',
+      has_gst: false,
+      gst_number: '',
+      preferred_branch_id: '',
+    });
+    setIsCreateOpen(true);
+  };
+  useNewInAddress(() => {
+    if (canCreateOrEdit) openNewCustomer();
+  });
+
   const handleOpenEditCustomer = useCallback(
     (c: CustomerRow) => {
       void refreshBranches();
@@ -697,26 +722,7 @@ export default function Customers() {
         </div>
         <button
           disabled={!canCreateOrEdit}
-          onClick={() => {
-            void refreshBranches();
-            setEditingCustomer(null);
-            setCreateForm({
-              phone: '',
-              full_name: '',
-              email: '',
-              city: '',
-              address: '',
-              pincode: '',
-              date_of_birth: '',
-              marital_status: '',
-              anniversary_date: '',
-              pan_number: '',
-              has_gst: false,
-              gst_number: '',
-              preferred_branch_id: '',
-            });
-            setIsCreateOpen(true);
-          }}
+          onClick={openNewCustomer}
           className="flex items-center space-x-2 px-4 py-2.5 bg-gold-500 text-on-accent font-bold rounded-xl hover:bg-gold-400 disabled:opacity-40 transition text-sm shadow-lg shadow-gold-500/20"
         >
           <UserPlus className="w-4 h-4" />

@@ -31,6 +31,7 @@ import { BalancePaymentDialog } from '../components/BalancePaymentDialog';
 import { purityForMaterial } from '../utils/liveRates';
 import { askConfirm, askText } from '../store/askStore';
 import { errorText, notify } from '../utils/notify';
+import { useNewInAddress } from '../utils/useNewInAddress';
 
 interface BranchOption {
   id: string;
@@ -396,6 +397,20 @@ export default function Invoices() {
       active = false;
     };
   }, [token, fetchInvoices]);
+
+  const openNewBill = () => {
+    void refreshBranches();
+    setModalMode('CREATE');
+    setActivePendingInvoice(null);
+    setActiveOutwardId(undefined);
+    setDiscountPercentInput('');
+    setSchemeIdInput('');
+    setItems([{ ...NEW_ITEM, item_name: '22K Gold Jewellery', net_weight_gm: 10 }]);
+    setIsModalOpen(true);
+  };
+  useNewInAddress(() => {
+    if (isCashierOrAbove) openNewBill();
+  });
 
   const handleLookupPhone = async () => {
     if (!customerPhone.trim()) return;
@@ -1164,16 +1179,7 @@ export default function Invoices() {
         </div>
         {isCashierOrAbove && (
           <button
-            onClick={() => {
-              void refreshBranches();
-              setModalMode('CREATE');
-              setActivePendingInvoice(null);
-              setActiveOutwardId(undefined);
-              setDiscountPercentInput('');
-              setSchemeIdInput('');
-              setItems([{ ...NEW_ITEM, item_name: '22K Gold Jewellery', net_weight_gm: 10 }]);
-              setIsModalOpen(true);
-            }}
+            onClick={openNewBill}
             className="flex items-center space-x-2 px-4 py-2.5 bg-gold-500 text-on-accent font-bold rounded-xl hover:bg-gold-400 transition text-sm shadow-lg shadow-gold-500/20"
           >
             <Plus className="w-4 h-4" />

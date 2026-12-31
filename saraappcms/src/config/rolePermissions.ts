@@ -421,3 +421,14 @@ export function getRolePermissionSpec(role: string | undefined): RolePermissionS
   const found = ROLE_PERMISSION_LIST.find((item) => item.role === role);
   return found || FALLBACK_VIEWER_SPEC;
 }
+
+/** They see the sales figures on the Dashboard. The server checks the same (saraappbackend/src/dashboard). */
+export const BUSINESS_ROLES: string[] = ['SUPER_ADMIN', 'ADMIN', 'SUPERVISOR', 'MANAGER'];
+
+/** They may make a new bill themselves; a Sales Executive only from the selling counter. */
+export const NEW_BILL_ROLES: string[] = ['SUPER_ADMIN', 'ADMIN', 'SUPERVISOR', 'MANAGER', 'CASHIER'];
+
+/** Who may open the Customers page and add customers there */
+export const canOpenCustomers = (user: { role: string; specialPermissions?: string[] } | null): boolean =>
+  ['SUPER_ADMIN', 'ADMIN', 'MANAGER', 'CASHIER'].includes(user?.role ?? '') ||
+  (user?.role === 'SALES_EXECUTIVE' && Boolean(user.specialPermissions?.includes('SPECIAL_DAY_BILLING')));

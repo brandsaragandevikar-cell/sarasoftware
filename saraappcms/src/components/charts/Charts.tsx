@@ -1,11 +1,12 @@
 import type { ReactNode } from 'react';
 import EChart from 'echarts-for-react/lib/core';
-import { BarChart, LineChart } from 'echarts/charts';
+import { BarChart, LineChart, PieChart } from 'echarts/charts';
 import { AriaComponent, GridComponent, LegendComponent, MarkPointComponent, TooltipComponent } from 'echarts/components';
 import * as echarts from 'echarts/core';
 import type { EChartsCoreOption } from 'echarts/core';
 import { SVGRenderer } from 'echarts/renderers';
 import { compactRupees, formatRupees, type NamedValue, type RatePoint } from '../../utils/chartData';
+import { type SalesPoint, type SalesRange, share, spanLabel, tickLabel } from '../../utils/dashboard';
 import { showDayMonth } from '../../utils/date';
 
 /*
@@ -13,7 +14,7 @@ import { showDayMonth } from '../../utils/date';
  * variables of index.css: a chart changes with light and dark mode by itself.
  * Load this file with React.lazy: ECharts is large and only a few pages need it. Only the parts in use are loaded.
  */
-echarts.use([BarChart, LineChart, AriaComponent, GridComponent, LegendComponent, MarkPointComponent, TooltipComponent, SVGRenderer]);
+echarts.use([BarChart, LineChart, PieChart, AriaComponent, GridComponent, LegendComponent, MarkPointComponent, TooltipComponent, SVGRenderer]);
 
 const SERIES_1 = 'var(--sara-chart-1)';
 const SERIES_2 = 'var(--sara-chart-2)';
@@ -202,5 +203,81 @@ export function GoldRateChart({ data }: { data: RatePoint[] }) {
         }}
       />
     </ChartCard>
+  );
+}
+
+/** Sales of each day, week or month. Only the drawing; the card around it is in components/dashboard. */
+export function SalesChart({ points, range }: { points: SalesPoint[]; range: SalesRange }) {
+  const orders = (n: number) => `${n.toLocaleString('en-IN')} ${n === 1 ? 'order' : 'orders'}`;
+  // Names below the chart: every 7th day, 3rd week, each month or every 2nd month, counted back from today
+  const step = { '1M': 7, '3M': 3, '6M': 1, '1Y': 2 }[range];
+  return (
+    <Chart
+      height={240}
+      spoken={points.filter((p) => p.orders > 0).map((p) => `${spanLabel(p, range)}: ${formatRupees(p.value)}, ${orders(p.orders)}`).join('; ')}
+      option={{
+        grid: { top: 12, right: 22, bottom: 28, left: 62, outerBoundsMode: 'none' },
+        tooltip: { ...tooltip, axisPointer: crosshair, valueFormatter: (v: unknown, row: number) => `${formatRupees(Number(v))} (${orders(points[row].orders)})` },
+        xAxis: {
+          type: 'category',
+          boundaryGap: false,
+          data: points.map((p) => spanLabel(p, range)),
+          axisLabel: { ...axisText, formatter: (_: string, i: number) => tickLabel(points[i], range), interval: (i: number) => (points.length - 1 - i) % step === 0, hideOverlap: true, showMaxLabel: true },
+          axisTick: noLine,
+          axisLine,
+        },
+        yAxis: { type: 'value', splitNumber: 3, axisLabel: { ...axisText, formatter: compactRupees }, splitLine: gridLines },
+        series: [
+          {
+            type: 'line',
+            name: 'Sales',
+            data: points.map((p) => p.value),
+            showSymbol: false,
+            symbol: 'circle',
+            symbolSize: 10,
+            itemStyle: { color: SERIES_1 },
+            lineStyle: { color: SERIES_1, width: 2 },
+            areaStyle: { color: SERIES_1, opacity: 0.12 },
+            emphasis: { scale: false, itemStyle: { color: SERIES_1 }, lineStyle: { color: SERIES_1, width: 2 } },
+          },
+        ],
+      }}
+    />
+  );
+}
+
+export interface RingPart extends NamedValue {
+  color: string;
+}
+
+/** A ring of parts with one number in the middle. The names and numbers of the parts stand beside it, in the card. */
+export function RingChart({ parts, size, middle, note, format }: { parts: RingPart[]; size: number; middle: string; note: string; format: (v: number) => string }) {
+  const total = parts.reduce((sum, p) => sum + p.value, 0);
+  return (
+    <div className="relative shrink-0" style={{ width: size }}>
+      <Chart
+        height={size}
+        spoken={parts.map((p) => `${p.name}: ${format(p.value)}, ${share(p.value, total)}`).join('; ')}
+        option={{
+          tooltip: { ...tooltip, trigger: 'item', valueFormatter: (v: unknown) => `${format(Number(v))} (${share(Number(v), total)})` },
+          series: [
+            {
+              type: 'pie',
+              radius: ['68%', '100%'],
+              data: parts.filter((p) => p.value > 0).map((p) => ({ name: p.name, value: p.value, itemStyle: { color: p.color } })),
+              // A line in the colour of the card between the parts
+              itemStyle: { borderColor: 'var(--sara-surface)', borderWidth: parts.filter((p) => p.value > 0).length > 1 ? 2 : 0 },
+              label: { show: false },
+              labelLine: { show: false },
+              emphasis: { scale: false },
+            },
+          ],
+        }}
+      />
+      <p className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center">
+        <span className="text-[17px] font-bold leading-tight text-heading">{middle}</span>
+        <span className="text-xs text-ink-400">{note}</span>
+      </p>
+    </div>
   );
 }

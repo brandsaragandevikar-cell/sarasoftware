@@ -26,6 +26,7 @@ import { WhatsAppModule } from './whatsapp/whatsapp.module';
 import { PermissionsModule } from './permissions/permissions.module';
 import { WebsiteModule } from './website/website.module';
 import { SearchModule } from './search/search.module';
+import { DashboardModule } from './dashboard/dashboard.module';
 
 @Module({
   imports: [
@@ -54,6 +55,7 @@ import { SearchModule } from './search/search.module';
     WhatsAppModule,
     WebsiteModule,
     SearchModule,
+    DashboardModule,
   ],
   controllers: [AppController],
   providers: [AppService],

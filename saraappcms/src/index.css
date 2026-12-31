@@ -131,6 +131,8 @@
   /* chart series: checked for contrast and colour-blind separation on this surface */
   --sara-chart-1: #ca8a04;
   --sara-chart-2: #4f46e5;
+  --sara-chart-3: #0891b2;
+  --sara-chart-4: #be185d;
 
   /* neutral text / border scale (was gray-*) */
   --sara-ink-50: #111827;
@@ -247,6 +249,8 @@
 
   --sara-chart-1: #ca8a04;
   --sara-chart-2: #818cf8;
+  --sara-chart-3: #0891a2;
+  --sara-chart-4: #db2777;
 
   /* neutral text / border scale (was gray-*) */
   --sara-ink-50: #f9fafb;
