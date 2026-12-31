@@ -40,7 +40,7 @@ export default async function BlogCategoryPage(props: Props) {
       <JsonLd data={blogListJsonLd({ url: siteUrl(), path: href(current), name: category.name, posts: result.items })} />
       <PageHeader title={category.name} description={category.description} crumbs={[{ name: 'Blog', href: '/blog' }, { name: category.name }]} />
       <Container className="section-y">
-        <BlogCategoryLinks categories={categories} current={category.slug} />
+        <BlogCategoryLinks categories={categories} current={category.slug} pages={result} />
         <BlogCards posts={result.items} />
         <Pagination current={current} total={result.totalPages} href={href} />
       </Container>

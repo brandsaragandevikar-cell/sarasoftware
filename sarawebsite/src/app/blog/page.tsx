@@ -59,7 +59,7 @@ export default async function BlogPage({ searchParams }: Props) {
           />
         ) : (
           <>
-            <BlogCategoryLinks categories={categories} />
+            <BlogCategoryLinks categories={categories} pages={result} />
             <BlogCards posts={result.items} />
           </>
         )}
