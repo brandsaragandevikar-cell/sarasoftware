@@ -26,6 +26,7 @@ export function Card({
   badge,
   footer,
   aspect = 'aspect-square',
+  sizes = '(min-width:1024px) 25vw, (min-width:640px) 33vw, 50vw',
   className,
 }: {
   href: string;
@@ -36,6 +37,8 @@ export function Card({
   badge?: ReactNode;
   footer?: ReactNode;
   aspect?: string;
+  /** Width of the photo on the page, for the browser to choose the right file */
+  sizes?: string;
   className?: string;
 }) {
   return (
@@ -48,7 +51,7 @@ export function Card({
           src={image}
           alt={imageAlt ?? title}
           fill
-          sizes="(min-width:1024px) 25vw, (min-width:640px) 33vw, 50vw"
+          sizes={sizes}
           className="object-cover transition-transform duration-500 group-hover:scale-105"
         />
         {badge && <div className="absolute left-3 top-3">{badge}</div>}
@@ -120,8 +123,10 @@ export function CollectionCard({ collection }: { collection: Collection }) {
     <Card
       href={`/collections/${collection.slug}`}
       image={collection.image}
+      imageAlt={`${collection.name} jewellery collection`}
       title={collection.name}
       aspect="aspect-[4/3]"
+      sizes="(min-width:1720px) 534px, (min-width:1024px) 33vw, (min-width:640px) 50vw, 100vw"
       subtitle={collection.description ? <span className="line-clamp-2">{collection.description}</span> : undefined}
       footer={
         <span className="mt-3 inline-flex items-center gap-1 text-sm font-medium text-primary">

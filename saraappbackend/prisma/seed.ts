@@ -126,7 +126,7 @@ async function main() {
 
   // 4. Seed Initial Collections
   const collections = [
-    { name: 'Bridal 2026', slug: 'bridal-2026', description: 'Grand heritage wedding jewellery', sort_order: 1 },
+    { name: 'Bridal 2027', slug: 'bridal', description: 'Grand heritage wedding jewellery', sort_order: 1 },
     { name: 'Heritage Temple', slug: 'heritage-temple', description: 'Ancient artisan handcrafted temple jewellery', sort_order: 2 },
     { name: 'Daily Radiance', slug: 'daily-radiance', description: 'Lightweight contemporary gold & diamond everyday wear', sort_order: 3 },
   ];
@@ -350,7 +350,7 @@ async function main() {
 
   // 6. Seed Sample Showcase Product
   const ringCategory = await prisma.category.findUnique({ where: { slug: 'rings' } });
-  const bridalCollection = await prisma.collection.findUnique({ where: { slug: 'bridal-2026' } });
+  const bridalCollection = await prisma.collection.findUnique({ where: { slug: 'bridal' } });
   const flagshipBranch = await prisma.branch.findFirst({ where: { city: 'Vadodara' } });
 
   const sampleSku = 'SARA-RG-001';

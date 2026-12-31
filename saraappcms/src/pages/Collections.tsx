@@ -214,7 +214,7 @@ export default function Collections() {
             </div>
             
             <form noValidate onSubmit={handleSave} className="p-6 space-y-6">
-              <TextField label="Collection Name" required placeholder="e.g. Bridal 2026" error={errors.name?.message} {...form.register('name')} />
+              <TextField label="Collection Name" required placeholder="e.g. Bridal 2027" error={errors.name?.message} {...form.register('name')} />
               <TextAreaField label="Description" placeholder="Optional description" className="h-24 resize-none" {...form.register('description')} />
 
               <div>

@@ -35,10 +35,14 @@ export default async function CollectionPage({ params, searchParams }: Props) {
     <>
       <div className="relative overflow-hidden bg-primary-dark">
         {collection.image && (
-          <Image src={collection.image} alt="" fill priority sizes="100vw" className="object-cover opacity-40" />
+          <>
+            <Image src={collection.image} alt="" fill priority sizes="100vw" className="object-cover opacity-60" />
+            {/* Keeps the text readable on any photo: dark behind the text, the jewellery visible beside it */}
+            <div className="absolute inset-0 bg-linear-to-r from-primary-dark via-primary-dark/80 to-primary-dark/40 sm:via-primary-dark/60 sm:to-transparent" aria-hidden />
+          </>
         )}
         <Container className="relative py-12 text-on-dark lg:py-20">
-          <div className="text-on-dark-muted [&_a:hover]:text-gold-light [&_span]:text-on-dark-muted">
+          <div className="text-on-dark-muted [&_a:hover]:text-gold-light [&_nav]:text-on-dark-muted [&_span]:text-on-dark-muted">
             <Breadcrumb items={[{ name: 'Collections', href: '/collections' }, { name: collection.name }]} />
           </div>
           <h1 className="text-3xl text-on-dark sm:text-[length:var(--fs-3xl)]">{collection.name}</h1>
