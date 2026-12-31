@@ -57,6 +57,17 @@ $ npm run test:e2e
 $ npm run test:cov
 ```
 
+## The live system on localhost
+
+Shows server, CMS and website on this PC with a copy of the live data. Docker Desktop must be running.
+
+1. `copy-live-database.bat` (or `npm run localhost:copy`): asks for the External Database URL (Render: `sara-db` → **Connections**) and copies the live database into the local container `sara-live-copy`, port 5434. Render is only read. Run it again for newer data; it replaces the local copy.
+2. `start-localhost.bat` (or `npm run localhost`): starts the CMS (`http://localhost:5173`), the website (`http://localhost:5174`) and the server (`http://localhost:3000`). Database changes of the present code are made in the copy first.
+
+Changes on localhost never reach the live system: payments and WhatsApp are in sandbox mode, and `.env` is not used for the database. Photos that this PC does not have are read from the live server.
+
+Each copy is also saved as a backup in the folder `SaraApp-backups` of the Windows user. These files hold customer data: never put them into this repository.
+
 ## Live Render Database (Prisma Studio)
 
 To view or inspect the live Render PostgreSQL database (`sara-db`) without modifying your local `.env`:

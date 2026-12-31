@@ -32,6 +32,8 @@ export class ImageStorageService {
   private readonly root = path.join(process.cwd(), 'public', 'uploads');
   private readonly bucket = process.env.STORAGE_BUCKET || '';
   private readonly client = this.createClient();
+  /** Only set by "npm run localhost": photos that this PC does not have are read from the live server. */
+  private readonly sourceUrl = (process.env.UPLOADS_SOURCE_URL || '').replace(/\/+$/, '');
   private lastStatus: { state: StorageState; at: number } | null = null;
 
   private createClient(): S3Client | null {
@@ -78,7 +80,8 @@ export class ImageStorageService {
 
   /** Image missing on this server's disk: get it from the bucket and keep a local copy. Null = not found. */
   async restore(key: string): Promise<{ data: Buffer; contentType: string } | null> {
-    if (!this.client || !KEY.test(key)) return null;
+    if (!KEY.test(key)) return null;
+    if (!this.client) return this.sourceUrl ? this.readFromSource(key) : null;
     let data: Buffer;
     try {
       const object = await this.client.send(new GetObjectCommand({ Bucket: this.bucket, Key: key }));
@@ -90,6 +93,15 @@ export class ImageStorageService {
     }
     await this.writeLocal(key, data).catch((err: unknown) => this.logger.warn(`Could not cache ${key}: ${String(err)}`));
     return { data, contentType: CONTENT_TYPES[path.extname(key).toLowerCase()] };
+  }
+
+  /** Not kept on disk: public/uploads is part of the project, and the photos would show up as changes in git. */
+  private async readFromSource(key: string) {
+    // The free live server sleeps when nobody uses it and needs about a minute to wake up
+    const res = await fetch(`${this.sourceUrl}/uploads/${key}`, { signal: AbortSignal.timeout(90_000) });
+    if (res.status === 404) return null;
+    if (!res.ok) throw new Error(`The live server returned ${res.status} for ${key}`);
+    return { data: Buffer.from(await res.arrayBuffer()), contentType: CONTENT_TYPES[path.extname(key).toLowerCase()] };
   }
 
   /** Checks the bucket (at most every 10 minutes). The daily check also keeps a free Supabase project active. */

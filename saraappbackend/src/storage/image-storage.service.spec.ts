@@ -105,6 +105,19 @@ describe('ImageStorageService', () => {
     expect(requests).toBe(1);
   });
 
+  it('reads photos from the live server on localhost, without keeping them in the project folder', async () => {
+    for (const k of ['ENDPOINT', 'BUCKET', 'ACCESS_KEY_ID', 'SECRET_ACCESS_KEY']) vi.stubEnv(`STORAGE_${k}`, '');
+    vi.stubEnv('UPLOADS_SOURCE_URL', 'https://live.example/');
+    const ask = vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(new Response('ring')).mockResolvedValueOnce(new Response(null, { status: 404 }));
+    const s = new ImageStorageService();
+    expect(await s.restore('products/a.webp')).toEqual({ data: Buffer.from('ring'), contentType: 'image/webp' });
+    expect(ask.mock.calls[0][0]).toBe('https://live.example/uploads/products/a.webp');
+    expect(fs.existsSync(local('/uploads/products/a.webp'))).toBe(false);
+    expect(await s.restore('products/none.webp')).toBeNull();
+    expect(await s.restore('../.env')).toBeNull();
+    expect(ask).toHaveBeenCalledTimes(2);
+  });
+
   it('works without storage settings, on the server disk only', async () => {
     for (const k of ['ENDPOINT', 'BUCKET', 'ACCESS_KEY_ID', 'SECRET_ACCESS_KEY']) vi.stubEnv(`STORAGE_${k}`, '');
     const s = new ImageStorageService();

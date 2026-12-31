@@ -525,4 +525,5 @@ module.exports = {
   parsePort,
   parseStudioCliArgs,
   resolvePrismaPaths,
+  promptMaskedDatabaseUrl,
 };

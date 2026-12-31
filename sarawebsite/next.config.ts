@@ -31,10 +31,13 @@ const remotePatterns = [
   ...extraHosts.map((hostname) => ({ protocol: 'https' as const, hostname, pathname: '/**' })),
 ];
 
+// "next dev" runs its scripts with eval; the live website never allows it
+const devScripts = process.env.NODE_ENV === 'development' ? " 'unsafe-eval'" : '';
+
 const csp = [
   "default-src 'self'",
   // Next.js inline bootstrap scripts + Turnstile + Google Analytics + Razorpay Checkout (Gold SIP payments)
-  "script-src 'self' 'unsafe-inline' https://challenges.cloudflare.com https://www.googletagmanager.com https://checkout.razorpay.com",
+  `script-src 'self' 'unsafe-inline'${devScripts} https://challenges.cloudflare.com https://www.googletagmanager.com https://checkout.razorpay.com`,
   "style-src 'self' 'unsafe-inline'",
   `img-src 'self' data: blob: ${apiHost.origin} ${extraHosts.map((h) => `https://${h}`).join(' ')} https://www.google-analytics.com https://www.googletagmanager.com https://cdn.razorpay.com`,
   "font-src 'self'",
