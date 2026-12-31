@@ -71,6 +71,14 @@ export class SearchProductsQueryDto {
   @IsIn(AVAILABILITIES, { each: true })
   availability?: string[];
 
+  @ApiPropertyOptional({ description: 'Branch codes or ids, comma separated: products in stock at one of them', example: 'DAN' })
+  @IsOptional()
+  @list()
+  @IsArray()
+  @ArrayMaxSize(20)
+  @Matches(/^[\w&-]{1,80}$/, { each: true, message: 'branch must be a branch code or id' })
+  branch?: string[];
+
   @ApiPropertyOptional({ description: 'Lowest price in INR' })
   @IsOptional()
   @Type(() => Number)

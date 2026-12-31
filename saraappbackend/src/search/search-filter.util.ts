@@ -17,6 +17,7 @@ export function filterGroups(filters: SearchFilters): Record<string, string[]> {
   add('purity', 'purity', filters.purities);
   add('brand', 'brand', filters.brands);
   add('availability', 'availability', filters.availability);
+  add('branch_ids', 'branch_ids', filters.branchIds);
   const price = [
     ...(filters.minPrice !== undefined ? [`price >= ${Number(filters.minPrice)}`] : []),
     ...(filters.maxPrice !== undefined ? [`price <= ${Number(filters.maxPrice)}`] : []),

@@ -1,4 +1,4 @@
-import { AttributeDefinition, GOLD_PURITIES, SILVER_ORNAMENTS, productFacts, type ProductForFacts } from './product-facts.util';
+import { AttributeDefinition, GOLD_PURITIES, SILVER_ORNAMENTS, inStoreBranchIds, productFacts, type ProductForFacts } from './product-facts.util';
 
 export const METALS = ['GOLD', 'SILVER', 'PLATINUM', 'DIAMOND'] as const;
 export const PURITIES = [...GOLD_PURITIES, SILVER_ORNAMENTS] as const;
@@ -35,6 +35,8 @@ export interface SearchDocument {
   is_coin: boolean;
   price: number | null;
   availability: string;
+  /** Showrooms where the product is in stock; empty when it is on request. */
+  branch_ids: string[];
   /** Tagged design with no piece at a showroom counter: shown as unavailable */
   sold_out: boolean;
   is_visible: true;
@@ -55,6 +57,7 @@ export interface SearchFilters {
   purities?: string[];
   brands?: string[];
   availability?: string[];
+  branchIds?: string[];
   minPrice?: number;
   maxPrice?: number;
   attributes?: Record<string, string[]>;
@@ -81,7 +84,7 @@ export interface SearchEngine {
   search(filters: SearchFilters, options: SearchOptions): Promise<EngineResult>;
 }
 
-export const FACET_GROUPS = ['category_id', 'searchable_materials', 'purity', 'brand', 'availability'] as const;
+export const FACET_GROUPS = ['category_id', 'searchable_materials', 'purity', 'brand', 'availability', 'branch_ids'] as const;
 
 export interface ProductForIndex extends ProductForFacts {
   id: string;
@@ -140,6 +143,7 @@ export function toSearchDocument(p: ProductForIndex): SearchDocument {
     is_coin: facts.is_coin,
     price: p.price && p.price > 0 ? p.price : null,
     availability: facts.availability,
+    branch_ids: inStoreBranchIds(p),
     sold_out: facts.sold_out,
     is_visible: true,
     is_featured: p.is_featured,

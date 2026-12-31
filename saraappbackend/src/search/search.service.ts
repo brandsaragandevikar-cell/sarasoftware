@@ -10,6 +10,7 @@ import type { SearchProductsQueryDto } from './dto/search-query.dto';
 type Taxonomy = {
   categories: Array<{ id: string; slug: string; name: string; parent_id: string | null; attributes: AttributeDefinition[] }>;
   collections: Array<{ id: string; slug: string; name: string }>;
+  branches: Array<{ id: string; code: string; name: string }>;
 };
 export type FacetValue = { value: string; label: string; count: number };
 export type Facet = { key: string; label: string; values: FacetValue[] };
@@ -54,6 +55,7 @@ export class SearchService {
       totalPages: Math.max(1, Math.ceil(result.total / query.pageSize)),
       sort: options.sort,
       facets: this.facets(result, taxonomy, definitions),
+      branches: this.branchCounts(result, taxonomy, filters),
       price: result.price,
       engine,
     };
@@ -107,17 +109,19 @@ export class SearchService {
 
   private async loadTaxonomy(): Promise<Taxonomy> {
     const order = [{ sort_order: 'asc' as const }, { name: 'asc' as const }];
-    const [categories, collections] = await Promise.all([
+    const [categories, collections, branches] = await Promise.all([
       this.prisma.category.findMany({
         where: { status: Status.ACTIVE },
         orderBy: order,
         select: { id: true, slug: true, name: true, parent_id: true, attribute_schema: true },
       }),
       this.prisma.collection.findMany({ where: { status: Status.ACTIVE }, orderBy: order, select: { id: true, slug: true, name: true } }),
+      this.prisma.branch.findMany({ where: { status: Status.ACTIVE }, orderBy: { name: 'asc' }, select: { id: true, code: true, name: true } }),
     ]);
     return {
       categories: categories.map(({ attribute_schema, ...c }) => ({ ...c, attributes: attributeSchema(attribute_schema) })),
       collections,
+      branches,
     };
   }
 
@@ -125,6 +129,14 @@ export class SearchService {
     return wanted?.map((w) => {
       const found = list.find((c) => c.id === w || c.slug === w);
       if (!found) throw new BadRequestException(`Unknown ${what} '${w}'`);
+      return found.id;
+    });
+  }
+
+  private resolveBranches(taxonomy: Taxonomy, wanted: string[] | undefined): string[] | undefined {
+    return wanted?.map((w) => {
+      const found = taxonomy.branches.find((b) => b.id === w || b.code.toLowerCase() === w.toLowerCase());
+      if (!found) throw new BadRequestException(`Unknown branch '${w}'`);
       return found.id;
     });
   }
@@ -145,6 +157,7 @@ export class SearchService {
       purities: query.purity,
       brands: query.brand,
       availability: query.availability,
+      branchIds: this.resolveBranches(taxonomy, query.branch),
       minPrice: query.minPrice,
       maxPrice: query.maxPrice,
       attributes,
@@ -161,6 +174,17 @@ export class SearchService {
       for (const a of c.attributes) if ((inScope || asked.has(a.key)) && !byKey.has(a.key)) byKey.set(a.key, a);
     }
     return [...byKey.values()];
+  }
+
+  /**
+   * Products in stock per branch. Beside `facets`, not in it: a website or app from before this filter cannot show
+   * a facet it does not know. A chosen branch stays in the list without products, so its name can be shown.
+   */
+  private branchCounts(result: EngineResult, taxonomy: Taxonomy, filters: SearchFilters): FacetValue[] {
+    return taxonomy.branches.flatMap((b) => {
+      const count = result.facets.branch_ids?.[b.id] ?? 0;
+      return count || filters.branchIds?.includes(b.id) ? [{ value: b.code, label: b.name, count }] : [];
+    });
   }
 
   private facets(result: EngineResult, taxonomy: Taxonomy, definitions: AttributeDefinition[]): Facet[] {

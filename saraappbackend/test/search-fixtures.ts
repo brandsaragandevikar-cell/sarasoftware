@@ -45,13 +45,13 @@ const gold18 = { component_type: 'METAL', material: 'GOLD', purity: '18K', weigh
 
 /** Gold in every purity, silver, platinum, diamond-studded gold, gold and silver coins, different prices and stock. */
 export function catalogue(): SearchDocument[] {
-  const inStock = [{ availability_status: 'ACTIVE', stock_quantity: 1, branch: { status: 'ACTIVE' } }];
+  const inStock = (...ids: string[]) => ids.map((branch_id) => ({ branch_id, availability_status: 'ACTIVE', stock_quantity: 1, branch: { status: 'ACTIVE' } }));
   return [
     ...['24K', '22K', '20K', '18K', '14K', '9K'].map((karat, i) => product(`BANGLE-${karat}`, { name: `Gold Bangles ${karat}`, metal: 'GOLD', karat, price: 10_000 * (i + 1) })),
-    product('BANGLE-22K-B', { name: 'Temple Bangles', metal: 'GOLD', karat: '22K', price: 90_000, brand: 'Heritage', branches: inStock }),
+    product('BANGLE-22K-B', { name: 'Temple Bangles', metal: 'GOLD', karat: '22K', price: 90_000, brand: 'Heritage', branches: inStock('b-gold') }),
     product('CHUDI-22K', { name: 'Chudi Set', category: CATEGORIES.chudi, metal: 'GOLD', karat: '22K', price: 45_000 }),
     product('RING-DIA-12', { name: 'Solitaire Ring', category: CATEGORIES.rings, components: [gold18, diamond], attributes: { ring_size: '12' }, price: 80_000, is_featured: true }),
-    product('RING-DIA-14', { name: 'Halo Ring', category: CATEGORIES.rings, components: [gold18, diamond], attributes: { ring_size: '14' }, branches: inStock }),
+    product('RING-DIA-14', { name: 'Halo Ring', category: CATEGORIES.rings, components: [gold18, diamond], attributes: { ring_size: '14' }, branches: inStock('b-gold', 'b-race') }),
     product('RING-PT', { name: 'Platinum Band', category: CATEGORIES.rings, metal: 'PLATINUM', karat: '950', attributes: { ring_size: '12' }, price: 38_000 }),
     product('SILVER-N', { name: 'Silver Necklace', category: CATEGORIES.necklaces, metal: 'SILVER', karat: '92.5', price: 9_000, description: 'Copied text about a 22 Karat Gold set' }),
     product('COIN-GOLD', { name: 'Lakshmi 10g', category: CATEGORIES.coins, metal: 'GOLD', karat: '24K', price: 130_000 }),

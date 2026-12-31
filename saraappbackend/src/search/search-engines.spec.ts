@@ -66,6 +66,16 @@ function searchContract(name: string, engine: () => SearchEngine) {
       expect(r.facets['attributes.ring_size']).toEqual({ '12': 2, '14': 1 });
     });
 
+    it('showroom: the products that are in stock there, with counts', async () => {
+      const r = await search({ branchIds: ['b-race'] });
+      expect(skus(r)).toEqual(['RING-DIA-14']);
+      // Counts show what the other showroom would give; a product at two showrooms counts at both
+      expect(r.facets.branch_ids).toEqual({ 'b-gold': 2, 'b-race': 1 });
+      expect(skus(await search({ branchIds: ['b-gold', 'b-race'] }))).toEqual(['BANGLE-22K-B', 'RING-DIA-14']);
+      expect(skus(await search({ branchIds: ['b-gold'], categoryIds: ['c-bangles'] }))).toEqual(['BANGLE-22K-B']);
+      expect((await search({ branchIds: ['b-none'] })).total).toBe(0);
+    });
+
     it('counts cover the whole result, not one page, and show what another value of the same filter would give', async () => {
       const r = await search({ metals: ['GOLD'], purities: ['22K'] }, { pageSize: 1 });
       expect(r.total).toBe(3);

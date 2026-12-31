@@ -37,6 +37,7 @@ export const INDEX_SETTINGS: Settings = {
     'brand',
     'price',
     'availability',
+    'branch_ids',
     'product_type',
     'is_coin',
     'is_visible',

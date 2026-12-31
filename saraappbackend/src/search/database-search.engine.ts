@@ -68,6 +68,7 @@ export function matches(doc: SearchDocument, f: SearchFilters, except?: string):
   if (except !== 'purity' && !has(f.purities, doc.purity)) return false;
   if (except !== 'brand' && !has(f.brands, doc.brand)) return false;
   if (except !== 'availability' && !has(f.availability, doc.availability)) return false;
+  if (except !== 'branch_ids' && f.branchIds?.length && !doc.branch_ids.some((id) => f.branchIds!.includes(id))) return false;
   if (except !== 'price') {
     if (f.minPrice !== undefined && (doc.price === null || doc.price < f.minPrice)) return false;
     if (f.maxPrice !== undefined && (doc.price === null || doc.price > f.maxPrice)) return false;
@@ -130,7 +131,7 @@ export class DatabaseSearchEngine implements SearchEngine {
 }
 
 function facetValues(doc: SearchDocument, group: string): string[] {
-  if (group === 'searchable_materials') return doc.searchable_materials;
+  if (group === 'searchable_materials' || group === 'branch_ids') return doc[group];
   const value = group.startsWith('attributes.')
     ? doc.attributes[group.slice('attributes.'.length)]
     : (doc[group as 'category_id' | 'purity' | 'brand' | 'availability'] ?? undefined);
