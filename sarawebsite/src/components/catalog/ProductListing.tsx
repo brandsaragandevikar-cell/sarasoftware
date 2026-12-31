@@ -16,10 +16,11 @@ import {
   type ListingQuery,
 } from '@/lib/catalog/listing-query';
 import { cn } from '@/lib/utils/cn';
+import { weightLabel, weightStops } from '@/lib/catalog/weight';
 import { formatRupees } from '@/lib/utils/format';
+import { FilterGroup, FilterOption } from './FilterGroup';
 import { FilterPanel } from './FilterPanel';
-
-const heading = 'mb-3 font-body text-sm font-semibold uppercase tracking-wide text-ink';
+import { WeightFilter } from './WeightFilter';
 
 /** A filter group and how its values are written in the address. */
 function target(facet: Facet, value: string): { key: ListFilter; value: string } {
@@ -34,6 +35,8 @@ function fallbackLabel(value: string): string {
   if (/^\d+k$/.test(text)) return text.toUpperCase();
   return text.charAt(0).toUpperCase() + text.slice(1).replace(/[_-]/g, ' ');
 }
+
+const withoutWeight = (query: ListingQuery): ListingQuery => ({ ...query, minWeight: undefined, maxWeight: undefined, page: 1 });
 
 type Chip = { label: string; href: string };
 
@@ -62,6 +65,9 @@ function activeChips(basePath: string, query: ListingQuery, facets: Facet[]): Ch
           : `Up to ${formatRupees(query.maxPrice!)}`;
     chips.push({ label, href: listingHref(basePath, { ...query, minPrice: undefined, maxPrice: undefined, page: 1 }) });
   }
+  if (query.minWeight !== undefined || query.maxWeight !== undefined) {
+    chips.push({ label: `Net weight: ${weightLabel(query.minWeight, query.maxWeight)}`, href: listingHref(basePath, withoutWeight(query)) });
+  }
   return chips;
 }
 
@@ -69,8 +75,7 @@ function activeChips(basePath: string, query: ListingQuery, facets: Facet[]): Ch
 function PriceFilter({ basePath, query, range }: { basePath: string; query: ListingQuery; range: { min: number; max: number } }) {
   const rest = new URLSearchParams(listingHref('', { ...query, minPrice: undefined, maxPrice: undefined, page: 1 }).replace(/^\?/, ''));
   return (
-    <form action={basePath} role="group" aria-label="Price range">
-      <h2 className={heading}>Price</h2>
+    <form action={basePath}>
       {[...rest].map(([name, value], i) => (
         <input key={i} type="hidden" name={name} value={value} />
       ))}
@@ -132,56 +137,60 @@ export function ProductListing({
   const sorts = SORTS.filter((s) => (s.value !== 'relevance' || query.q) && (!s.value.startsWith('price') || priced || sort === s.value));
   const clearHref = listingHref(basePath, clearFilters(query));
 
+  const weightChosen = query.minWeight !== undefined || query.maxWeight !== undefined;
+  const stops = weightStops(result.weight, query.minWeight, query.maxWeight);
+
+  const group = (facet: Facet) => {
+    const options = facet.values.map((v) => {
+      const t = target(facet, v.value);
+      return { ...v, ...t, checked: query[t.key].some((x) => x.toLowerCase() === t.value.toLowerCase()) };
+    });
+    const chosen = options.filter((o) => o.checked);
+    const cleared = chosen.reduce((q, o) => toggleFilter(q, o.key, o.value), query);
+    return (
+      <FilterGroup key={facet.key} title={facet.label} chosen={chosen.length} clearHref={listingHref(basePath, cleared)}>
+        <ul>
+          {options.map((o) => (
+            <li key={o.value}>
+              <FilterOption href={listingHref(basePath, toggleFilter(query, o.key, o.value))} label={o.label} count={o.count} checked={o.checked} />
+            </li>
+          ))}
+        </ul>
+      </FilterGroup>
+    );
+  };
+
   return (
     <div className="grid gap-8 lg:grid-cols-[240px_1fr]">
       <FilterPanel active={chips.length}>
         {subcategories.length > 0 && (
-          <nav aria-label="Sub-categories">
-            <h2 className={heading}>Type</h2>
-            <ul className="flex flex-wrap gap-2">
+          <FilterGroup title="Type">
+            <ul>
               {subcategories.map((c) => (
                 <li key={c.slug}>
-                  <Link
-                    href={`/category/${c.slug}`}
-                    className="inline-block rounded-full border border-line-strong px-3 py-1.5 text-sm text-ink-soft transition-colors hover:border-primary hover:text-primary"
-                  >
+                  <Link href={`/category/${c.slug}`} className="block py-1.5 text-sm text-ink-soft transition-colors hover:text-primary">
                     {c.name}
                   </Link>
                 </li>
               ))}
             </ul>
-          </nav>
+          </FilterGroup>
         )}
-        {facets.map((facet) => (
-          <div key={facet.key} role="group" aria-label={facet.label}>
-            <h2 className={heading}>{facet.label}</h2>
-            <ul className="flex flex-wrap gap-2">
-              {facet.values.map((v) => {
-                const t = target(facet, v.value);
-                const active = query[t.key].some((x) => x.toLowerCase() === t.value.toLowerCase());
-                return (
-                  <li key={v.value}>
-                    <Link
-                      href={listingHref(basePath, toggleFilter(query, t.key, t.value))}
-                      aria-current={active ? 'true' : undefined}
-                      rel="nofollow"
-                      prefetch={false}
-                      scroll={false}
-                      className={cn(
-                        'inline-block rounded-full border px-3 py-1.5 text-sm transition-colors',
-                        active ? 'border-primary bg-primary text-on-primary' : 'border-line-strong text-ink-soft hover:border-primary hover:text-primary',
-                      )}
-                    >
-                      {v.label} <span className={active ? 'opacity-80' : 'text-ink-muted'}>({v.count})</span>
-                    </Link>
-                  </li>
-                );
-              })}
-            </ul>
-          </div>
-        ))}
+        {facets.filter((f) => f.key === 'category').map(group)}
+        {(stops.length > 2 || weightChosen) && (
+          <FilterGroup title="Net weight" chosen={weightChosen ? 1 : 0} clearHref={listingHref(basePath, withoutWeight(query))}>
+            {stops.length > 1 ? (
+              <WeightFilter basePath={basePath} query={query} stops={stops} />
+            ) : (
+              <p className="text-sm text-ink-muted">This list has no other weights.</p>
+            )}
+          </FilterGroup>
+        )}
+        {facets.filter((f) => f.key !== 'category').map(group)}
         {(result.price || query.minPrice !== undefined || query.maxPrice !== undefined) && (
-          <PriceFilter basePath={basePath} query={query} range={result.price ?? { min: 0, max: 0 }} />
+          <FilterGroup title="Price">
+            <PriceFilter basePath={basePath} query={query} range={result.price ?? { min: 0, max: 0 }} />
+          </FilterGroup>
         )}
       </FilterPanel>
 

@@ -5,7 +5,7 @@ import { parseListingQuery, type ListingQuery } from '@/lib/catalog/listing-quer
 import { pageMetadata } from '@/lib/seo/metadata';
 import { Container, PageHeader } from '@/components/layout/primitives';
 import { ProductListing } from '@/components/catalog/ProductListing';
-import { SearchBar } from '@/components/layout/SearchBar';
+import { StickySearch } from '@/components/catalog/StickySearch';
 import { titleCase } from '@/lib/utils/format';
 
 type Props = { searchParams: Promise<Record<string, string | string[] | undefined>> };
@@ -27,10 +27,8 @@ export default async function SearchPage({ searchParams }: Props) {
   return (
     <>
       <PageHeader title={title} crumbs={[{ name: query.q ? 'Search' : 'Jewellery' }]} />
-      <Container className="section-y">
-        <div className="mb-8 max-w-xl">
-          <SearchBar key={query.q} initial={query.q} />
-        </div>
+      <StickySearch words={query.q} />
+      <Container className="pb-12 pt-6 lg:pb-20 lg:pt-8">
         <ProductListing
           result={result}
           basePath="/search"

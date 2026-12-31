@@ -60,6 +60,9 @@ export interface SearchFilters {
   branchIds?: string[];
   minPrice?: number;
   maxPrice?: number;
+  /** Net weight in grams */
+  minWeight?: number;
+  maxWeight?: number;
   attributes?: Record<string, string[]>;
 }
 
@@ -78,6 +81,8 @@ export interface EngineResult {
   total: number;
   facets: FacetCounts;
   price: { min: number; max: number } | null;
+  /** Lowest and highest net weight in grams; null when no product has one. */
+  weight: { min: number; max: number } | null;
 }
 
 export interface SearchEngine {

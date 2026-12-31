@@ -37,6 +37,9 @@ export class SearchService {
     if (query.minPrice !== undefined && query.maxPrice !== undefined && query.minPrice > query.maxPrice) {
       throw new BadRequestException('minPrice cannot be higher than maxPrice');
     }
+    if (query.minWeight !== undefined && query.maxWeight !== undefined && query.minWeight > query.maxWeight) {
+      throw new BadRequestException('minWeight cannot be higher than maxWeight');
+    }
     const taxonomy = await this.taxonomy();
     const definitions = this.attributeDefinitions(taxonomy, query);
     const filters = this.toFilters(query, taxonomy);
@@ -57,6 +60,7 @@ export class SearchService {
       facets: this.facets(result, taxonomy, definitions),
       branches: this.branchCounts(result, taxonomy, filters),
       price: result.price,
+      weight: result.weight,
       engine,
     };
   }
@@ -160,6 +164,8 @@ export class SearchService {
       branchIds: this.resolveBranches(taxonomy, query.branch),
       minPrice: query.minPrice,
       maxPrice: query.maxPrice,
+      minWeight: query.minWeight,
+      maxWeight: query.maxWeight,
       attributes,
     };
   }

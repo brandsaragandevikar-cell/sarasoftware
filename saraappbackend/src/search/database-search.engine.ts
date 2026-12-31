@@ -58,6 +58,10 @@ function score(doc: SearchDocument, query: string[]): number {
 
 const has = (selected: string[] | undefined, value: string | null) => !selected?.length || (value !== null && selected.includes(value));
 
+/** A product without the number is left out as soon as a limit is set. */
+const between = (value: number | null, min?: number, max?: number) =>
+  (min === undefined && max === undefined) || (value !== null && value >= (min ?? -Infinity) && value <= (max ?? Infinity));
+
 /** Same rules as search-filter.util.ts, for documents held in memory. */
 export function matches(doc: SearchDocument, f: SearchFilters, except?: string): boolean {
   if (!doc.is_visible) return false;
@@ -69,10 +73,8 @@ export function matches(doc: SearchDocument, f: SearchFilters, except?: string):
   if (except !== 'brand' && !has(f.brands, doc.brand)) return false;
   if (except !== 'availability' && !has(f.availability, doc.availability)) return false;
   if (except !== 'branch_ids' && f.branchIds?.length && !doc.branch_ids.some((id) => f.branchIds!.includes(id))) return false;
-  if (except !== 'price') {
-    if (f.minPrice !== undefined && (doc.price === null || doc.price < f.minPrice)) return false;
-    if (f.maxPrice !== undefined && (doc.price === null || doc.price > f.maxPrice)) return false;
-  }
+  if (except !== 'price' && !between(doc.price, f.minPrice, f.maxPrice)) return false;
+  if (except !== 'net_weight' && !between(doc.net_weight, f.minWeight, f.maxWeight)) return false;
   return Object.entries(f.attributes ?? {}).every(
     ([key, values]) => except === `attributes.${key}` || has(values, doc.attributes[key] ?? null),
   );
@@ -119,13 +121,18 @@ export class DatabaseSearchEngine implements SearchEngine {
       }
       facets[group] = counts;
     }
-    const prices = found.filter((s) => matches(s.doc, filters, 'price')).flatMap((s) => (s.doc.price === null ? [] : [s.doc.price]));
+    // The lowest and highest number of the list, whatever limits are chosen for it
+    const range = (field: 'price' | 'net_weight') => {
+      const numbers = found.filter((s) => matches(s.doc, filters, field)).flatMap((s) => s.doc[field] ?? []);
+      return numbers.length ? { min: Math.min(...numbers), max: Math.max(...numbers) } : null;
+    };
     const start = (options.page - 1) * options.pageSize;
     return {
       items: result.slice(start, start + options.pageSize).map((s) => s.doc),
       total: result.length,
       facets,
-      price: prices.length ? { min: Math.min(...prices), max: Math.max(...prices) } : null,
+      price: range('price'),
+      weight: range('net_weight'),
     };
   }
 }

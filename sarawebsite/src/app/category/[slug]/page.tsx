@@ -6,6 +6,7 @@ import { pageMetadata } from '@/lib/seo/metadata';
 import { site } from '@/config/site';
 import { Container, PageHeader } from '@/components/layout/primitives';
 import { ProductListing } from '@/components/catalog/ProductListing';
+import { StickySearch } from '@/components/catalog/StickySearch';
 
 export const revalidate = 300;
 
@@ -38,7 +39,8 @@ export default async function CategoryPage({ params, searchParams }: Props) {
         description={category.description}
         crumbs={[{ name: 'Jewellery', href: '/search' }, { name: category.name }]}
       />
-      <Container className="section-y">
+      <StickySearch />
+      <Container className="pb-12 pt-6 lg:pb-20 lg:pt-8">
         <ProductListing
           result={result}
           basePath={`/category/${category.slug}`}

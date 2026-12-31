@@ -41,6 +41,7 @@ export function product(sku: string, over: Partial<ProductForIndex> & { metal?: 
 }
 
 const diamond = { component_type: 'DIAMOND', material: 'DIAMOND', purity: 'VVS', weight: 0.4 };
+const silverWithoutWeight = { component_type: 'METAL', material: 'SILVER', purity: '92.5' };
 const gold18 = { component_type: 'METAL', material: 'GOLD', purity: '18K', weight: 4 };
 
 /** Gold in every purity, silver, platinum, diamond-studded gold, gold and silver coins, different prices and stock. */
@@ -48,12 +49,12 @@ export function catalogue(): SearchDocument[] {
   const inStock = (...ids: string[]) => ids.map((branch_id) => ({ branch_id, availability_status: 'ACTIVE', stock_quantity: 1, branch: { status: 'ACTIVE' } }));
   return [
     ...['24K', '22K', '20K', '18K', '14K', '9K'].map((karat, i) => product(`BANGLE-${karat}`, { name: `Gold Bangles ${karat}`, metal: 'GOLD', karat, price: 10_000 * (i + 1) })),
-    product('BANGLE-22K-B', { name: 'Temple Bangles', metal: 'GOLD', karat: '22K', price: 90_000, brand: 'Heritage', branches: inStock('b-gold') }),
+    product('BANGLE-22K-B', { name: 'Temple Bangles', metal: 'GOLD', karat: '22K', net_weight: 48.5, price: 90_000, brand: 'Heritage', branches: inStock('b-gold') }),
     product('CHUDI-22K', { name: 'Chudi Set', category: CATEGORIES.chudi, metal: 'GOLD', karat: '22K', price: 45_000 }),
     product('RING-DIA-12', { name: 'Solitaire Ring', category: CATEGORIES.rings, components: [gold18, diamond], attributes: { ring_size: '12' }, price: 80_000, is_featured: true }),
     product('RING-DIA-14', { name: 'Halo Ring', category: CATEGORIES.rings, components: [gold18, diamond], attributes: { ring_size: '14' }, branches: inStock('b-gold', 'b-race') }),
     product('RING-PT', { name: 'Platinum Band', category: CATEGORIES.rings, metal: 'PLATINUM', karat: '950', attributes: { ring_size: '12' }, price: 38_000 }),
-    product('SILVER-N', { name: 'Silver Necklace', category: CATEGORIES.necklaces, metal: 'SILVER', karat: '92.5', price: 9_000, description: 'Copied text about a 22 Karat Gold set' }),
+    product('SILVER-N', { name: 'Silver Necklace', category: CATEGORIES.necklaces, components: [silverWithoutWeight], price: 9_000, description: 'Copied text about a 22 Karat Gold set' }),
     product('COIN-GOLD', { name: 'Lakshmi 10g', category: CATEGORIES.coins, metal: 'GOLD', karat: '24K', price: 130_000 }),
     product('COIN-SILVER', { name: 'Gift 20g', category: CATEGORIES.necklaces, product_type: 'COIN', metal: 'SILVER', karat: '999', price: 3_500 }),
   ].map(toSearchDocument);
@@ -202,14 +203,19 @@ export class FakeMeilisearch {
           return [f, counts];
         }),
       );
-      const prices = found.flatMap((d) => (d.price === null ? [] : [d.price]));
+      const facetStats = Object.fromEntries(
+        (['price', 'net_weight'] as const).flatMap((field) => {
+          const numbers = query.facets.includes(field) ? found.flatMap((d) => d[field] ?? []) : [];
+          return numbers.length ? [[field, { min: Math.min(...numbers), max: Math.max(...numbers) }]] : [];
+        }),
+      );
       const start = (query.page - 1) * query.hitsPerPage;
       return {
         indexUid: query.indexUid,
         hits: found.slice(start, start + query.hitsPerPage),
         totalHits: found.length,
         facetDistribution,
-        facetStats: query.facets.includes('price') && prices.length ? { price: { min: Math.min(...prices), max: Math.max(...prices) } } : {},
+        facetStats,
       };
     });
   }

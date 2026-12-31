@@ -19,7 +19,7 @@ const service = new SearchService(
 );
 const search = (over: Partial<SearchProductsQueryDto> = {}) => service.searchProducts({ page: 1, pageSize: 24, ...over });
 
-describe('products of a branch', () => {
+describe('products by branch and weight', () => {
   it('counts the products in stock at each branch and leaves out a branch without any', async () => {
     expect((await search()).branches).toEqual([
       { value: 'DAN', label: 'Gold Section', count: 2 },
@@ -42,6 +42,12 @@ describe('products of a branch', () => {
     const { total, branches: counts } = await search({ branch: ['wag'] });
     expect(total).toBe(0);
     expect(counts).toContainEqual({ value: 'WAG', label: 'Waghodia Road', count: 0 });
+  });
+
+  it('refuses a lowest weight above the highest one', async () => {
+    await expect(search({ minWeight: 20, maxWeight: 10 })).rejects.toThrow('minWeight cannot be higher than maxWeight');
+    expect((await search({ minWeight: 10, maxWeight: 50 })).items.map((i) => i.sku)).toEqual(['BANGLE-22K-B']);
+    expect((await search()).weight).toEqual({ min: 4, max: 48.5 });
   });
 
   it('refuses a branch that does not exist', async () => {

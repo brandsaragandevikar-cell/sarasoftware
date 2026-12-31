@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { branchFacet, mergeCategoryFacet } from '../src/lib/catalog/facets.ts';
 import { clearFilters, hasFilters, listingHref, parseListingQuery, toggleFilter } from '../src/lib/catalog/listing-query.ts';
+import { weightLabel, weightStops } from '../src/lib/catalog/weight.ts';
 import { CONSENT_VERSION, parseConsent, serializeConsent } from '../src/lib/consent-cookie.ts';
 import { decodeSlug, productHref } from '../src/lib/utils/urls.ts';
 
@@ -62,6 +63,45 @@ describe('filters in the page address', () => {
   it('turns a reversed price range around', () => {
     const q = parseListingQuery({ minPrice: '900', maxPrice: '100' });
     assert.deepEqual([q.minPrice, q.maxPrice], [100, 900]);
+  });
+});
+
+describe('weight filter', () => {
+  it('is kept in the address, in grams, with the other filters', () => {
+    const q = parseListingQuery({ metal: 'gold', minWeight: '5', maxWeight: '20.5' });
+    assert.deepEqual([q.minWeight, q.maxWeight, hasFilters(q)], [5, 20.5, true]);
+    assert.equal(listingHref('/search', q), '/search?metal=gold&minWeight=5&maxWeight=20.5');
+    assert.equal(listingHref('/search', toggleFilter(q, 'metal', 'gold')), '/search?minWeight=5&maxWeight=20.5');
+    assert.equal(listingHref('/search', clearFilters(q)), '/search');
+  });
+  it('ignores what is not a weight, and turns a reversed range around', () => {
+    const q = parseListingQuery({ minWeight: 'heavy', maxWeight: '-3' });
+    assert.deepEqual([q.minWeight, q.maxWeight, hasFilters(q)], [undefined, undefined, false]);
+    const reversed = parseListingQuery({ minWeight: '20', maxWeight: '5' });
+    assert.deepEqual([reversed.minWeight, reversed.maxWeight], [5, 20]);
+    // An empty box of the form means no limit, not 0 g
+    assert.equal(parseListingQuery({ minWeight: '', maxWeight: '5' }).minWeight, undefined);
+  });
+  it('stays when prices are not published', () => {
+    assert.equal(parseListingQuery({ minWeight: '5' }, false).minWeight, 5);
+  });
+  it('offers round numbers from just below the lightest to just above the heaviest product', () => {
+    assert.deepEqual(weightStops({ min: 1.038, max: 75.9 }), [1, 2, 3, 5, 8, 10, 15, 20, 30, 50, 75, 100]);
+    assert.deepEqual(weightStops({ min: 0.4, max: 5 }), [0, 1, 2, 3, 5]);
+    assert.deepEqual(weightStops({ min: 5, max: 5 }), [5]);
+  });
+  it('goes on above the last round number', () => {
+    assert.deepEqual(weightStops({ min: 900, max: 2400.5 }), [500, 1000, 2401]);
+  });
+  it('always has the chosen weights, also when they are typed in the address or outside the list', () => {
+    assert.deepEqual(weightStops({ min: 11, max: 28 }, 5, 12.5), [5, 10, 12.5, 15, 20, 30]);
+    assert.deepEqual(weightStops(null, 5, undefined), [5]);
+    assert.deepEqual(weightStops(null), []);
+  });
+  it('says the chosen weight in words', () => {
+    assert.equal(weightLabel(5, 20), '5 g – 20 g');
+    assert.equal(weightLabel(5, undefined), 'From 5 g');
+    assert.equal(weightLabel(undefined, 7.5), 'Up to 7.5 g');
   });
 });
 

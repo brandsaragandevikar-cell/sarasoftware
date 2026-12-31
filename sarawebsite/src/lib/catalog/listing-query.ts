@@ -16,6 +16,9 @@ export type ListingQuery = {
   attributes: string[];
   minPrice?: number;
   maxPrice?: number;
+  /** Net weight in grams */
+  minWeight?: number;
+  maxWeight?: number;
   sort?: SortValue;
   page: number;
 };
@@ -44,19 +47,33 @@ const all = (value: string | string[] | undefined): string[] =>
 const unique = (values: string[]) => [...new Set(values)].slice(0, 20);
 const split = (value: string | string[] | undefined) => unique(all(value).flatMap((v) => v.split(',')).map((v) => v.trim().toLowerCase()).filter(Boolean));
 
-function price(value: string | string[] | undefined): number | undefined {
+function amount(value: string | string[] | undefined, highest: number): number | undefined {
   const raw = all(value)[0]?.replace(/[,₹\s]/g, '');
   const n = raw ? Number(raw) : NaN;
-  return Number.isFinite(n) && n >= 0 && n <= 1_000_000_000 ? Math.round(n) : undefined;
+  return Number.isFinite(n) && n >= 0 && n <= highest ? n : undefined;
 }
+
+type Limits = [lowest?: number, highest?: number];
+const inOrder = ([min, max]: Limits): Limits => (min !== undefined && max !== undefined && min > max ? [max, min] : [min, max]);
+
+/** Whole rupees */
+const price = (value: string | string[] | undefined) => {
+  const n = amount(value, 1_000_000_000);
+  return n === undefined ? undefined : Math.round(n);
+};
+/** Grams, as exact as the scales in the shop */
+const weight = (value: string | string[] | undefined) => {
+  const n = amount(value, 100_000);
+  return n === undefined ? undefined : Math.round(n * 1000) / 1000;
+};
 
 /**
  * Reads the address. Unknown or malformed values are ignored, so an old or mistyped link still shows products.
  * With `prices` false, price limits and price sorting are ignored too: they would reveal prices the site does not publish.
  */
 export function parseListingQuery(raw: Raw, prices = true): ListingQuery {
-  let [minPrice, maxPrice] = prices ? [price(raw.minPrice), price(raw.maxPrice)] : [];
-  if (minPrice !== undefined && maxPrice !== undefined && minPrice > maxPrice) [minPrice, maxPrice] = [maxPrice, minPrice];
+  const [minPrice, maxPrice] = inOrder(prices ? [price(raw.minPrice), price(raw.maxPrice)] : []);
+  const [minWeight, maxWeight] = inOrder([weight(raw.minWeight), weight(raw.maxWeight)]);
   const sort = all(raw.sort)[0];
   return {
     q: all(raw.q)[0]?.slice(0, 60) || undefined,
@@ -69,6 +86,8 @@ export function parseListingQuery(raw: Raw, prices = true): ListingQuery {
     attributes: unique(all(raw.attributes).filter((a) => ATTRIBUTE.test(a))),
     minPrice,
     maxPrice,
+    minWeight,
+    maxWeight,
     sort: SORTS.find((s) => s.value === sort && (prices || !s.value.startsWith('price')))?.value,
     page: Math.max(1, Math.min(500, parseInt(all(raw.page)[0] ?? '1', 10) || 1)),
   };
@@ -80,8 +99,7 @@ export function listingHref(basePath: string, query: ListingQuery): string {
   if (query.q) params.set('q', query.q);
   for (const key of ['category', 'metal', 'purity', 'availability', 'branch'] as const) if (query[key].length) params.set(key, query[key].join(','));
   for (const key of ['brand', 'attributes'] as const) query[key].forEach((v) => params.append(key, v));
-  if (query.minPrice !== undefined) params.set('minPrice', String(query.minPrice));
-  if (query.maxPrice !== undefined) params.set('maxPrice', String(query.maxPrice));
+  for (const key of ['minPrice', 'maxPrice', 'minWeight', 'maxWeight'] as const) if (query[key] !== undefined) params.set(key, String(query[key]));
   if (query.sort && query.sort !== defaultSort(query)) params.set('sort', query.sort);
   if (query.page > 1) params.set('page', String(query.page));
   const text = params.toString().replace(/%2C/g, ',').replace(/%3A/g, ':');
@@ -102,7 +120,6 @@ export const clearFilters = (query: ListingQuery): ListingQuery => ({ ...parseLi
 export function hasFilters(query: ListingQuery): boolean {
   return (
     [query.category, query.metal, query.purity, query.brand, query.availability, query.branch, query.attributes].some((v) => v.length > 0) ||
-    query.minPrice !== undefined ||
-    query.maxPrice !== undefined
+    [query.minPrice, query.maxPrice, query.minWeight, query.maxWeight].some((v) => v !== undefined)
   );
 }
