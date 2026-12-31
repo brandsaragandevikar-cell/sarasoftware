@@ -95,6 +95,22 @@ export class SearchProductsQueryDto {
   @Max(1_000_000_000)
   maxPrice?: number;
 
+  @ApiPropertyOptional({ description: 'Lowest net weight in grams. Products without a net weight are left out', example: 5 })
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber({ allowNaN: false, allowInfinity: false })
+  @Min(0)
+  @Max(100_000)
+  minWeight?: number;
+
+  @ApiPropertyOptional({ description: 'Highest net weight in grams. Products without a net weight are left out', example: 20 })
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber({ allowNaN: false, allowInfinity: false })
+  @Min(0)
+  @Max(100_000)
+  maxWeight?: number;
+
   @ApiPropertyOptional({ description: 'Category attribute as key:value; repeat the parameter for several', example: 'ring_size:12' })
   @IsOptional()
   @list(undefined, false)

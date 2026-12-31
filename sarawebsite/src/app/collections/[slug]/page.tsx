@@ -7,6 +7,7 @@ import { pageMetadata } from '@/lib/seo/metadata';
 import { site } from '@/config/site';
 import { Breadcrumb, Container } from '@/components/layout/primitives';
 import { ProductListing } from '@/components/catalog/ProductListing';
+import { StickySearch } from '@/components/catalog/StickySearch';
 
 export const revalidate = 300;
 
@@ -49,7 +50,8 @@ export default async function CollectionPage({ params, searchParams }: Props) {
           {collection.description && <p className="mt-4 max-w-2xl text-on-dark-muted">{collection.description}</p>}
         </Container>
       </div>
-      <Container className="section-y">
+      <StickySearch />
+      <Container className="pb-12 pt-6 lg:pb-20 lg:pt-8">
         <ProductListing
           result={result}
           basePath={`/collections/${collection.slug}`}

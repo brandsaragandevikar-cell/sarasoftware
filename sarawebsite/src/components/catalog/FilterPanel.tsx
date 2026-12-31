@@ -18,7 +18,7 @@ export function FilterPanel({ active, children }: { active: number; children: Re
           </Button>
         </CollapsibleTrigger>
         {/* Always in the page: wide screens show it without the button, and Google follows its links */}
-        <CollapsibleContent forceMount className="space-y-6 pt-6 data-[state=closed]:hidden lg:pt-0 lg:data-[state=closed]:block">
+        <CollapsibleContent forceMount className="mt-4 divide-y divide-line rounded-lg border border-line bg-surface empty:border-0 data-[state=closed]:hidden lg:mt-0 lg:data-[state=closed]:block">
           {children}
         </CollapsibleContent>
       </Collapsible>

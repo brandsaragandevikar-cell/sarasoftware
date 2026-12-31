@@ -241,7 +241,13 @@ export async function getProductSections(slug: string): Promise<ProductSections>
 /* ---------- search and filters ---------- */
 
 const PAGE_SIZE = 24;
-const EMPTY_RESULT: SearchResult = { items: [], total: 0, page: 1, limit: PAGE_SIZE, totalPages: 1, facets: [], price: null };
+function mapRange(raw: unknown): { min: number; max: number } | null {
+  const range = raw as { min?: unknown; max?: unknown } | null | undefined;
+  const [min, max] = [num(range?.min), num(range?.max)];
+  return min !== undefined && max !== undefined ? { min, max } : null;
+}
+
+const EMPTY_RESULT: SearchResult = { items: [], total: 0, page: 1, limit: PAGE_SIZE, totalPages: 1, facets: [], price: null, weight: null };
 
 /** CMS category ids behind website slugs (a merged category has several); null when a slug is unknown. */
 async function categoryIds(slugs: string[]): Promise<string[] | null> {
@@ -276,6 +282,8 @@ export async function searchProducts(query: ListingQuery, scope: { categoryIds?:
       attributes: query.attributes,
       minPrice: query.minPrice,
       maxPrice: query.maxPrice,
+      minWeight: query.minWeight,
+      maxWeight: query.maxWeight,
       sort: query.sort,
       page: query.page,
       pageSize: PAGE_SIZE,
@@ -285,8 +293,6 @@ export async function searchProducts(query: ListingQuery, scope: { categoryIds?:
   if (!raw) return { ...EMPTY_RESULT, unavailable: status !== 400 };
 
   const branches = branchFacet(Array.isArray(raw.branches) ? (raw.branches as FacetValue[]) : undefined);
-  const price = raw.price as { min?: unknown; max?: unknown } | null | undefined;
-  const [min, max] = [num(price?.min), num(price?.max)];
   return {
     items: asList(raw.items)
       .map(mapSearchItem)
@@ -296,7 +302,8 @@ export async function searchProducts(query: ListingQuery, scope: { categoryIds?:
     limit: PAGE_SIZE,
     totalPages: num(raw.totalPages) ?? 1,
     facets: [...mergeCategoryFacet(Array.isArray(raw.facets) ? (raw.facets as Facet[]) : []), ...(branches ? [branches] : [])],
-    price: site.showPriceFilter && min !== undefined && max !== undefined ? { min, max } : null,
+    price: site.showPriceFilter ? mapRange(raw.price) : null,
+    weight: mapRange(raw.weight),
   };
 }
 

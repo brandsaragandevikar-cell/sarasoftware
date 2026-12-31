@@ -59,6 +59,21 @@ function searchContract(name: string, engine: () => SearchEngine) {
       expect((await search({ metals: ['DIAMOND'] })).price).toEqual({ min: 80_000, max: 80_000 });
     });
 
+    it('net weight range works with other filters and leaves out products without a weight', async () => {
+      expect(skus(await search({ minWeight: 5.1 }))).toEqual(['BANGLE-22K-B']);
+      expect(skus(await search({ maxWeight: 4 }))).toEqual(['RING-DIA-12', 'RING-DIA-14']);
+      expect(skus(await search({ minWeight: 4, maxWeight: 5, categoryIds: ['c-rings'] }))).toEqual(['RING-DIA-12', 'RING-DIA-14', 'RING-PT']);
+      expect(skus(await search({ minWeight: 0, metals: ['SILVER'] }))).toEqual([]); // the necklace has no weight
+      expect(skus(await search({ metals: ['SILVER'] }))).toEqual(['SILVER-N']);
+    });
+
+    it('gives the lightest and heaviest product of the list, whatever weight is chosen', async () => {
+      expect((await search({})).weight).toEqual({ min: 4, max: 48.5 });
+      expect((await search({ minWeight: 5, maxWeight: 10 })).weight).toEqual({ min: 4, max: 48.5 });
+      expect((await search({ categoryIds: ['c-rings'] })).weight).toEqual({ min: 4, max: 5 });
+      expect((await search({ metals: ['SILVER'] })).weight).toBeNull();
+    });
+
     it('availability and category attributes', async () => {
       expect(skus(await search({ availability: ['IN_STORE'] }))).toEqual(['BANGLE-22K-B', 'RING-DIA-14']);
       const r = await search({ categoryIds: ['c-rings'], attributes: { ring_size: ['12'] } }, { attributeKeys: ['ring_size'] });

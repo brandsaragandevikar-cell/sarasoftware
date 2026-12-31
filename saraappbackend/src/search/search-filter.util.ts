@@ -18,11 +18,12 @@ export function filterGroups(filters: SearchFilters): Record<string, string[]> {
   add('brand', 'brand', filters.brands);
   add('availability', 'availability', filters.availability);
   add('branch_ids', 'branch_ids', filters.branchIds);
-  const price = [
-    ...(filters.minPrice !== undefined ? [`price >= ${Number(filters.minPrice)}`] : []),
-    ...(filters.maxPrice !== undefined ? [`price <= ${Number(filters.maxPrice)}`] : []),
-  ];
-  if (price.length) groups.price = price;
+  const between = (field: string, min?: number, max?: number) => {
+    const limits = [...(min !== undefined ? [`${field} >= ${Number(min)}`] : []), ...(max !== undefined ? [`${field} <= ${Number(max)}`] : [])];
+    if (limits.length) groups[field] = limits;
+  };
+  between('price', filters.minPrice, filters.maxPrice);
+  between('net_weight', filters.minWeight, filters.maxWeight);
   for (const [key, values] of Object.entries(filters.attributes ?? {})) {
     if (!ATTRIBUTE_KEY.test(key)) throw new Error(`Invalid attribute key: ${key}`);
     add(`attributes.${key}`, `attributes.${key}`, values);

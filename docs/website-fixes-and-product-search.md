@@ -47,8 +47,8 @@
 
 ## Search
 
-`GET /api/search/products`: `q, category, subcategory, collection, metal, purity, brand, availability, minPrice, maxPrice,
-attributes (key:value, repeatable), sort, page, pageSize (max 60)`. Unknown parameters or values get a 400.
+`GET /api/search/products`: `q, category, subcategory, collection, metal, purity, brand, availability, branch, minPrice, maxPrice,
+minWeight, maxWeight (net weight in grams), attributes (key:value, repeatable), sort, page, pageSize (max 60)`. Unknown parameters or values get a 400.
 `GET /api/search/suggest?q=`: suggestions. Limit: 120 requests a minute per visitor; the website server is exempt through `WEBSITE_API_KEY`.
 
 **Engine.** With `MEILISEARCH_HOST` set the backend uses Meilisearch, otherwise (or while it is down) it searches the database with the

@@ -71,6 +71,8 @@ export type SearchResult = Paginated<ProductSummary> & {
   facets: Facet[];
   /** Lowest and highest price in this list; null when no product has a published price. */
   price: { min: number; max: number } | null;
+  /** Lowest and highest net weight in grams in this list, whatever weight is chosen; null when no product has one. */
+  weight: { min: number; max: number } | null;
   /** True when the list could not be loaded at all. */
   unavailable?: boolean;
 };

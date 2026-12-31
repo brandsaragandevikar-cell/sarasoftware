@@ -70,7 +70,8 @@ export function Card({
 export function ProductCard({ product, priority }: { product: ProductSummary; priority?: boolean }) {
   const [first, second] = product.images;
   const meta = metalWithPurity(product.metal, product.purity);
-  const weight = formatWeight(product.grossWeight ?? product.netWeight);
+  // The weight that the filter of the product list uses
+  const weight = formatWeight(product.netWeight);
   return (
     <article className="group @container relative flex flex-col overflow-hidden rounded-lg border border-line bg-surface shadow-card transition-shadow hover:shadow-hover">
       <Link href={productHref(product.slug)} className="relative block aspect-square overflow-hidden bg-muted">

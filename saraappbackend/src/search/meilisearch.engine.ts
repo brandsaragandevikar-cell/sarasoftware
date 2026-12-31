@@ -36,6 +36,7 @@ export const INDEX_SETTINGS: Settings = {
     'purity',
     'brand',
     'price',
+    'net_weight',
     'availability',
     'branch_ids',
     'product_type',
@@ -92,6 +93,7 @@ export class MeilisearchEngine implements SearchEngine {
       // Counts of a group with a selection ignore that selection, see buildFilter()
       ...own.map(countOnly),
       countOnly('price'),
+      countOnly('net_weight'),
     ];
     const { results } = await this.client.multiSearch<{ queries: typeof queries }, SearchDocument>({ queries });
     const [main, ...counts] = results as unknown as Array<{
@@ -105,8 +107,11 @@ export class MeilisearchEngine implements SearchEngine {
       const source = own.includes(group) ? counts[own.indexOf(group)] : main;
       facets[group] = source.facetDistribution?.[group] ?? {};
     }
-    const price = counts[own.length]?.facetStats?.price;
-    return { items: main.hits, total: main.totalHits ?? 0, facets, price: price ? { min: price.min, max: price.max } : null };
+    const range = (field: string, position: number) => {
+      const stats = counts[own.length + position]?.facetStats?.[field];
+      return stats ? { min: stats.min, max: stats.max } : null;
+    };
+    return { items: main.hits, total: main.totalHits ?? 0, facets, price: range('price', 0), weight: range('net_weight', 1) };
   }
 
   /** Number of products in the live index, or null when it has not been built yet. */
