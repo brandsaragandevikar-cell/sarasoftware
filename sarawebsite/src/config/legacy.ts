@@ -31,7 +31,8 @@ export const legacy = {
         year: '2027',
         title: 'Race Course, and 100 years',
         text: 'Our legacy extends to the western side of Vadodara with a new Race Course showroom, in the year we complete a century.',
-        image: `${IMG}/timeline-2027.webp`,
+        // The same photo as the Race Course showroom in the footer
+        image: '/images/showrooms/race-course.webp',
         alt: 'The new Race Course showroom building',
       },
       {
