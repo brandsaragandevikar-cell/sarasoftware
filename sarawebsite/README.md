@@ -30,6 +30,7 @@ The site builds and runs even when the backend is down: pages show friendly empt
 | SEO helpers (metadata, JSON-LD) | `src/lib/seo/` |
 | Components | `src/components/{layout,slider,cards,forms,ui,common,catalog}` |
 | Correction of the React copy inside Next 15.5 (error 418), until the update to Next 16.2 or newer | `patches/react-hydration-fix.cjs` |
+| Correction of the React copy inside Next 15.5 (a click on a link sometimes did nothing), until the update to Next 16.3.4 or newer | `patches/react-lost-click-fix.cjs` |
 
 ## Confidential data
 

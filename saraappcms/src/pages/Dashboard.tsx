@@ -1,4 +1,5 @@
 import { lazy, Suspense, useState, useEffect } from 'react';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import {
   Package,
   MapPin,
@@ -12,16 +13,20 @@ import {
   Receipt,
   PackagePlus,
   Barcode,
+  Calendar,
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useAuthStore } from '../store/authStore';
 import { useSyncedBranches } from '../store/branchStore';
-import { getRolePermissionSpec } from '../config/rolePermissions';
+import { BUSINESS_ROLES, getRolePermissionSpec } from '../config/rolePermissions';
 import { formatIndianPhone } from '../utils/phone';
-import { API_BASE } from '../utils/api';
+import { API_BASE, apiRequest } from '../utils/api';
 import { centerCards } from '../utils/centerCounts';
 import { SummaryCards } from '../components/DataTable/SummaryCards';
+import { AlertsCard, InsightsCard, LoadFailed, LoadingRows, SalesRow, StockRow, TotalsRow } from '../components/dashboard/BusinessCards';
+import { QuickActions } from '../components/dashboard/QuickActions';
 import { goldRateTrend, productsByCategory, type NamedValue, type RatePoint } from '../utils/chartData';
+import { type DashboardOverview, PERIODS } from '../utils/dashboard';
 
 const ProductsByCategoryChart = lazy(() => import('../components/charts/Charts').then((m) => ({ default: m.ProductsByCategoryChart })));
 const GoldRateChart = lazy(() => import('../components/charts/Charts').then((m) => ({ default: m.GoldRateChart })));
@@ -39,6 +44,19 @@ export default function Dashboard() {
   const { token, user, clearAuth } = useAuthStore();
   const { branches } = useSyncedBranches();
   const perms = getRolePermissionSpec(user?.role);
+
+  // The sales figures: the server adds them up, for the branches this person may see
+  const [days, setDays] = useState(30);
+  const seesBusiness = BUSINESS_ROLES.includes(user?.role ?? '');
+  const overview = useQuery({
+    // With the person in it: nobody gets the figures that were loaded for somebody else on this computer
+    queryKey: ['dashboard', 'overview', user?.id, user?.role, days],
+    queryFn: async () => (await apiRequest<{ data: DashboardOverview }>(`/dashboard/overview?days=${days}`, token!)).data,
+    enabled: Boolean(token) && seesBusiness,
+    placeholderData: keepPreviousData, // the old figures stay, a little lighter, until the new period is there
+  });
+  const figures = overview.isError ? undefined : overview.data;
+  const lighter = overview.isPlaceholderData ? 'opacity-60 transition-opacity' : 'transition-opacity';
 
   const [stats, setStats] = useState({
     products: 0,
@@ -170,7 +188,7 @@ export default function Dashboard() {
     <div className="pb-8">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-8">
         <div>
-          <h2 className="text-[20px] font-semibold text-heading mb-1">Role & Permission Overview</h2>
+          <h2 className="text-[20px] font-semibold text-heading mb-1">Sara Gandevikar Jewellery Overview</h2>
           <p className="text-ink-400 text-sm">
             Signed in as <span className="text-heading font-semibold">{user?.name}</span> (
             <span className="text-gold-400 font-semibold">{perms.label}</span>)
@@ -178,7 +196,16 @@ export default function Dashboard() {
           </p>
         </div>
 
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-3">
+          {seesBusiness && (
+            <label className="flex items-center gap-2 rounded-xl border border-fg/10 bg-surface py-2.5 pl-3.5 pr-2 text-sm font-semibold text-ink-200 transition focus-within:ring-1 focus-within:ring-info-500">
+              <Calendar className="h-4 w-4 text-ink-400" />
+              <span className="sr-only">Period</span>
+              <select value={days} onChange={(e) => setDays(Number(e.target.value))} className="cursor-pointer bg-surface text-sm font-semibold outline-none">
+                {PERIODS.map((p) => <option key={p.days} value={p.days}>{p.label}</option>)}
+              </select>
+            </label>
+          )}
           {primaryQuickLink && (
             <Link
               to={primaryQuickLink.to}
@@ -199,7 +226,16 @@ export default function Dashboard() {
         </div>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
+      {seesBusiness && overview.isError && <LoadFailed again={() => void overview.refetch()} />}
+      {seesBusiness && overview.isPending && <LoadingRows />}
+      {figures && token && user && (
+        <div aria-busy={overview.isPlaceholderData} className={lighter}>
+          <TotalsRow data={figures} />
+          <SalesRow data={figures} token={token} user={user} />
+        </div>
+      )}
+
+      {!seesBusiness && <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
         {statCards.map((stat, i) => (
           <div
             key={i}
@@ -226,14 +262,7 @@ export default function Dashboard() {
             )}
           </div>
         ))}
-      </div>
-
-      {productCards.length > 0 && (
-        <section aria-label="Products in the business">
-          <h3 className="text-base font-semibold text-heading mb-4">Products in the business</h3>
-          <SummaryCards cards={productCards} />
-        </section>
-      )}
+      </div>}
 
       {!loading && (
         <Suspense fallback={<div className="h-80" />}>
@@ -242,6 +271,28 @@ export default function Dashboard() {
             <ProductsByCategoryChart data={categoryData} />
           </div>
         </Suspense>
+      )}
+
+      {figures && user && (
+        <div aria-busy={overview.isPlaceholderData} className={lighter}>
+          <StockRow data={figures} user={user} />
+        </div>
+      )}
+      <div className={`mb-8 grid grid-cols-1 gap-4 empty:hidden ${figures ? `md:grid-cols-2 xl:grid-cols-[1fr_1.15fr_1.2fr] ${lighter}` : 'max-w-md'}`}>
+        <QuickActions user={user} />
+        {figures && user && (
+          <>
+            <InsightsCard data={figures} />
+            <AlertsCard alerts={figures.alerts} user={user} />
+          </>
+        )}
+      </div>
+
+      {productCards.length > 0 && (
+        <section aria-label="Products in the business">
+          <h3 className="text-base font-semibold text-heading mb-4">Products in the business</h3>
+          <SummaryCards cards={productCards} />
+        </section>
       )}
 
       {/* Role Permissions & Access Matrix */}

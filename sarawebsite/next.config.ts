@@ -64,12 +64,13 @@ const nextConfig: NextConfig = {
     formats: ['image/webp'],
   },
   webpack(config, { dir, isServer }) {
-    // The React copy inside Next 15.5 sometimes draws the whole page again (error 418); see the file for the reason
+    // The React copy inside Next 15.5 sometimes draws the whole page again (error 418) and sometimes loses a click on a
+    // link; see the files for the reasons
     if (!isServer) {
       config.module.rules.push({
         test: /[\\/]next[\\/]dist[\\/]compiled[\\/]react-dom[\\/]cjs[\\/]react-dom-client\.(production|development)\.js$/,
         enforce: 'pre',
-        loader: path.join(dir, 'patches/react-hydration-fix.cjs'),
+        use: [path.join(dir, 'patches/react-hydration-fix.cjs'), path.join(dir, 'patches/react-lost-click-fix.cjs')],
       });
     }
     return config;

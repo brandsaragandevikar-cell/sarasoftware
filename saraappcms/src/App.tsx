@@ -30,7 +30,7 @@ import { SignInAgain } from './components/SignInAgain';
 import { Notices } from './components/Notices';
 import { useAuthStore } from './store/authStore';
 import { useMenuStore } from './store/menuStore';
-import { getRolePermissionSpec } from './config/rolePermissions';
+import { canOpenCustomers, getRolePermissionSpec } from './config/rolePermissions';
 import { API_BASE } from './utils/api';
 import { WEBSITE_CONTENT_ROLES, WEBSITE_INQUIRY_ROLES } from './pages/website/websiteConfig';
 
@@ -100,12 +100,9 @@ function App() {
 
   const role = user?.role || 'VIEWER';
   const perms = getRolePermissionSpec(role);
-  const hasSpecialDayBilling =
-    role === 'SALES_EXECUTIVE' && Boolean(user?.specialPermissions?.includes('SPECIAL_DAY_BILLING'));
   // Website content: admins + product managers; managers see the inquiries inbox only.
   const canOpenWebsite = WEBSITE_INQUIRY_ROLES.includes(role);
-  const canAccessCustomers =
-    perms.canViewCustomers360 || role === 'CASHIER' || role === 'MANAGER' || hasSpecialDayBilling;
+  const canAccessCustomers = canOpenCustomers(user);
 
   return (
     <div className="h-screen bg-canvas text-body font-sans text-[14px] flex overflow-hidden">

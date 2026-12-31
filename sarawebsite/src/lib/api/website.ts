@@ -253,13 +253,14 @@ function mapBlogSummary(r: Raw): BlogSummary | null {
 }
 
 export const getBlogPosts = cache(
-  async (page = 1, tag?: string, category?: string, limit = 12): Promise<{ items: BlogSummary[]; page: number; totalPages: number; total: number }> => {
+  async (page = 1, tag?: string, category?: string, limit = 12): Promise<{ items: BlogSummary[]; page: number; limit: number; totalPages: number; total: number }> => {
     const payload = await apiGet('/website/blog', { tags: TAGS, revalidate: REVALIDATE, query: { page, limit, tag, category } });
     const data = unwrapData<{ items?: unknown; meta?: Raw }>(payload);
     const items = mapped(data?.items, mapBlogSummary);
     return {
       items,
       page: num(data?.meta?.page) ?? page,
+      limit: num(data?.meta?.limit) ?? limit,
       totalPages: num(data?.meta?.totalPages) ?? 1,
       total: num(data?.meta?.total) ?? items.length,
     };
