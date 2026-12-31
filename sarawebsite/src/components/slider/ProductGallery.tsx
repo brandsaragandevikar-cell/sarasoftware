@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { ChevronLeft, ChevronRight, Expand, X } from 'lucide-react';
 import type { ImageRef } from '@/types';
 import { cn } from '@/lib/utils/cn';
@@ -96,26 +97,30 @@ export function ProductGallery({ images, name }: { images: ImageRef[]; name: str
         </button>
       </div>
 
-      {lightbox && (
-        <div role="dialog" aria-modal="true" aria-label={`${name} images`} className="fixed inset-0 z-[60] flex items-center justify-center bg-ink/90 p-4">
-          <button ref={closeRef} type="button" onClick={() => setLightbox(false)} aria-label="Close" className="absolute right-4 top-4 z-10 rounded-full bg-surface p-2 text-ink">
-            <X className="h-5 w-5" aria-hidden />
-          </button>
-          {images.length > 1 && (
-            <>
-              <button type="button" onClick={() => go(-1)} aria-label="Previous image" className="absolute left-4 z-10 rounded-full bg-surface p-2 text-ink">
-                <ChevronLeft className="h-5 w-5" aria-hidden />
-              </button>
-              <button type="button" onClick={() => go(1)} aria-label="Next image" className="absolute right-4 z-10 rounded-full bg-surface p-2 text-ink">
-                <ChevronRight className="h-5 w-5" aria-hidden />
-              </button>
-            </>
-          )}
-          <div className="relative h-[80vh] w-full max-w-4xl">
-            <SafeImage src={current.url} alt={current.alt || name} fill sizes="100vw" className="object-contain" />
-          </div>
-        </div>
-      )}
+      {/* On the page itself, not in here: the photos stay in view while scrolling (sticky), which keeps everything
+          inside them below the menu bar and the products further down, whatever its z-index */}
+      {lightbox &&
+        createPortal(
+          <div role="dialog" aria-modal="true" aria-label={`${name} images`} className="fixed inset-0 z-[60] flex items-center justify-center bg-ink/90 p-4">
+            <button ref={closeRef} type="button" onClick={() => setLightbox(false)} aria-label="Close" className="absolute right-4 top-4 z-10 rounded-full bg-surface p-2 text-ink">
+              <X className="h-5 w-5" aria-hidden />
+            </button>
+            {images.length > 1 && (
+              <>
+                <button type="button" onClick={() => go(-1)} aria-label="Previous image" className="absolute left-4 z-10 rounded-full bg-surface p-2 text-ink">
+                  <ChevronLeft className="h-5 w-5" aria-hidden />
+                </button>
+                <button type="button" onClick={() => go(1)} aria-label="Next image" className="absolute right-4 z-10 rounded-full bg-surface p-2 text-ink">
+                  <ChevronRight className="h-5 w-5" aria-hidden />
+                </button>
+              </>
+            )}
+            <div className="relative h-[80vh] w-full max-w-4xl">
+              <SafeImage src={current.url} alt={current.alt || name} fill sizes="100vw" className="object-contain" />
+            </div>
+          </div>,
+          document.body,
+        )}
     </div>
   );
 }
