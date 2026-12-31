@@ -3,7 +3,7 @@ import { ShieldCheck } from 'lucide-react';
 import { DEMO_LOGINS } from '../config/demoLogins';
 import { ROLE_PERMISSION_LIST, type CmsRole } from '../config/rolePermissions';
 
-/** Buttons on the login page that fill in a test login. Only for a developer's PC, see Login.tsx. */
+/** Buttons on the login page that fill in a test login. Login.tsx says when they are shown. */
 export default function DemoLogins({ onPick }: { onPick: (login: { identifier: string; secret: string; label: string }) => void }) {
   const [role, setRole] = useState<CmsRole | null>(null);
   const roles = ROLE_PERMISSION_LIST.flatMap((spec) => (spec.role === 'VIEWER' ? [] : [{ ...spec, ...DEMO_LOGINS[spec.role] }]));

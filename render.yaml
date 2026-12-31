@@ -93,6 +93,10 @@ services:
       # Used for "Open website" / "View on website" links in CMS > Website
       - key: VITE_WEBSITE_URL
         value: https://sara-website-nns2.onrender.com
+      # "on" = demo role buttons on the login page (demo phase only). Set it in the Render dashboard, never here: a value
+      # in this file would switch the buttons on again with the next Blueprint sync
+      - key: VITE_DEMO_LOGINS
+        sync: false
 
   # Public website (Next.js)
   - type: web

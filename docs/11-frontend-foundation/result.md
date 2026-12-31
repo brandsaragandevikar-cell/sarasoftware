@@ -22,7 +22,8 @@ stock, the database, the website, the mobile app and the WhatsApp app are as bef
   shows it.
 - **Branch transfer:** starts at midnight in India on the chosen day. Before, it started at 5:30 am.
 - **Customer exists already:** shown in yellow, not in green.
-- **Login page:** the demo logins are only on a developer's PC, no longer in the live files.
+- **Login page:** the demo logins are only on a developer's PC, no longer in the live files. Since 31 December 2026 the setting
+  `VITE_DEMO_LOGINS=on` in Render (`sara-cms`) shows them on the live page for the demo phase; see `saraappcms/.env.example`.
 
 ## What developers use from now on
 

@@ -5,8 +5,8 @@ import { Lock, Mail, Loader2, AlertCircle } from 'lucide-react';
 import { API_BASE } from '../utils/api';
 import { PasswordInput } from '../components/PasswordInput';
 
-// Left out of the live build, together with the logins in it
-const DemoLogins = import.meta.env.DEV ? lazy(() => import('../components/DemoLogins')) : null;
+// Always on a developer's PC. In the live build only while VITE_DEMO_LOGINS is "on"; otherwise the logins are not in its files
+const DemoLogins = import.meta.env.DEV || import.meta.env.VITE_DEMO_LOGINS === 'on' ? lazy(() => import('../components/DemoLogins')) : null;
 
 export default function Login() {
   const setAuth = useAuthStore((state) => state.setAuth);

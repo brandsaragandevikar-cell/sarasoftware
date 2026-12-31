@@ -20,7 +20,7 @@ test('a wrong password shows the error and stays on the login page', async ({ pa
   await expect(page.getByRole('button', { name: 'Sign In' })).toBeVisible();
 });
 
-test('the live build shows no demo logins', async ({ page }) => {
+test('the live build shows no demo logins unless they are switched on', async ({ page }) => {
   await page.goto('/');
   await expect(page.getByRole('button', { name: 'Sign In' })).toBeVisible();
   await expect(page.getByText('Quick Demo Roles')).toHaveCount(0);

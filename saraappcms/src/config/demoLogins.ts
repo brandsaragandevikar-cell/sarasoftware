@@ -1,6 +1,6 @@
 import type { CmsRole } from './rolePermissions';
 
-/** Logins of the test staff in the backend's prisma/seed.ts. Only for a developer's PC: a live build must not contain them. */
+/** Logins of the test staff in the backend's prisma/seed.ts. A live build contains them only while VITE_DEMO_LOGINS is "on". */
 export const DEMO_LOGINS: Record<Exclude<CmsRole, 'VIEWER'>, { identifier: string; secret: string }> = {
   SUPER_ADMIN: { identifier: 'admin@sara.com', secret: 'admin123' },
   ADMIN: { identifier: 'opsadmin@sara.com', secret: 'admin123' },
