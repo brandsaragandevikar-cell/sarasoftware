@@ -3,12 +3,12 @@ import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Status } from '@prisma/client';
 
 export class CreateCollectionDto {
-  @ApiProperty({ example: 'Bridal 2026' })
+  @ApiProperty({ example: 'Bridal 2027' })
   @IsString()
   @IsNotEmpty()
   name: string;
 
-  @ApiPropertyOptional({ example: 'bridal-2026' })
+  @ApiPropertyOptional({ example: 'bridal' })
   @IsOptional()
   @IsString()
   slug?: string;

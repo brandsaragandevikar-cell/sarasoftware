@@ -2,6 +2,7 @@ import path from 'node:path';
 import type { NextConfig } from 'next';
 import { oldNameRewrites } from './src/config/old-website';
 import { mergedCategoryRedirects } from './src/lib/catalog/merged-categories';
+import { movedCollectionRedirects } from './src/lib/catalog/moved-collections';
 import { COOKIE_INFO } from './src/lib/consent-cookie';
 
 /**
@@ -76,6 +77,7 @@ const nextConfig: NextConfig = {
   async redirects() {
     return [
       ...mergedCategoryRedirects(),
+      ...movedCollectionRedirects(),
       // The cookie page is a section of the privacy policy since 30 December 2026
       { source: '/cookies', destination: COOKIE_INFO, permanent: true },
       // RSS feed of the old website
