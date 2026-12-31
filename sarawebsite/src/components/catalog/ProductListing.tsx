@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { X } from 'lucide-react';
 import type { Facet, SearchResult } from '@/types';
 import { ProductCard } from '@/components/cards';
+import { Pagination } from '@/components/common/Pagination';
 import { Button, buttonClasses, ButtonLink, EmptyState } from '@/components/ui';
 import { Input } from '@/components/ui/input';
 import {
@@ -45,7 +46,7 @@ function activeChips(basePath: string, query: ListingQuery, facets: Facet[]): Ch
       labels.set(`${t.key}|${t.value.toLowerCase()}`, t.key === 'attributes' ? `${facet.label}: ${v.label}` : v.label);
     }
   }
-  const keys: ListFilter[] = ['category', 'metal', 'purity', 'attributes', 'brand', 'availability'];
+  const keys: ListFilter[] = ['category', 'metal', 'purity', 'attributes', 'brand', 'availability', 'branch'];
   const chips = keys.flatMap((key) =>
     query[key].map((value) => ({
       label: labels.get(`${key}|${value.toLowerCase()}`) ?? fallbackLabel(value),
@@ -263,28 +264,7 @@ export function ProductListing({
           </div>
         )}
 
-        {result.totalPages > 1 && (
-          <nav aria-label="Pagination" className="mt-10 flex items-center justify-center gap-2">
-            {Array.from({ length: result.totalPages }, (_, i) => i + 1)
-              .filter((n) => n === 1 || n === result.totalPages || Math.abs(n - result.page) <= 2)
-              .map((n, idx, arr) => (
-                <span key={n} className="flex items-center gap-2">
-                  {idx > 0 && n - arr[idx - 1] > 1 && <span className="text-ink-muted">…</span>}
-                  <Link
-                    href={listingHref(basePath, { ...query, page: n })}
-                    aria-label={`Page ${n}`}
-                    aria-current={n === result.page ? 'page' : undefined}
-                    className={cn(
-                      'flex h-10 min-w-10 items-center justify-center rounded-md border px-3 text-sm',
-                      n === result.page ? 'border-primary bg-primary text-on-primary' : 'border-line-strong hover:border-primary hover:text-primary',
-                    )}
-                  >
-                    {n}
-                  </Link>
-                </span>
-              ))}
-          </nav>
-        )}
+        <Pagination pages={result} noun="design" href={(page) => listingHref(basePath, { ...query, page })} />
       </div>
     </div>
   );

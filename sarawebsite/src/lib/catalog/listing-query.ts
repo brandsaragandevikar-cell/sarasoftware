@@ -10,6 +10,8 @@ export type ListingQuery = {
   purity: string[];
   brand: string[];
   availability: string[];
+  /** Branch codes in small letters, e.g. "dan" */
+  branch: string[];
   /** "key:value" pairs, e.g. "ring_size:12" */
   attributes: string[];
   minPrice?: number;
@@ -35,7 +37,7 @@ const ATTRIBUTE = /^[a-z][a-z0-9_]{0,39}:[^\r\n]{1,80}$/;
 
 type Raw = Record<string, string | string[] | undefined>;
 /** Multi-value filters. Brands and attributes can contain commas, so those repeat the parameter instead. */
-export type ListFilter = 'category' | 'metal' | 'purity' | 'brand' | 'availability' | 'attributes';
+export type ListFilter = 'category' | 'metal' | 'purity' | 'brand' | 'availability' | 'branch' | 'attributes';
 
 const all = (value: string | string[] | undefined): string[] =>
   (Array.isArray(value) ? value : value === undefined ? [] : [value]).map((v) => v.trim()).filter(Boolean);
@@ -63,6 +65,7 @@ export function parseListingQuery(raw: Raw, prices = true): ListingQuery {
     purity: split(raw.purity).filter((p) => PURITIES.includes(p)),
     brand: unique(all(raw.brand).map((b) => b.slice(0, 80))),
     availability: split(raw.availability).filter((a) => AVAILABILITY.includes(a)),
+    branch: split(raw.branch).filter((b) => /^[\w&-]{1,80}$/.test(b)),
     attributes: unique(all(raw.attributes).filter((a) => ATTRIBUTE.test(a))),
     minPrice,
     maxPrice,
@@ -75,7 +78,7 @@ export function parseListingQuery(raw: Raw, prices = true): ListingQuery {
 export function listingHref(basePath: string, query: ListingQuery): string {
   const params = new URLSearchParams();
   if (query.q) params.set('q', query.q);
-  for (const key of ['category', 'metal', 'purity', 'availability'] as const) if (query[key].length) params.set(key, query[key].join(','));
+  for (const key of ['category', 'metal', 'purity', 'availability', 'branch'] as const) if (query[key].length) params.set(key, query[key].join(','));
   for (const key of ['brand', 'attributes'] as const) query[key].forEach((v) => params.append(key, v));
   if (query.minPrice !== undefined) params.set('minPrice', String(query.minPrice));
   if (query.maxPrice !== undefined) params.set('maxPrice', String(query.maxPrice));
@@ -98,7 +101,7 @@ export const clearFilters = (query: ListingQuery): ListingQuery => ({ ...parseLi
 
 export function hasFilters(query: ListingQuery): boolean {
   return (
-    [query.category, query.metal, query.purity, query.brand, query.availability, query.attributes].some((v) => v.length > 0) ||
+    [query.category, query.metal, query.purity, query.brand, query.availability, query.branch, query.attributes].some((v) => v.length > 0) ||
     query.minPrice !== undefined ||
     query.maxPrice !== undefined
   );

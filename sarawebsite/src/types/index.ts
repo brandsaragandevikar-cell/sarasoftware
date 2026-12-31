@@ -66,6 +66,8 @@ export type ProductSections = { similar: ProductSummary[]; boughtTogether: Produ
 export type FacetValue = { value: string; label: string; count: number };
 export type Facet = { key: string; label: string; values: FacetValue[] };
 export type SearchResult = Paginated<ProductSummary> & {
+  /** How many products fit on a page. */
+  limit: number;
   facets: Facet[];
   /** Lowest and highest price in this list; null when no product has a published price. */
   price: { min: number; max: number } | null;

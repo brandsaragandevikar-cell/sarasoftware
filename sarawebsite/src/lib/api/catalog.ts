@@ -4,6 +4,7 @@ import type {
   Category,
   Collection,
   Facet,
+  FacetValue,
   Paginated,
   ProductDetail,
   ProductFilters,
@@ -13,7 +14,7 @@ import type {
 } from '@/types';
 import type { ListingQuery } from '@/lib/catalog/listing-query';
 import { site } from '@/config/site';
-import { mergeCategoryFacet } from '@/lib/catalog/facets';
+import { branchFacet, mergeCategoryFacet } from '@/lib/catalog/facets';
 import { allPages } from './all-pages';
 import { absoluteMediaUrl, apiGet, apiGetWithStatus, asList, unwrapData } from './client';
 import { canonicalCategory, findMergedCategory, mergeCategories } from '@/lib/catalog/merged-categories';
@@ -239,8 +240,8 @@ export async function getProductSections(slug: string): Promise<ProductSections>
 
 /* ---------- search and filters ---------- */
 
-const EMPTY_RESULT: SearchResult = { items: [], total: 0, page: 1, totalPages: 1, facets: [], price: null };
 const PAGE_SIZE = 24;
+const EMPTY_RESULT: SearchResult = { items: [], total: 0, page: 1, limit: PAGE_SIZE, totalPages: 1, facets: [], price: null };
 
 /** CMS category ids behind website slugs (a merged category has several); null when a slug is unknown. */
 async function categoryIds(slugs: string[]): Promise<string[] | null> {
@@ -271,6 +272,7 @@ export async function searchProducts(query: ListingQuery, scope: { categoryIds?:
       purity: query.purity.join(','),
       brand: query.brand,
       availability: query.availability.join(','),
+      branch: query.branch.join(','),
       attributes: query.attributes,
       minPrice: query.minPrice,
       maxPrice: query.maxPrice,
@@ -282,6 +284,7 @@ export async function searchProducts(query: ListingQuery, scope: { categoryIds?:
   const raw = unwrapData<Raw>(data);
   if (!raw) return { ...EMPTY_RESULT, unavailable: status !== 400 };
 
+  const branches = branchFacet(Array.isArray(raw.branches) ? (raw.branches as FacetValue[]) : undefined);
   const price = raw.price as { min?: unknown; max?: unknown } | null | undefined;
   const [min, max] = [num(price?.min), num(price?.max)];
   return {
@@ -290,8 +293,9 @@ export async function searchProducts(query: ListingQuery, scope: { categoryIds?:
       .filter((p): p is ProductSummary => p !== null),
     total: num(raw.total) ?? 0,
     page: num(raw.page) ?? query.page,
+    limit: PAGE_SIZE,
     totalPages: num(raw.totalPages) ?? 1,
-    facets: mergeCategoryFacet(Array.isArray(raw.facets) ? (raw.facets as Facet[]) : []),
+    facets: [...mergeCategoryFacet(Array.isArray(raw.facets) ? (raw.facets as Facet[]) : []), ...(branches ? [branches] : [])],
     price: site.showPriceFilter && min !== undefined && max !== undefined ? { min, max } : null,
   };
 }
