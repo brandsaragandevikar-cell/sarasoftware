@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { prepareArticle } from '../src/lib/content/article.ts';
-import { articleCount, pageForm } from '../src/lib/content/blog-pages.ts';
 import { articleJsonLd, blogListJsonLd, pageTitle, relatedArticles } from '../src/lib/content/blog-seo.ts';
 import { feedXml } from '../src/lib/content/feed.ts';
 import { oldBlogAddress } from '../src/lib/content/old-blog.ts';
@@ -131,25 +130,5 @@ describe('more articles', () => {
     const newestFirst = [other('new', []), other('self', ['Gold']), other('tag', ['gold']), other('both', ['Gold'], 'care'), other('category', [], 'care'), other('old', [])];
     assert.deepEqual(relatedArticles(other('self', ['Gold'], 'care'), newestFirst).map((p) => p.slug), ['both', 'category', 'tag']);
     assert.deepEqual(relatedArticles(other('self', ['Rings']), newestFirst).map((p) => p.slug), ['new', 'tag', 'both']);
-  });
-});
-
-describe('pages of the blog', () => {
-  it('says which articles are shown and how many there are', () => {
-    assert.equal(articleCount({ page: 1, limit: 12, total: 36 }), 'Showing 1–12 of 36 articles');
-    assert.equal(articleCount({ page: 3, limit: 12, total: 30 }), 'Showing 25–30 of 30 articles');
-    assert.equal(articleCount({ page: 9, limit: 12, total: 1200 }), 'Showing 97–108 of 1,200 articles');
-    assert.equal(articleCount({ page: 4, limit: 12, total: 37 }), 'Showing 37 of 37 articles');
-  });
-
-  it('gives only the total when all articles are on one page', () => {
-    assert.equal(articleCount({ page: 1, limit: 12, total: 5 }), '5 articles');
-    assert.equal(articleCount({ page: 1, limit: 12, total: 1 }), '1 article');
-  });
-
-  it('keeps the chosen tag when a visitor types a page number', () => {
-    assert.deepEqual(pageForm('/blog'), { action: '/blog', fields: [] });
-    assert.deepEqual(pageForm('/blog?tag=gold+%26+silver'), { action: '/blog', fields: [['tag', 'gold & silver']] });
-    assert.deepEqual(pageForm('/blog/category/festive'), { action: '/blog/category/festive', fields: [] });
   });
 });

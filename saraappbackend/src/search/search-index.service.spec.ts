@@ -25,6 +25,7 @@ function fakeDatabase(products: ProductForIndex[]) {
     },
     category: { findMany: vi.fn(() => Promise.resolve([{ id: 'c-bangles', slug: 'bangles', name: 'Bangles', parent_id: null, attribute_schema: null }])) },
     collection: { findMany: vi.fn(() => Promise.resolve([])) },
+    branch: { findMany: vi.fn(() => Promise.resolve([])) },
     websiteSettings: { findUnique: vi.fn(() => Promise.resolve(null)) },
     searchOutbox: {
       findMany: vi.fn(() => Promise.resolve(outbox.filter((e) => e.attempts < MAX_ATTEMPTS).slice(0, 500))),

@@ -6,7 +6,8 @@ import { siteUrl } from '@/lib/seo/jsonld';
 import { blogMetadata } from '@/lib/seo/metadata';
 import { Container, PageHeader } from '@/components/layout/primitives';
 import { JsonLd } from '@/components/common/JsonLd';
-import { BlogCards, BlogCategoryLinks, Pagination } from '@/components/blog/BlogList';
+import { Pagination } from '@/components/common/Pagination';
+import { BlogCards, BlogCategoryLinks } from '@/components/blog/BlogList';
 
 export const revalidate = 300;
 
@@ -42,7 +43,7 @@ export default async function BlogCategoryPage(props: Props) {
       <Container className="section-y">
         <BlogCategoryLinks categories={categories} current={category.slug} pages={result} />
         <BlogCards posts={result.items} />
-        <Pagination current={current} total={result.totalPages} href={href} />
+        <Pagination pages={result} noun="article" href={href} />
       </Container>
     </>
   );

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { mergeCategoryFacet } from '../src/lib/catalog/facets.ts';
+import { branchFacet, mergeCategoryFacet } from '../src/lib/catalog/facets.ts';
 import { clearFilters, hasFilters, listingHref, parseListingQuery, toggleFilter } from '../src/lib/catalog/listing-query.ts';
 import { CONSENT_VERSION, parseConsent, serializeConsent } from '../src/lib/consent-cookie.ts';
 import { decodeSlug, productHref } from '../src/lib/utils/urls.ts';
@@ -40,6 +40,14 @@ describe('filters in the page address', () => {
     assert.equal(listingHref('/search', toggleFilter(q, 'purity', '22k')), '/search?metal=gold&purity=22k&sort=price_asc');
     assert.equal(listingHref('/search', toggleFilter(q, 'metal', 'Gold')), '/search?sort=price_asc');
   });
+  it('keeps the chosen branch with the other filters', () => {
+    const q = parseListingQuery({ branch: 'DAN,sil,<x>', metal: 'gold' });
+    assert.deepEqual(q.branch, ['dan', 'sil']);
+    assert.equal(hasFilters(parseListingQuery({ branch: 'dan' })), true);
+    assert.equal(listingHref('/search', q), '/search?metal=gold&branch=dan,sil');
+    assert.equal(listingHref('/search', toggleFilter(q, 'branch', 'dan')), '/search?metal=gold&branch=sil');
+    assert.equal(listingHref('/search', clearFilters(q)), '/search');
+  });
   it('clear all keeps the search words', () => {
     const q = parseListingQuery({ q: 'ring', metal: 'gold', minPrice: '5' });
     assert.equal(hasFilters(q), true);
@@ -62,6 +70,29 @@ it('merged categories are one filter value with one count', () => {
     { key: 'category', label: 'Category', values: [{ value: 'murti', label: 'Murtis', count: 2 }, { value: 'frames', label: 'Frames', count: 3 }, { value: 'rings', label: 'Rings', count: 1 }] },
   ]);
   assert.deepEqual(facet.values, [{ value: 'murtis-frames', label: 'Murtis & Frames', count: 5 }, { value: 'rings', label: 'Rings', count: 1 }]);
+});
+
+describe('branch filter', () => {
+  const counts = [
+    { value: 'DAN', label: 'SARA Gandevikar Jewellers - Gold Section', count: 279 },
+    { value: 'MAIN', label: 'SARA GANDEVIKAR JEWELLERS - Gold Section Main', count: 4 },
+    { value: 'SIL', label: 'SARA GANDEVIKAR JEWELLERS - SILVER SECTION', count: 32 },
+  ];
+  it('has short names and leaves out the staff-only branch', () => {
+    assert.deepEqual(branchFacet(counts), {
+      key: 'branch',
+      label: 'Branch',
+      values: [
+        { value: 'dan', label: 'Gold Section', count: 279 },
+        { value: 'sil', label: 'Silver Section', count: 32 },
+      ],
+    });
+  });
+  it('is not there when the server sends no branches', () => {
+    assert.equal(branchFacet(undefined), null);
+    assert.equal(branchFacet([]), null);
+    assert.equal(branchFacet([counts[1]]), null);
+  });
 });
 
 describe('cookie choice', () => {

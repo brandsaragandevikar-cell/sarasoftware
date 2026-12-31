@@ -9,7 +9,8 @@ import { blogMetadata } from '@/lib/seo/metadata';
 import { Container, PageHeader } from '@/components/layout/primitives';
 import { ButtonLink, EmptyState } from '@/components/ui';
 import { JsonLd } from '@/components/common/JsonLd';
-import { BlogCards, BlogCategoryLinks, Pagination } from '@/components/blog/BlogList';
+import { Pagination } from '@/components/common/Pagination';
+import { BlogCards, BlogCategoryLinks } from '@/components/blog/BlogList';
 
 export const revalidate = 300;
 
@@ -63,7 +64,7 @@ export default async function BlogPage({ searchParams }: Props) {
             <BlogCards posts={result.items} />
           </>
         )}
-        <Pagination current={current} total={result.totalPages} href={href} />
+        <Pagination pages={result} noun="article" href={href} />
       </Container>
     </>
   );

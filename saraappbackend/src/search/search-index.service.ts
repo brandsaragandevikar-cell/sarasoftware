@@ -36,6 +36,7 @@ const PRODUCT_INCLUDE = {
       diamond_weight_ct: true,
       huid: true,
       current_status: true,
+      current_branch_id: true,
     },
   },
 } satisfies Prisma.ProductInclude;

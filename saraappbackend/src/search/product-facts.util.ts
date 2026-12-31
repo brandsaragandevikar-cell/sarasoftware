@@ -35,7 +35,7 @@ export interface ProductForFacts {
   category?: { slug: string; attribute_schema?: unknown } | null;
   components?: Array<{ component_type: string; material?: string | null; purity?: string | null; weight?: number | null }>;
   jewelleryPieces?: Array<Loose>;
-  branches?: Array<{ availability_status?: string; stock_quantity?: number; branch?: { status?: string } | null }>;
+  branches?: Array<{ branch_id?: string; availability_status?: string; stock_quantity?: number; branch?: { status?: string } | null }>;
 }
 
 export interface ProductFacts {
@@ -110,6 +110,23 @@ function attributesOf(product: ProductForFacts, meta: Loose): ProductFacts['attr
   });
 }
 
+const isStocked = (b: NonNullable<ProductForFacts['branches']>[number]) =>
+  b.availability_status === 'ACTIVE' && (b.stock_quantity ?? 0) > 0 && b.branch?.status !== 'INACTIVE';
+const isTagged = (piece: Loose) => Boolean(piece.barcode);
+const isAtCounter = (piece: Loose) => isTagged(piece) && piece.current_status === 'COUNTER_AVAILABLE';
+const allSold = (pieces: Loose[]) => pieces.length > 0 && pieces.every((p) => p.current_status === 'SOLD');
+
+/** The showrooms where a customer finds the product today: the same rules as `availability` below. */
+export function inStoreBranchIds(product: Pick<ProductForFacts, 'branches' | 'jewelleryPieces'>): string[] {
+  const pieces = product.jewelleryPieces ?? [];
+  const ids = pieces.some(isTagged)
+    ? pieces.filter(isAtCounter).map((p) => p.current_branch_id)
+    : allSold(pieces)
+      ? []
+      : (product.branches ?? []).filter(isStocked).map((b) => b.branch_id);
+  return [...new Set(ids.filter((id): id is string => typeof id === 'string' && id !== ''))];
+}
+
 export function productFacts(product: ProductForFacts): ProductFacts {
   const meta = (product.metadata && typeof product.metadata === 'object' ? product.metadata : {}) as Loose;
   const components = product.components ?? [];
@@ -175,13 +192,11 @@ export function productFacts(product: ProductForFacts): ProductFacts {
     positive(meta['Gross Weight (g)']),
     positive(meta['Gross Wt']),
   );
-  const stocked = (product.branches ?? []).some(
-    (b) => b.availability_status === 'ACTIVE' && (b.stock_quantity ?? 0) > 0 && b.branch?.status !== 'INACTIVE',
-  );
-  const soldOut = pieces.length > 0 && pieces.every((p) => p.current_status === 'SOLD');
+  const stocked = (product.branches ?? []).some(isStocked);
+  const soldOut = allSold(pieces);
   // Tagged pieces decide stock: the design is available only while a piece sits at a showroom counter
-  const tagged = pieces.some((p) => Boolean(p.barcode));
-  const atCounter = pieces.some((p) => Boolean(p.barcode) && p.current_status === 'COUNTER_AVAILABLE');
+  const tagged = pieces.some(isTagged);
+  const atCounter = pieces.some(isAtCounter);
   const taggedSoldOut = tagged && !atCounter;
 
   return {
